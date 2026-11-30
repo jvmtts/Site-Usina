@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { authorizationUrl, connectedCompany, exchangeToken, inventoryClient } from './conta-azul.mjs'
 import { buildSnapshot } from './snapshot.mjs'
 import { catalogPhotoCache } from './photos.mjs'
+import { withShippingReferences } from './shipping-references.mjs'
 import { protect, reveal, snapshotLifetime } from './settings.mjs'
 
 export function catalogService(store, config, manual, { exchange = exchangeToken, companyFor = connectedCompany,
@@ -113,5 +114,5 @@ export async function publicCatalog(store, now) {
   const collected = Date.parse(snapshot?.updatedAt)
   if (!Array.isArray(snapshot?.catalog) || !Number.isFinite(collected) ||
       collected > currentTime || currentTime - collected >= snapshotLifetime) return null
-  return { products: snapshot.catalog, updatedAt: snapshot.updatedAt }
+  return { products: withShippingReferences(snapshot.catalog), updatedAt: snapshot.updatedAt }
 }

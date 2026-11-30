@@ -440,6 +440,7 @@ function DetalheProduto() {
     stockOptions.find(option => option.id === optionId) ??
     stockOptions.find(option => option.price === produto?.preco) ?? stockOptions[0]
   )
+  const shippingPackage = chosenOption ? chosenOption.embalagem : produto?.embalagem
   const chooseStock = (choice: StockChoice) => setStockChoice({ ...choice, productId: id })
   const [imgAtiva, setImgAtiva]       = useState(0)
   const [direction, setDirection]     = useState(0)
@@ -811,17 +812,32 @@ function DetalheProduto() {
                 </p>
               </article>
 
-              {produto.fichaTecnica && Object.keys(produto.fichaTecnica).length > 0 && (
+              {(shippingPackage || (produto.fichaTecnica && Object.keys(produto.fichaTecnica).length > 0)) && (
                 <article className="catalog-content-block catalog-specifications">
                   <span className="catalog-content-index">02</span>
                   <h2>Especificações técnicas</h2>
                   <dl className="catalog-spec-list">
-                    {Object.entries(produto.fichaTecnica).map(([key, value]) => (
+                    {Object.entries(produto.fichaTecnica ?? {}).map(([key, value]) => (
                       <div key={key}>
                         <dt>{key}</dt>
                         <dd>{value as React.ReactNode}</dd>
                       </div>
                     ))}
+                    {shippingPackage && (
+                      <>
+                        <div>
+                          <dt>Peso para envio</dt>
+                          <dd>{shippingPackage.weightKg.toLocaleString('pt-BR')} kg</dd>
+                        </div>
+                        <div>
+                          <dt>Dimensões para envio</dt>
+                          <dd>{[shippingPackage.lengthCm, shippingPackage.widthCm, shippingPackage.heightCm].map(value => value.toLocaleString('pt-BR')).join(' × ')} cm</dd>
+                        </div>
+                        {shippingPackage.reference && (
+                          <div><dt>Medidas de referência</dt><dd><a href={shippingPackage.reference} target="_blank" rel="noreferrer">Consultar ficha</a></dd></div>
+                        )}
+                      </>
+                    )}
                   </dl>
                 </article>
               )}

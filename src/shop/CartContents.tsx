@@ -25,7 +25,8 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
   const address = addresses.find(item => item.id === addressId) ?? addresses.find(item => item.isDefault) ?? addresses[0]
 
   const postalCode = ((review ? address?.postalCode : estimateCep ?? address?.postalCode) ?? '').replace(/\D/g, '')
-  const shipping = useShipping(postalCode, lines, eligible && !onClose && ready)
+  const shippingSpec = JSON.stringify(rows.map(line => line.option ? line.option.embalagem : line.product?.embalagem))
+  const shipping = useShipping(postalCode, lines, eligible && !onClose && ready, shippingSpec)
   const freight = shipping.selected?.amountCents
 
   async function change(line: CartLine, key: string, quantity: number) {

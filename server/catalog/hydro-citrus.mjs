@@ -29,7 +29,7 @@ function memberOptions(product, suffix, normalize) {
   }
 
   const pair = suffix && dimensions(suffix, normalize)
-  return pair ? [{ id: product.id, price: product.preco, images: product.imagens, ...pair }] : []
+  return pair ? [{ id: product.id, price: product.preco, images: product.imagens, embalagem: product.embalagem, ...pair }] : []
 }
 
 export function groupHydroCitrus(catalog, legacy, normalize) {
@@ -55,10 +55,10 @@ export function groupHydroCitrus(catalog, legacy, normalize) {
   const photos = new Map()
   for (const { product, options } of members) {
     for (const option of options) {
-      const { id, size, price } = option
+      const { id, size, price, embalagem } = option
       const color = displayColor(option.color)
       const key = option.color + '/' + size
-      if (!pairs.has(key)) pairs.set(key, { id, label: color + ' / ' + size, color, size, price })
+      if (!pairs.has(key)) pairs.set(key, { id, label: color + ' / ' + size, color, size, price, ...(embalagem && { embalagem }) })
       const images = option.images?.length ? option.images
         : Object.entries(product.imagensPorCor ?? {}).find(([name]) => normalize(name) === option.color)?.[1]
       if (images?.length && (!photos.has(color) || images[0].startsWith('/api/catalogo-imagem'))) {
@@ -84,6 +84,7 @@ export function groupHydroCitrus(catalog, legacy, normalize) {
     lentesPorCor: undefined,
     imagens: parent.opcoesEstoque?.length ? parent.imagens : [],
     imagensPorCor: Object.fromEntries(photos),
+    embalagem: undefined,
     opcoesEstoque,
   })
   return outside

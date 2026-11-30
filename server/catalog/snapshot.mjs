@@ -50,6 +50,14 @@ const technicalFields = [
   ['profundidade', 'Profundidade', 'cm'],
 ]
 
+function packageFor(detail) {
+  const {
+    peso_bruto: weightKg, profundidade: lengthCm, largura: widthCm, altura: heightCm,
+  } = detail.pesos_dimensoes ?? {}
+  if (![weightKg, lengthCm, widthCm, heightCm].every(value => Number.isFinite(value) && value > 0)) return
+  return { weightKg, lengthCm, widthCm, heightCm }
+}
+
 function specifications(detail) {
   const brand = shortText(detail.ecommerce?.marca?.descricao || detail.ecommerce?.marca?.nome)
   const specs = brand ? { Marca: brand } : {}
@@ -220,7 +228,9 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
       const price = sellingPrice(option, child.valor_venda)
       const dimensions = variantDimensions(child, attributes)
       const images = await cachedImagesFor(option)
-      options.push({ id: publicId(child.id), label, price, ...dimensions, ...(images.length && { images }) })
+      const embalagem = packageFor(option)
+      options.push({ id: publicId(child.id), label, price, ...dimensions,
+        ...(embalagem && { embalagem }), ...(images.length && { images }) })
       if (price === null) missingPrices.push({
         id: child.id, name: name + ' · ' + label,
         sku: shortText(option.codigo_sku ?? child.codigo_sku ?? child.codigo ?? itemsById.get(child.id)?.codigo),
@@ -261,6 +271,7 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
       || supplemental.description
     if (!description) report.withoutDescription.push({ id: item.id, name, sku })
     const specs = { ...supplemental.specs, ...specifications(detail), ...local?.fichaTecnica }
+    const embalagem = !isGroup && packageFor(detail)
     return {
       product: {
         ...(local && {
@@ -275,6 +286,7 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
         imagensPorCor: Object.keys(imagesByColor).length ? imagesByColor : undefined,
         fichaTecnica: Object.keys(specs).length ? specs : undefined,
         opcoesEstoque: options.length ? options : undefined,
+        ...(embalagem && { embalagem }),
       },
     }
   })

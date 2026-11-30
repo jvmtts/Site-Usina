@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { authorizationUrl, exchangeToken, inventoryClient } from '../server/catalog/conta-azul.mjs'
 import { productContent } from '../server/catalog/product-content.mjs'
 import { buildSnapshot } from '../server/catalog/snapshot.mjs'
+import { withShippingReferences } from '../server/catalog/shipping-references.mjs'
 import { produtos } from '../src/data/produtos-base.mjs'
 
 const uuid = n => '00000000-0000-4000-8000-' + String(n).padStart(12,'0')
@@ -337,4 +338,31 @@ test('checks available stock in details even when summaries have different types
   assert.equal(snapshot.report.examined, 3)
   assert.equal(snapshot.report.published, 3)
   assert.deepEqual(snapshot.catalog.map(product => product.nome), ['Âncora portátil', 'Cabo de amarração', 'Suporte para jet ski'])
+})
+
+test('mantém o pacote do próprio tamanho ao agrupar Hydro Citrus', async () => {
+  const small = item(930, 'Colete Salva Vidas Homologado Hydro Citrus P-Ice')
+  const large = item(931, 'Colete Salva Vidas Homologado Hydro Citrus EG-Ice')
+  const detailRows = new Map([
+    [small.id, detail(small, 1, 529, { pesos_dimensoes: { peso_liquido: 0.4, peso_bruto: 0.57, profundidade: 35.1, largura: 25, altura: 14 } })],
+    [large.id, detail(large, 1, 529, { pesos_dimensoes: { peso_bruto: 0.94, profundidade: 50, largura: 40, altura: 16 } })],
+  ])
+  const result = await buildSnapshot({ client: clientFor([small, large], detailRows), manual: [], imageFor: noPhoto })
+  assert.equal(result.catalog.length, 1)
+  assert.deepEqual(result.catalog[0].opcoesEstoque.find(option => option.size === 'P').embalagem,
+    { weightKg: 0.57, lengthCm: 35.1, widthCm: 25, heightCm: 14 })
+  assert.deepEqual(result.catalog[0].opcoesEstoque.find(option => option.size === 'EG').embalagem,
+    { weightKg: 0.94, lengthCm: 50, widthCm: 40, heightCm: 16 })
+})
+
+test('aplica a ficha de referência apenas ao SKU correspondente e respeita o Conta Azul', () => {
+  const optionId = 'ca-744b4581651389d5c7e5e6a8'
+  const original = { id: 'colete', opcoesEstoque: [{ id: optionId }, { id: 'p-ou-eg' }] }
+  const [product] = withShippingReferences([original])
+  assert.equal(product.opcoesEstoque[0].embalagem.weightKg, 1)
+  assert.match(product.opcoesEstoque[0].embalagem.reference, /^https:\/\//)
+  assert.equal(product.opcoesEstoque[1].embalagem, undefined)
+  const ownPackage = { weightKg: 0.8, lengthCm: 45, widthCm: 34, heightCm: 12 }
+  const [updated] = withShippingReferences([{ ...original, opcoesEstoque: [{ id: optionId, embalagem: ownPackage }] }])
+  assert.deepEqual(updated.opcoesEstoque[0].embalagem, ownPackage)
 })

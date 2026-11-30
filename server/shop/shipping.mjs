@@ -1,20 +1,26 @@
+import { publicCatalog } from '../catalog/service.mjs'
+import { storage } from '../catalog/settings.mjs'
 import { quoteCorreios } from './correios.mjs'
 import { readJson, ShopError } from './validation.mjs'
 
 const itemId = /^[a-z0-9_-]{1,96}$/i
 const responseHeaders = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }
 
-function parcelFor(profiles, key) {
-  const { weightKg, lengthCm, widthCm, heightCm } = profiles?.[key] ?? {}
+function parcelFor(data, name) {
+  const { weightKg } = data ?? {}
+  const [lengthCm, widthCm, heightCm] = [data?.lengthCm, data?.widthCm, data?.heightCm]
+    .map(value => Number.isFinite(value) && value > 0 ? Math.ceil(value) : NaN)
+    .sort((left, right) => right - left)
   if (!Number.isFinite(weightKg) || weightKg <= 0 || weightKg > 30 ||
       ![[lengthCm, 13], [widthCm, 8], [heightCm, 1]].every(([size, min]) => Number.isInteger(size) && size >= min && size <= 100) ||
       lengthCm + widthCm + heightCm > 200) {
-    throw new ShopError(422, 'O frete de um dos itens precisa ser confirmado pela Usina.')
+    throw new ShopError(422, 'Frete indisponível para ' + name + '.')
   }
   return { weightKg, lengthCm, widthCm, heightCm }
 }
 
-export async function handleShipping(request, env = process.env, quote = quoteCorreios) {
+export async function handleShipping(request, env = process.env, quote = quoteCorreios,
+  loadCatalog = () => publicCatalog(storage(env))) {
   try {
     if (request.method !== 'POST') {
       return new Response(null, { status: 405, headers: { ...responseHeaders, Allow: 'POST' } })
@@ -30,10 +36,7 @@ export async function handleShipping(request, env = process.env, quote = quoteCo
       throw new ShopError(400, 'Confira os itens do carrinho para calcular o frete.')
     }
 
-    const profiles = JSON.parse(env.LOJA_FRETE_EMBALAGENS || '{}')
-    const parcels = new Map()
     const items = new Set()
-    let volumes = 0
     for (const line of lines) {
       if (!line || typeof line.productId !== 'string' || !itemId.test(line.productId) ||
           !(line.optionId === null || (typeof line.optionId === 'string' && itemId.test(line.optionId))) ||
@@ -43,13 +46,37 @@ export async function handleShipping(request, env = process.env, quote = quoteCo
       const itemKey = line.productId + '/' + (line.optionId ?? '')
       if (items.has(itemKey)) throw new ShopError(400, 'O carrinho contém um item repetido.')
       items.add(itemKey)
-      const parcel = parcelFor(profiles, itemKey)
+    }
+
+    const catalog = await loadCatalog()
+    if (!catalog) throw new ShopError(503, 'O catálogo está temporariamente indisponível. Tente novamente.')
+    const overrides = JSON.parse(env.LOJA_FRETE_EMBALAGENS || '{}')
+    const products = new Map(catalog.products.map(product => [String(product.id), product]))
+    for (const product of catalog.products) {
+      for (const alias of product.aliases ?? []) {
+        if (!products.has(alias)) products.set(alias, product)
+      }
+    }
+    const parcels = new Map()
+    let volumes = 0
+    let reference = false
+    for (const line of lines) {
+      const product = products.get(line.productId)
+      const option = product?.opcoesEstoque?.find(item => item.id === line.optionId)
+      if (!product?.disponivel || (line.optionId === null ? product.opcoesEstoque?.length : !option)) {
+        throw new ShopError(422, 'Um item do carrinho está indisponível. Confira os itens para calcular o frete.')
+      }
+      const profileKey = String(product.id) + '/' + (line.optionId ?? '')
+      const data = overrides?.[profileKey] ?? (option ? option.embalagem : product.embalagem)
+      const label = option ? product.nome + ' (' + option.label + ')' : product.nome
+      const parcel = parcelFor(data, label)
+      reference ||= Boolean(data.reference)
       const key = JSON.stringify(parcel)
       const quantity = (parcels.get(key)?.quantity ?? 0) + line.quantity
       parcels.set(key, { parcel, quantity })
       volumes += line.quantity
     }
-    if (parcels.size > 6) throw new ShopError(422, 'A Usina precisa confirmar o frete deste carrinho.')
+    if (parcels.size > 6) throw new ShopError(422, 'O frete está indisponível para esta combinação de volumes.')
 
     const cep = postalCode.replace('-', '')
     const quotes = await Promise.all(Array.from(parcels.values(), async ({ parcel, quantity }) =>
@@ -65,7 +92,7 @@ export async function handleShipping(request, env = process.env, quote = quoteCo
       return [{ service: option.service, amountCents, businessDays }]
     })
     if (!options.length) throw new ShopError(422, 'Nenhuma opção dos Correios disponível para este endereço e pacote.')
-    return Response.json({ postalCode: cep, volumes, options }, { headers: responseHeaders })
+    return Response.json({ postalCode: cep, volumes, options, ...(reference && { reference }) }, { headers: responseHeaders })
   } catch (error) {
     const status = error instanceof ShopError ? error.status : 503
     const message = error instanceof ShopError ? error.message : 'Os Correios estão indisponíveis no momento. Tente novamente.'

@@ -4,14 +4,15 @@ import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import type { CartLine } from './types'
 
 type Option = { service: 'PAC' | 'SEDEX'; amountCents: number; businessDays: number }
-type Quote = { volumes: number; options: Option[] }
-type QuoteResult = { key: string; quote: Quote } | { key: string; error: string }
+type Quote = { volumes: number; options: Option[]; reference?: boolean }
+type QuoteResult = { key: string; quote: Quote } | { key: string; error: string; retryable: boolean }
 
-export function useShipping(postalCode: string, lines: CartLine[], enabled: boolean) {
+export function useShipping(postalCode: string, lines: CartLine[], enabled: boolean, shippingSpec: string) {
   const [result, setResult] = useState<QuoteResult>()
   const [choice, setChoice] = useState<{ key: string; service: Option['service'] }>()
   const [attempt, setAttempt] = useState(0)
-  const key = enabled && /^\d{8}$/.test(postalCode) ? JSON.stringify({ postalCode, lines }) : ''
+  const payload = enabled && /^\d{8}$/.test(postalCode) ? JSON.stringify({ postalCode, lines }) : ''
+  const key = payload && payload + '/' + shippingSpec
   const requestKey = key ? key + '/' + attempt : ''
 
   useEffect(() => {
@@ -22,20 +23,22 @@ export function useShipping(postalCode: string, lines: CartLine[], enabled: bool
         const response = await fetch('/api/frete', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: key,
+          body: payload,
           signal: controller.signal,
         })
         const data = await response.json()
-        if (!response.ok) throw new Error(data.error)
-        if (!controller.signal.aborted) setResult({ key: requestKey, quote: data })
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setResult({
-            key: requestKey,
-            error: error instanceof Error && !(error instanceof SyntaxError) && !(error instanceof TypeError) && error.message
-              ? error.message
-              : 'Não foi possível consultar o frete. Tente novamente.',
+        if (controller.signal.aborted) return
+        if (response.ok) {
+          setResult({ key: requestKey, quote: data })
+        } else {
+          setResult({ key: requestKey,
+            error: data.error || 'Não foi possível consultar o frete.',
+            retryable: response.status >= 500 || response.status === 429,
           })
+        }
+      } catch {
+        if (!controller.signal.aborted) {
+          setResult({ key: requestKey, error: 'Não foi possível consultar o frete. Tente novamente.', retryable: true })
         }
       }
     }, 300)
@@ -43,7 +46,7 @@ export function useShipping(postalCode: string, lines: CartLine[], enabled: bool
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [key, requestKey])
+  }, [payload, requestKey])
 
   const current = requestKey && result?.key === requestKey ? result : undefined
   const quote = current && 'quote' in current ? current.quote : undefined
@@ -53,7 +56,7 @@ export function useShipping(postalCode: string, lines: CartLine[], enabled: bool
     selected,
     pending: Boolean(requestKey && !current),
     error: current && 'error' in current ? current.error : undefined,
-    retry: () => setAttempt(value => value + 1),
+    retry: current && 'retryable' in current && current.retryable ? () => setAttempt(value => value + 1) : undefined,
     select: (service: Option['service']) => setChoice({ key, service }),
   }
 }
@@ -84,7 +87,7 @@ export function CartShipping({ postalCode, editable, onPostalCode, shipping }: {
       {shipping.error && (
         <div className="shop-shipping-error">
           <p role="alert">{shipping.error}</p>
-          <button type="button" onClick={shipping.retry}>Consultar novamente</button>
+          {shipping.retry && <button type="button" onClick={shipping.retry}>Consultar novamente</button>}
         </div>
       )}
       {shipping.quote && (
@@ -104,6 +107,7 @@ export function CartShipping({ postalCode, editable, onPostalCode, shipping }: {
               <strong>{formatCatalogPrice(option.amountCents / 100)}</strong>
             </label>
           ))}
+          {shipping.quote.reference && <p className="shop-summary-note">Estimativa com medidas de referência.</p>}
           {shipping.quote.volumes > 1 && (
             <p className="shop-summary-note">Cotação para {shipping.quote.volumes} volumes separados.</p>
           )}

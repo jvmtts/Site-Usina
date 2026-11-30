@@ -103,6 +103,7 @@ function optionsFor({ product, family }) {
     return [{
       id: String(product.id), ...(family?.option ?? { label: 'Padrão' }),
       price: product.preco, ...(product.imagens?.length && { images: product.imagens }),
+      ...(product.embalagem && { embalagem: product.embalagem }),
     }]
   }
   return product.opcoesEstoque.map(option => {
@@ -150,6 +151,7 @@ function combine(members, key) {
     variacoes: undefined, tamanhosPorCor: undefined, lentesPorCor: undefined,
     imagens: [...new Set([...representative, ...(genericImages ?? [])])],
     imagensPorCor: { ...parent.product.imagensPorCor, ...Object.fromEntries(galleries) },
+    embalagem: undefined,
     opcoesEstoque,
   }
 }
