@@ -76,7 +76,7 @@ function addressFields(value) {
   }
 }
 
-export async function readAction(request) {
+export async function readJson(request) {
   const tooLarge = () => new ShopError(413, 'A solicitação excede o tamanho permitido.')
   if (Number(request.headers.get('content-length')) > maximumBodySize) throw tooLarge()
   const contentType = request.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
@@ -108,6 +108,11 @@ export async function readAction(request) {
   }
   if (!object(payload)) throw invalid()
 
+  return payload
+}
+
+export async function readAction(request) {
+  const payload = await readJson(request)
   const { action } = payload
   switch (action) {
     case 'login':

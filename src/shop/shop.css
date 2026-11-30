@@ -339,6 +339,48 @@
 .shop-cart-summary dt { color: #d3d7cb; }
 .shop-cart-summary dd { margin: 0; font-weight: 780; white-space: nowrap; }
 .shop-summary-note { margin: 0.85rem 0 0; color: #d3d7cb; font-size: 0.85rem; line-height: 1.5; }
+.shop-shipping { margin: 0 0 1rem; }
+.shop-shipping-cep { display: grid; gap: 0.45rem; }
+.shop-shipping-cep span { display: flex; align-items: center; gap: 0.45rem; font-weight: 700; font-size: 0.9rem; }
+.shop-shipping-cep svg { color: #ff9d53; }
+.shop-shipping-cep input {
+  min-width: 0;
+  width: 100%;
+  padding: 0.64rem 0.8rem;
+  border: 1px solid #686f60;
+  border-radius: 6px;
+  background: #1e211a;
+  color: #fff;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.shop-shipping-cep input::placeholder { color: #b5baae; }
+.shop-shipping-cep input:focus { outline: 2px solid #ff9d53; outline-offset: 2px; }
+.shop-shipping-destination { margin: 0; color: #d3d7cb; font-size: 0.88rem; }
+.shop-shipping-options { min-width: 0; display: grid; gap: 0.45rem; margin: 0.85rem 0 0; padding: 0; border: 0; }
+.shop-shipping-options legend { margin-bottom: 0.5rem; color: #d3d7cb; font-size: 0.85rem; }
+.shop-shipping-options label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.65rem;
+  border: 1px solid #686f60;
+  border-radius: 6px;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+.shop-shipping-options input { accent-color: #ff9d53; margin: 0; }
+.shop-shipping-options label:has(:checked) { border-color: #ff9d53; background: #33291e; }
+.shop-shipping-options label:has(:focus-visible) { outline: 2px solid #ff9d53; outline-offset: 2px; }
+.shop-shipping-options label small { display: block; margin-top: 0.1rem; color: #d3d7cb; }
+.shop-shipping-options label > strong { white-space: nowrap; }
+.shop-shipping-error { margin-top: 0.7rem; color: #ffbd91; font-size: 0.88rem; }
+.shop-shipping-error p { margin: 0 0 0.3rem; }
+.shop-shipping-error button { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+.shop-cart-summary .shop-cart-total { border-bottom: 0; font-size: 1.08rem; }
+.shop-cart-total dt { font-weight: 700; color: #fff; }
+
 .shop-cart-summary .shop-button { width: 100%; justify-content: space-between; }
 .shop-cart-empty {
   display: grid;

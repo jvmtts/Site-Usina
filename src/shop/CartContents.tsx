@@ -4,6 +4,7 @@ import { ArrowRight, ImageOff, MapPin, Minus, Plus, ShoppingBag, Trash2 } from '
 import { useCatalog } from '../catalog/catalogContext'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { describeCartLine, quantityLimit } from './cart'
+import { CartShipping, useShipping } from './CartShipping'
 import { useShop } from './ShopProvider'
 import type { CartLine } from './types'
 
@@ -15,12 +16,17 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
   const { products, status } = useCatalog()
   const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses } = useShop()
   const [addressId, setAddressId] = useState('')
+  const [estimateCep, setEstimateCep] = useState<string>()
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
   const rows = lines.map(line => describeCartLine(products, line))
   const subtotal = rows.reduce((total, line) => total + (line.cents ?? 0) * line.quantity, 0)
   const eligible = status === 'ready' && !syncingCart && rows.length > 0 && rows.every(line => line.cents !== null)
   const address = addresses.find(item => item.id === addressId) ?? addresses.find(item => item.isDefault) ?? addresses[0]
+
+  const postalCode = ((review ? address?.postalCode : estimateCep ?? address?.postalCode) ?? '').replace(/\D/g, '')
+  const shipping = useShipping(postalCode, lines, eligible && !onClose && ready)
+  const freight = shipping.selected?.amountCents
 
   async function change(line: CartLine, key: string, quantity: number) {
     setError('')
@@ -110,15 +116,19 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
             </div>
             <aside className="shop-cart-summary" aria-labelledby="shop-summary-title">
               <h2 id="shop-summary-title">Resumo</h2>
+              {!onClose && eligible && (
+                <CartShipping postalCode={postalCode} editable={!review} onPostalCode={setEstimateCep} shipping={shipping} />
+              )}
               <dl>
                 <div><dt>Subtotal</dt><dd>{eligible ? formatCatalogPrice(subtotal / 100) : '—'}</dd></div>
-                {review && <div><dt>Frete</dt><dd>A calcular</dd></div>}
+                {!onClose && <div><dt>Frete</dt><dd>{freight === undefined ? 'A calcular' : formatCatalogPrice(freight / 100)}</dd></div>}
+                {freight !== undefined && <div className="shop-cart-total"><dt>Total estimado</dt><dd>{formatCatalogPrice((subtotal + freight) / 100)}</dd></div>}
               </dl>
               {review ? (
-                <p className="shop-summary-note">Frete e pagamento online ainda indisponíveis.</p>
+                <p className="shop-summary-note">Pagamento online será disponibilizado em uma próxima etapa.</p>
               ) : eligible ? (
-                <Link className="shop-button shop-button-primary" to={user ? reviewPath : loginPath} onClick={onClose}>
-                  {user ? 'Revisar pedido' : 'Entrar para finalizar'}
+                <Link className="shop-button shop-button-primary" to={onClose ? '/carrinho' : user ? reviewPath : loginPath} onClick={onClose}>
+                  {onClose ? 'Ver carrinho e frete' : user ? 'Revisar pedido' : 'Entrar para finalizar'}
                   <ArrowRight size={18} aria-hidden="true" />
                 </Link>
               ) : <p className="shop-summary-note">{status === 'loading' ? 'Conferindo os produtos…' : 'Confira os itens disponíveis para continuar.'}</p>}

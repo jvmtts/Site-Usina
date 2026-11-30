@@ -2,12 +2,14 @@ import { Readable } from 'node:stream'
 import { loadEnv } from 'vite'
 import type { Connect, Plugin } from 'vite'
 import { handleShop } from './handler.mjs'
+import { handleShipping } from './shipping.mjs'
 
 export function localShop(): Plugin {
   let env: NodeJS.ProcessEnv
   const serve: Connect.NextHandleFunction = async (request, response, next) => {
     const path = request.url?.split('?')[0]
-    if (path !== '/api/loja') return next()
+    if (path !== '/api/loja' && path !== '/api/frete') return next()
+    const handle = path === '/api/frete' ? handleShipping : handleShop
 
     try {
       const secure = 'encrypted' in request.socket && request.socket.encrypted
@@ -24,7 +26,7 @@ export function localShop(): Plugin {
         headers,
         ...(method === 'POST' && { body: Readable.toWeb(request), duplex: 'half' as const }),
       }
-      const result = await handleShop(new Request(new URL(path, origin), options), env)
+      const result = await handle(new Request(new URL(path, origin), options), env)
       for (const [name, value] of result.headers) {
         if (name !== 'set-cookie') response.setHeader(name, value)
       }
