@@ -2,6 +2,7 @@ import { isIP } from 'node:net'
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr'
 import { readAction, ShopError } from './validation.mjs'
 import { canSimulatePayment, simulatePayment } from './simulation.mjs'
+import { canPay, startCheckout } from './checkout.mjs'
 
 const emptyAccount = { user: null, cart: [], favorites: [], addresses: [], orders: [] }
 const noCache = {
@@ -109,15 +110,18 @@ async function accountSnapshot(client, user) {
     client.from('shop_favorites').select('product_id').order('created_at', { ascending: false }),
     client.from('shop_addresses').select('id,label,recipient,postal_code,street,number,complement,district,city,state,is_default')
       .order('is_default', { ascending: false }).order('created_at'),
-    client.from('shop_orders').select('id,reference,status,created_at,total_cents,tracking_code')
+    client.from('shop_orders').select('id,reference,status,created_at,total_cents,tracking_code,customer_cpf')
       .order('created_at', { ascending: false }).limit(100),
   ])
+  const orderRows = rows(orders)
   return {
+    // The last CPF used pre-fills the next checkout; RLS keeps it visible only to its owner.
+    cpf: orderRows.find(order => order.customer_cpf)?.customer_cpf ?? null,
     user: { id: user.id, email: user.email ?? '' },
     cart: rows(cart).map(({ product_id, option_id, quantity }) => ({ productId: product_id, optionId: option_id || null, quantity })),
     favorites: rows(favors).map(({ product_id }) => product_id),
     addresses: rows(addresses).map(({ postal_code, is_default, ...address }) => ({ ...address, postalCode: postal_code, isDefault: is_default })),
-    orders: rows(orders).map(({ total_cents, created_at, tracking_code, ...order }) => ({
+    orders: orderRows.map(({ total_cents, created_at, tracking_code, customer_cpf: _cpf, ...order }) => ({
       ...order, createdAt: created_at, total: total_cents, trackingCode: tracking_code,
     })),
   }
@@ -275,6 +279,7 @@ export async function handleShop(request, env = process.env, loadCatalog, quote)
         enabled: true,
         ...(config.googleEnabled ? { googleEnabled: true } : {}),
         ...(canSimulatePayment(user, env) ? { canSimulatePayment: true } : {}),
+        ...(canPay(user, env) ? { canPay: true } : {}),
         ...await accountSnapshot(client, user),
       })
     }
@@ -300,6 +305,7 @@ export async function handleShop(request, env = process.env, loadCatalog, quote)
       if (!canSimulatePayment(user, env)) throw new ShopError(403, 'A simulação está disponível apenas para a conta de teste.')
       return json(await simulatePayment(client, command, location, env, loadCatalog, quote, user))
     }
+    if (command.action === 'checkout') return json(await startCheckout(client, command, location, env, loadCatalog, quote, user))
     return json(await changeAccount(client, user.id, command))
   } catch (error) {
     if (error instanceof ShopError) {

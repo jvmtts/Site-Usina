@@ -5,7 +5,7 @@ import { handleShipping } from './shipping.mjs'
 import { ShopError } from './validation.mjs'
 
 const orderPrefix = 'TESTE-'
-const unavailable = () => new ShopError(503, 'A simulação está indisponível. Tente novamente.')
+const unavailable = () => new ShopError(503, 'Não foi possível criar o pedido agora. Tente novamente.')
 const reviewChanged = () => new ShopError(409, 'O carrinho, o endereço ou os valores mudaram. Atualize a revisão e tente novamente.')
 
 export function canSimulatePayment(user, env) {
@@ -33,12 +33,22 @@ function customerName(user, address) {
   return name.trim().slice(0, 120)
 }
 
-export async function simulatePayment(client, command, location, env, loadCatalog = () => publicCatalog(storage(env)), quote, user) {
+export async function simulatePayment(client, command, location, env, loadCatalog, quote, user) {
   const existing = await client.from('shop_orders').select('reference').eq('id', command.orderId).maybeSingle()
   if (existing.error) throw unavailable()
   const reference = orderPrefix + command.orderId.toUpperCase()
   if (existing.data?.reference === reference) return { ok: true, reference }
 
+  const { total, details } = await prepareOrder(client, command, location, env, loadCatalog, quote, user)
+  const { data, error } = await client.rpc('shop_save_test_order', {
+    p_order: command.orderId, p_total: total, p_token: env.LOJA_PEDIDO_TESTE_TOKEN, p_details: details,
+  })
+  if (error || data !== reference) throw unavailable()
+  return { ok: true, reference }
+}
+
+// Re-reads cart, address, catalog and freight on the server so the order never trusts prices sent by the browser.
+export async function prepareOrder(client, command, location, env, loadCatalog = () => publicCatalog(storage(env)), quote, user) {
   const [cart, address, catalog] = await Promise.all([
     client.from('shop_cart').select('product_id,option_id,quantity').limit(41),
     client.from('shop_addresses').select('recipient,postal_code,street,number,complement,district,city,state')
@@ -73,6 +83,7 @@ export async function simulatePayment(client, command, location, env, loadCatalo
   const details = {
     customerName: customerName(user, address.data),
     customerEmail: user?.email ?? null,
+    customerCpf: command.cpf,
     shippingAddress: { ...place, postalCode: postal_code },
     shippingService: option.service,
     freightCents: option.amountCents,
@@ -81,9 +92,5 @@ export async function simulatePayment(client, command, location, env, loadCatalo
       option: line.option?.label ?? null, sku: line.product.sku ?? null, quantity: line.quantity, unitCents: line.cents,
     })),
   }
-  const { data, error } = await client.rpc('shop_save_test_order', {
-    p_order: command.orderId, p_total: subtotal + option.amountCents, p_token: env.LOJA_PEDIDO_TESTE_TOKEN, p_details: details,
-  })
-  if (error || data !== reference) throw unavailable()
-  return { ok: true, reference }
+  return { total: subtotal + option.amountCents, details }
 }

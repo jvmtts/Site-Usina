@@ -4,6 +4,7 @@ import { ArrowRight, ImageOff, MapPin, Minus, Plus, ShoppingBag, Trash2 } from '
 import { useCatalog } from '../catalog/catalogContext'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { describeCartLine, quantityLimit } from './cart'
+import { cleanCpf, formatCpf } from './cpf.mjs'
 import { CartShipping, useShipping } from './CartShipping'
 import { addressForDelivery, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft } from './checkout'
 import type { ShippingDraft } from './checkout'
@@ -16,7 +17,10 @@ const addressesPath = '/conta/enderecos?voltar=' + encodeURIComponent(reviewPath
 
 export function CartContents({ review = false, onClose }: { review?: boolean; onClose?: () => void }) {
   const { products, status } = useCatalog()
-  const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses, action, canSimulatePayment } = useShop()
+  const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses, action, canSimulatePayment, canPay, cpf: savedCpf } = useShop()
+  const [cpf, setCpf] = useState<string>()
+  const cpfValue = cpf ?? formatCpf(savedCpf)
+  const cpfDigits = cleanCpf(cpfValue)
   const navigate = useNavigate()
   const [simulating, setSimulating] = useState(false)
   const simulationInFlight = useRef(false)
@@ -46,23 +50,28 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
   const shipping = useShipping(postalCode, buyableLines, eligible && !onClose && ready, cartKey, draft, rememberShipping)
   const freight = shipping.selected?.amountCents
 
-  async function simulate() {
-    if (!canSimulatePayment || !eligible || !user || !address || !shipping.selected || simulationInFlight.current) return
+  async function simulate(mode: 'simulatePayment' | 'checkout') {
+    if (!eligible || !user || !address || !shipping.selected || !cpfDigits || simulationInFlight.current) return
     const { service, amountCents } = shipping.selected
-    const key = JSON.stringify([user.id, address.id, postalCode, cartKey, subtotal, service, amountCents])
+    const key = JSON.stringify([mode, user.id, address.id, postalCode, cartKey, subtotal, service, amountCents, cpfDigits])
     simulationInFlight.current = true
     setSimulating(true)
     setError('')
     try {
       if (simulation.current?.key !== key) simulation.current = { key, orderId: crypto.randomUUID() }
       const result = await action({
-        action: 'simulatePayment', accountId: user.id, addressId: address.id, orderId: simulation.current.orderId,
-        lines: buyableLines, postalCode, subtotal, service, freight: amountCents,
+        action: mode, accountId: user.id, addressId: address.id, orderId: simulation.current.orderId,
+        lines: buyableLines, postalCode, subtotal, service, freight: amountCents, cpf: cpfDigits,
       })
-      if (!result.reference) throw new Error('Não foi possível confirmar o pedido de teste. Tente novamente.')
+      if (!result.reference) throw new Error('Não foi possível confirmar o pedido. Tente novamente.')
+      if (mode === 'checkout') {
+        if (!result.redirectTo?.startsWith('https://')) throw new Error('Não foi possível abrir o pagamento. Tente novamente.')
+        window.location.assign(result.redirectTo)
+        return
+      }
       navigate('/conta/pedidos', { state: { simulatedReference: result.reference } })
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message : 'Não foi possível simular o pagamento.')
+      setError(failure instanceof Error ? failure.message : 'Não foi possível concluir o pedido.')
     } finally {
       simulationInFlight.current = false
       setSimulating(false)
@@ -179,15 +188,35 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
                 {freight !== undefined && <div className="shop-cart-total"><dt>Total estimado</dt><dd>{formatCatalogPrice((subtotal + freight) / 100)}</dd></div>}
               </dl>
               {review ? (
-                canSimulatePayment ? (
+                canPay || canSimulatePayment ? (
                   <>
-                    <button className="shop-button shop-button-primary" type="button" aria-describedby="shop-simulation-note"
-                      disabled={!eligible || !user || !address || !shipping.selected || simulating} onClick={() => void simulate()}>
-                      {simulating ? 'Criando pedido de teste…' : 'Simular pagamento'}
-                      <ArrowRight size={18} aria-hidden="true" />
-                    </button>
+                    <label className="shop-cpf">
+                      <span>CPF de quem está comprando</span>
+                      <input inputMode="numeric" autoComplete="off" placeholder="000.000.000-00" maxLength={14} required
+                        value={cpfValue} disabled={simulating} aria-invalid={cpfValue.length === 14 && !cpfDigits}
+                        aria-describedby="shop-simulation-note" onChange={event => setCpf(formatCpf(event.target.value))} />
+                    </label>
+                    {canPay && (
+                      <button className="shop-button shop-button-primary" type="button" aria-describedby="shop-simulation-note"
+                        disabled={!eligible || !user || !address || !shipping.selected || !cpfDigits || simulating}
+                        onClick={() => void simulate('checkout')}>
+                        {simulating ? 'Abrindo pagamento…' : 'Pagar com Mercado Pago'}
+                        <ArrowRight size={18} aria-hidden="true" />
+                      </button>
+                    )}
+                    {canSimulatePayment && (
+                      <button className={'shop-button ' + (canPay ? 'shop-button-secondary' : 'shop-button-primary')} type="button"
+                        aria-describedby="shop-simulation-note"
+                        disabled={!eligible || !user || !address || !shipping.selected || !cpfDigits || simulating}
+                        onClick={() => void simulate('simulatePayment')}>
+                        {simulating ? 'Criando pedido…' : 'Simular pagamento (teste)'}
+                        {!canPay && <ArrowRight size={18} aria-hidden="true" />}
+                      </button>
+                    )}
                     <p id="shop-simulation-note" className="shop-summary-note" role="status">
-                      {!address ? 'Escolha um endereço de entrega.' : !shipping.selected ? 'Selecione o frete para continuar.' : 'Pedido de teste, sem cobrança.'}
+                      {!address ? 'Escolha um endereço de entrega.' : !shipping.selected ? 'Selecione o frete para continuar.'
+                        : !cpfDigits ? (cpfValue.length === 14 ? 'Confira o CPF: os números não conferem.' : 'Informe o CPF para emitir a nota fiscal.')
+                          : canPay ? 'Pix ou cartão no ambiente seguro do Mercado Pago.' : 'Pedido de teste, sem cobrança.'}
                     </p>
                   </>
                 ) : <p className="shop-summary-note">Pagamento online será disponibilizado em uma próxima etapa.</p>

@@ -432,6 +432,26 @@
 .shop-cart-total dt { font-weight: 700; color: #fff; }
 
 .shop-cart-summary .shop-button { width: 100%; justify-content: space-between; }
+.shop-cart-summary .shop-button + .shop-button { margin-top: 0.55rem; }
+.shop-button-secondary { border-color: #686f60; background: transparent; color: #f2f3ee; }
+.shop-button-secondary:hover:not(:disabled) { border-color: #ff9d53; }
+.shop-cpf { display: grid; gap: 0.45rem; margin: 0 0 0.9rem; font-weight: 700; font-size: 0.9rem; }
+.shop-cpf input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.64rem 0.8rem;
+  border: 1px solid #686f60;
+  border-radius: 6px;
+  background: #1e211a;
+  color: #fff;
+  font: inherit;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.shop-cpf input::placeholder { color: #b5baae; }
+.shop-cpf input:focus { outline: 2px solid #ff9d53; outline-offset: 2px; }
+.shop-cpf input[aria-invalid='true'] { border-color: #ff8a65; }
 .shop-cart-empty {
   display: grid;
   justify-items: start;

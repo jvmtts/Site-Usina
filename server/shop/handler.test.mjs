@@ -105,7 +105,7 @@ test('secure cookie sessions authorize database requests and expose only account
   const response = await handleShop(new Request(origin + '/api/loja', { headers: { Cookie } }), fixtures)
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), {
-    enabled: true, user: { id: subject, email }, cart: [{ productId: '7', optionId: null, quantity: 2 }],
+    enabled: true, cpf: null, user: { id: subject, email }, cart: [{ productId: '7', optionId: null, quantity: 2 }],
     favorites: [], addresses: [], orders: [
       { id: 'pedido-1', reference: 'US-1', status: 'shipped', createdAt: '2026-11-01T10:00:00Z', total: 13990, trackingCode: null },
     ],
@@ -244,7 +244,7 @@ test('only the configured tester can save a simulated order with server-confirme
   assert.equal((await account.json()).canSimulatePayment, true)
   const payload = {
     action: 'simulatePayment', accountId: subject, addressId, orderId, service: 'SEDEX',
-    subtotal: 18000, freight: 2200, postalCode: '02378120',
+    subtotal: 18000, freight: 2200, postalCode: '02378120', cpf: '529.982.247-25',
     lines: [{ productId: '7', optionId: null, quantity: 2 }],
   }
   const submit = (data = payload, settings = env, headers = { Cookie }) => handleShop(new Request(origin + '/api/loja', {
@@ -259,6 +259,7 @@ test('only the configured tester can save a simulated order with server-confirme
   assert.equal((await submit({ ...payload, lines: [{ productId: '7', optionId: null, quantity: 1 }] })).status, 409)
   assert.equal((await submit({ ...payload, addressId: orderId })).status, 409)
   assert.equal((await submit({ ...payload, lines: [...payload.lines, { productId: '9', optionId: null, quantity: 1 }] })).status, 409)
+  assert.equal((await submit({ ...payload, cpf: '529.982.247-26' })).status, 400)
   assert.equal(writes.length, 0)
 
   const response = await submit()
@@ -267,7 +268,7 @@ test('only the configured tester can save a simulated order with server-confirme
   assert.deepEqual(writes, [{
     p_order: orderId, p_total: 20200, p_token: secret,
     p_details: {
-      customerName: 'Ana Souza', customerEmail: email, shippingService: 'SEDEX', freightCents: 2200,
+      customerName: 'Ana Souza', customerEmail: email, customerCpf: '52998224725', shippingService: 'SEDEX', freightCents: 2200,
       shippingAddress: {
         recipient: 'Ana Souza', postalCode: '02378120', street: 'Rua Guapeu', number: '39', complement: '',
         district: 'Jardim', city: 'São Paulo', state: 'SP',

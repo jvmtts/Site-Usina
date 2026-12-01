@@ -1,3 +1,5 @@
+import { cleanCpf } from '../../src/shop/cpf.mjs'
+
 export class ShopError extends Error {
   constructor(status, message) {
     super(message)
@@ -139,16 +141,19 @@ export async function readAction(request) {
       return { action, accountId: uuid(payload.accountId), lines: payload.lines.map(line => cartLine(line, 1)) }
     case 'saveAddress':
       return { action, accountId: uuid(payload.accountId), address: addressFields(payload.address) }
-    case 'simulatePayment': {
+    case 'simulatePayment':
+    case 'checkout': {
       const { lines, service, subtotal, freight, postalCode } = payload
       if (!Array.isArray(lines) || !lines.length || lines.length > 40 ||
         !['PAC', 'SEDEX'].includes(service) ||
         !Number.isSafeInteger(subtotal) || subtotal <= 0 ||
         !Number.isSafeInteger(freight) || freight <= 0 || subtotal + freight > 2_147_483_647 ||
         typeof postalCode !== 'string' || !/^\d{8}$/.test(postalCode)) throw invalid()
+      const cpf = cleanCpf(payload.cpf)
+      if (!cpf) throw new ShopError(400, 'Confira o CPF informado.')
       return {
         action, accountId: uuid(payload.accountId), orderId: uuid(payload.orderId), addressId: uuid(payload.addressId),
-        lines: lines.map(line => cartLine(line, 1)), service, subtotal, freight, postalCode,
+        lines: lines.map(line => cartLine(line, 1)), service, subtotal, freight, postalCode, cpf,
       }
     }
     case 'removeAddress':
