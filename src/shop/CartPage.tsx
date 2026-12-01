@@ -14,7 +14,7 @@ export default function CartPage() {
         <Link className="shop-return" to={review ? '/carrinho' : '/catalogo'}>
           <ArrowLeft size={16} aria-hidden="true" /> {review ? 'Voltar ao carrinho' : 'Voltar ao catálogo'}
         </Link>
-        <h1 id="shop-cart-title" className="shop-cart-title">{review ? 'Revise seu pedido' : 'Carrinho'}</h1>
+        <h1 id="shop-cart-title" className="shop-cart-title">{review ? 'Revisão do pedido' : 'Carrinho'}</h1>
         <CartContents review={review} />
       </div>
     </section>

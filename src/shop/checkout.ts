@@ -1,0 +1,63 @@
+import type { Address } from './types'
+
+export type ShippingOption = { service: 'PAC' | 'SEDEX'; amountCents: number; businessDays: number }
+export type ShippingQuote = { postalCode: string; volumes: number; options: ShippingOption[]; reference?: boolean }
+export type ShippingDraft = {
+  cartKey: string
+  service: ShippingOption['service']
+  quote: ShippingQuote
+  expiresAt: number
+}
+
+const storageKey = 'usina.frete.v1'
+export const quoteLifetime = 5 * 60_000
+
+export function postalDigits(value: string) {
+  return value.replace(/\D/g, '')
+}
+
+export function formatPostalCode(value: string) {
+  return value.length > 5 ? value.slice(0, 5) + '-' + value.slice(5) : value
+}
+
+export function addressForDelivery(addresses: Address[], addressId: string, postalCode?: string) {
+  const matching = postalCode ? addresses.filter(address => postalDigits(address.postalCode) === postalCode) : []
+  return addresses.find(address => address.id === addressId)
+    ?? matching.find(address => address.isDefault)
+    ?? matching[0]
+    ?? addresses.find(address => address.isDefault)
+    ?? addresses[0]
+}
+
+export function validShippingQuote(value: unknown, postalCode: string): value is ShippingQuote {
+  if (!value || typeof value !== 'object') return false
+  const quote = value as ShippingQuote
+  return quote.postalCode === postalCode && /^\d{8}$/.test(quote.postalCode)
+    && Number.isSafeInteger(quote.volumes) && quote.volumes > 0
+    && Array.isArray(quote.options) && quote.options.length > 0 && quote.options.length <= 2
+    && quote.options.every(option => option && (option.service === 'PAC' || option.service === 'SEDEX')
+      && Number.isSafeInteger(option.amountCents) && option.amountCents > 0
+      && Number.isInteger(option.businessDays) && option.businessDays >= 0)
+}
+
+export function reusableShipping(draft: ShippingDraft | undefined, cartKey: string, postalCode: string, now = Date.now()) {
+  if (draft?.cartKey === cartKey && draft.quote.postalCode === postalCode && draft.expiresAt > now
+    && draft.quote.options.some(option => option.service === draft.service)) return draft
+}
+
+export function readShippingDraft(): ShippingDraft | undefined {
+  try {
+    const draft: ShippingDraft | null = JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null')
+    if (draft && typeof draft.cartKey === 'string' && Number.isFinite(draft.expiresAt) &&
+      validShippingQuote(draft.quote, draft.quote?.postalCode) && draft.quote.options.some(option => option.service === draft.service)) {
+      return draft
+    }
+  } catch {}
+}
+
+export function saveShippingDraft(draft: ShippingDraft | undefined) {
+  try {
+    if (draft) window.sessionStorage.setItem(storageKey, JSON.stringify(draft))
+    else window.sessionStorage.removeItem(storageKey)
+  } catch {}
+}

@@ -454,8 +454,89 @@
   gap: .9rem;
 }
 
-.account-order {
+.account-order-header {
+  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: .9rem;
+}
+
+.account-order-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: .6rem;
+}
+
+.account-order-progress {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  list-style: none;
+  margin: .25rem 0 0;
+  padding: .75rem 0;
+}
+
+.account-order-progress li {
+  position: relative;
+  display: grid;
+  justify-items: start;
+  gap: .45rem;
+  padding-inline-end: .4rem;
+  color: var(--account-muted);
+  font-size: .8rem;
+  line-height: 1.35;
+}
+
+.account-order-progress li:not(:last-child)::after {
+  position: absolute;
+  top: 9px;
+  left: 19px;
+  right: 0;
+  height: 2px;
+  content: '';
+  background: var(--account-line);
+}
+
+.account-order-progress li[data-step='done']::after { background: #ae560c; }
+.account-order-progress li[data-step='current'] { color: var(--account-ink); font-weight: 800; }
+.account-order-marker {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--account-line);
+  border-radius: 50%;
+  background: #fff;
+  color: #fff;
+}
+.account-order-progress li[data-step='done'] .account-order-marker { border-color: #ae560c; background: #ae560c; }
+.account-order-progress li[data-step='current'] .account-order-marker { border: 6px solid var(--account-accent); }
+
+.account-order-tracking {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .8rem;
+  padding: .85rem 1rem;
+  border: 1px solid var(--account-line);
+  border-radius: 8px;
+  background: var(--account-surface);
+}
+
+.account-order-tracking code {
+  color: var(--account-ink);
+  font-weight: 700;
+  letter-spacing: .065em;
+  overflow-wrap: anywhere;
+}
+
+.account-order-tracking-actions { display: flex; gap: .45rem; flex-wrap: wrap; }
+.account-order-tracking-actions .account-button { min-height: 42px; font-size: .82rem; }
+
+@media (max-width: 540px) {
+  .account-order-progress { grid-template-columns: minmax(0, 1fr); padding-block: .2rem; }
+  .account-order-progress li { grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: .6rem; min-height: 2rem; }
+  .account-order-progress li:not(:last-child)::after { top: 20px; bottom: 0; left: 9px; right: auto; width: 2px; height: auto; }
 }
 
 .account-order h2,

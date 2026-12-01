@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { cartStorageKey, lineKey, readCart, updateCart } from './cart'
+import { saveShippingDraft } from './checkout'
 import type { CartLine, ShopAccount } from './types'
 
 type ActionResult = { ok: true; needsConfirmation?: boolean; redirectTo?: string }
@@ -139,6 +140,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       try { window.localStorage.setItem(accountEventKey, window.crypto.randomUUID()) } catch {}
     }
     if (data.action === 'logout') {
+      saveShippingDraft(undefined)
       current.current.account = emptyAccount
       setAccount(emptyAccount)
     }

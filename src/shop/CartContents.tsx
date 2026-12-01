@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ImageOff, MapPin, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { useCatalog } from '../catalog/catalogContext'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { describeCartLine, quantityLimit } from './cart'
 import { CartShipping, useShipping } from './CartShipping'
+import { addressForDelivery, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft } from './checkout'
+import type { ShippingDraft } from './checkout'
 import { useShop } from './ShopProvider'
 import type { CartLine } from './types'
 
@@ -17,16 +19,23 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
   const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses } = useShop()
   const [addressId, setAddressId] = useState('')
   const [estimateCep, setEstimateCep] = useState<string>()
+  const [draft, setDraft] = useState(readShippingDraft)
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
   const rows = lines.map(line => describeCartLine(products, line))
   const subtotal = rows.reduce((total, line) => total + (line.cents ?? 0) * line.quantity, 0)
   const eligible = status === 'ready' && !syncingCart && rows.length > 0 && rows.every(line => line.cents !== null)
-  const address = addresses.find(item => item.id === addressId) ?? addresses.find(item => item.isDefault) ?? addresses[0]
-
-  const postalCode = ((review ? address?.postalCode : estimateCep ?? address?.postalCode) ?? '').replace(/\D/g, '')
-  const shippingSpec = JSON.stringify(rows.map(line => line.option ? line.option.embalagem : line.product?.embalagem))
-  const shipping = useShipping(postalCode, lines, eligible && !onClose && ready, shippingSpec)
+  const cartKey = JSON.stringify([...rows].sort((left, right) => left.key.localeCompare(right.key)).map(line =>
+    [line.key, line.quantity, line.option ? line.option.embalagem : line.product?.embalagem]))
+  const quotedCep = draft?.cartKey === cartKey ? draft.quote.postalCode : undefined
+  const address = addressForDelivery(addresses, addressId, quotedCep)
+  const savedAddressCep = address && postalDigits(address.postalCode)
+  const postalCode = (review ? savedAddressCep : estimateCep ?? quotedCep ?? savedAddressCep) ?? ''
+  const rememberShipping = useCallback((next: ShippingDraft) => {
+    saveShippingDraft(next)
+    setDraft(next)
+  }, [])
+  const shipping = useShipping(postalCode, lines, eligible && !onClose && ready, cartKey, draft, rememberShipping)
   const freight = shipping.selected?.amountCents
 
   async function change(line: CartLine, key: string, quantity: number) {
@@ -64,6 +73,26 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
         ) : (
           <div className="shop-cart-grid">
             <div className="shop-cart-lines">
+              {review && (
+                <section className="shop-review-address" aria-labelledby="shop-review-address-title">
+                  <h2 id="shop-review-address-title"><MapPin size={21} aria-hidden="true" /> Endereço de entrega</h2>
+                  {addresses.length > 0 ? (
+                    <div className="shop-review-addresses">
+                      {addresses.map(item => (
+                        <label key={item.id}>
+                          <input type="radio" name="delivery-address" checked={address?.id === item.id} onChange={() => setAddressId(item.id)} />
+                          <span><strong>{item.label}</strong>
+                            <span>{item.recipient}</span>
+                            <span>{item.street}, {item.number}{item.complement ? ' · ' + item.complement : ''}</span>
+                            <span>{item.district} · {item.city}, {item.state} · CEP {formatPostalCode(postalDigits(item.postalCode))}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  ) : <p>Cadastre um endereço para a entrega.</p>}
+                  <Link to={addressesPath}>{addresses.length ? 'Gerenciar endereços' : 'Cadastrar endereço'}</Link>
+                </section>
+              )}
               <ul className="shop-cart-items" aria-label="Itens do carrinho">
                 {rows.map(line => {
                   const name = line.product?.nome ?? (status === 'loading' ? 'Carregando produto…' : 'Produto indisponível')
@@ -80,6 +109,7 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
                       </div>
                       <div className="shop-cart-item-end">
                         <strong>{line.cents === null ? '—' : formatCatalogPrice(line.cents * line.quantity / 100)}</strong>
+                        {review ? <span className="shop-review-item-quantity">Quantidade {line.quantity}</span> : (
                         <div className="shop-cart-item-controls">
                           <div className="shop-quantity" role="group" aria-label={'Quantidade de ' + name}>
                             <button type="button" aria-label="Diminuir quantidade" disabled={locked || line.quantity === 1}
@@ -91,33 +121,16 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
                           <button className="shop-remove" type="button" aria-label={'Remover ' + name} disabled={locked}
                             onClick={() => void change(line, line.key, 0)}><Trash2 size={17} aria-hidden="true" /></button>
                         </div>
+                        )}
                       </div>
                     </li>
                   )
                 })}
               </ul>
-              {review && (
-                <section className="shop-review-address" aria-labelledby="shop-review-address-title">
-                  <h2 id="shop-review-address-title"><MapPin size={21} aria-hidden="true" /> Endereço de entrega</h2>
-                  {addresses.length > 0 ? (
-                    <div className="shop-review-addresses">
-                      {addresses.map(item => (
-                        <label key={item.id}>
-                          <input type="radio" name="delivery-address" checked={address?.id === item.id} onChange={() => setAddressId(item.id)} />
-                          <span><strong>{item.label}</strong>
-                            <span>{item.street}, {item.number} · {item.city}, {item.state}</span>
-                          </span>
-                        </label>
-                      ))}
-                    </div>
-                  ) : <p>Cadastre um endereço para a entrega.</p>}
-                  <Link to={addressesPath}>{addresses.length ? 'Gerenciar endereços' : 'Cadastrar endereço'}</Link>
-                </section>
-              )}
             </div>
             <aside className="shop-cart-summary" aria-labelledby="shop-summary-title">
-              <h2 id="shop-summary-title">Resumo</h2>
-              {!onClose && eligible && (
+              <h2 id="shop-summary-title">{review ? 'Resumo do pedido' : 'Resumo'}</h2>
+              {!onClose && eligible && (!review || address) && (
                 <CartShipping postalCode={postalCode} editable={!review} onPostalCode={setEstimateCep} shipping={shipping} />
               )}
               <dl>

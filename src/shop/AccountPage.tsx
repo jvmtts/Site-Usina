@@ -1,9 +1,10 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Check, Eye, EyeOff, Heart, LogOut, MapPin, Package, Plus } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Clipboard, ExternalLink, Eye, EyeOff, Heart, LogOut, MapPin, Package, Plus } from 'lucide-react'
 import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useCatalog } from '../catalog/catalogContext'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { useShop } from './ShopProvider'
+import { correiosObjectCode, orderSteps } from './order-tracking'
 import type { Address, AddressDraft, Order } from './types'
 import './account.css'
 
@@ -317,16 +318,77 @@ function EmptyAccountState({ icon: Icon, title, description, children }: {
 const orderStatus: Record<Order['status'], string> = {
   pending: 'Aguardando pagamento',
   paid: 'Pagamento aprovado',
-  preparing: 'Em preparação',
-  packed: 'Pronto para envio',
-  shipped: 'Enviado',
+  preparing: 'Em separação',
+  packed: 'Embalado',
+  shipped: 'Postado',
   delivered: 'Entregue',
   cancelled: 'Cancelado',
 }
 
+function OrderTracking({ order }: { order: Order }) {
+  const [feedback, setFeedback] = useState({ code: '', message: '' })
+  const code = order.trackingCode?.trim()
+  const objectCode = correiosObjectCode(code)
+  const displayedCode = objectCode ?? code
+  const currentStep = orderSteps.findIndex(step => step.status === order.status)
+
+  async function copyCode() {
+    if (!displayedCode) return
+    try {
+      await navigator.clipboard.writeText(displayedCode)
+      setFeedback({ code: displayedCode, message: 'Código copiado.' })
+    } catch {
+      setFeedback({ code: displayedCode, message: 'Selecione e copie o código acima.' })
+    }
+  }
+
+  if (order.status === 'cancelled') return null
+  return (
+    <>
+      <ol className="account-order-progress" aria-label="Andamento do pedido">
+        {orderSteps.map((step, index) => (
+          <li key={step.status} aria-current={currentStep === index ? 'step' : undefined}
+            data-step={index < currentStep ? 'done' : index === currentStep ? 'current' : 'waiting'}>
+            <span className="account-order-marker" aria-hidden="true">{index < currentStep && <Check size={12} />}</span>
+            {step.label}
+          </li>
+        ))}
+      </ol>
+      {displayedCode ? (
+        <div className="account-order-tracking">
+          <div>
+            <p>Código de rastreio</p>
+            <code>{displayedCode}</code>
+            {feedback.code === displayedCode && <p role="status">{feedback.message}</p>}
+          </div>
+          <div className="account-order-tracking-actions">
+            <button className="account-button account-button-plain" type="button" onClick={() => void copyCode()}>
+              <Clipboard size={16} aria-hidden="true" /> Copiar código
+            </button>
+            {objectCode && (
+              <form action="https://rastreamento.correios.com.br/app/index.php" method="post" target="_blank" rel="noopener noreferrer">
+                <input type="hidden" name="objetos" value={objectCode} />
+                <button className="account-button account-button-dark" type="submit">
+                  Acompanhar nos Correios <ExternalLink size={16} aria-hidden="true" />
+                </button>
+              </form>
+            )}
+          </div>
+        </div>
+      ) : currentStep > -1 && order.status !== 'delivered' && (
+        <p>O código de rastreio aparece assim que a equipe registrar a postagem.</p>
+      )}
+    </>
+  )
+}
+
 function Orders() {
-  const { orders } = useShop()
-  if (!orders.length) {
+  const { orders, retryAccount, accountError } = useShop()
+  const { pending, run } = useAccountAction()
+
+  useEffect(() => { void retryAccount() }, [retryAccount])
+
+  if (!orders.length && !accountError) {
     return (
       <EmptyAccountState icon={Package} title="Você ainda não fez pedidos"
         description="Seus pedidos feitos pelo site aparecerão aqui.">
@@ -336,21 +398,31 @@ function Orders() {
   }
 
   return (
-    <ul className="account-order-list">
-      {orders.map(order => (
-        <li className="account-order" key={order.id}>
-          <div>
-            <h2>Pedido {order.reference}</h2>
-            {Number.isFinite(Date.parse(order.createdAt)) && <time dateTime={order.createdAt}>{dates.format(new Date(order.createdAt))}</time>}
-            {order.trackingCode && <p>Rastreio <strong>{order.trackingCode}</strong></p>}
-          </div>
-          <div className="account-order-summary">
-            <strong>{currency.format(order.total / 100)}</strong>
-            <span data-status={order.status}>{orderStatus[order.status] ?? 'Status em atualização'}</span>
-          </div>
-        </li>
-      ))}
-    </ul>
+    <>
+      <div className="account-order-toolbar">
+        <button className="account-text-action" type="button" disabled={pending} onClick={() => void run(retryAccount)}>
+          {pending ? 'Atualizando…' : 'Atualizar pedidos'}
+        </button>
+      </div>
+      <AccountFeedback error={accountError} />
+      <ul className="account-order-list">
+        {orders.map(order => (
+          <li className="account-order" key={order.id}>
+            <div className="account-order-header">
+              <div>
+                <h2>Pedido {order.reference}</h2>
+                {Number.isFinite(Date.parse(order.createdAt)) && <time dateTime={order.createdAt}>{dates.format(new Date(order.createdAt))}</time>}
+              </div>
+              <div className="account-order-summary">
+                <strong>{currency.format(order.total / 100)}</strong>
+                <span data-status={order.status}>{orderStatus[order.status] ?? 'Status em atualização'}</span>
+              </div>
+            </div>
+            <OrderTracking order={order} />
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 

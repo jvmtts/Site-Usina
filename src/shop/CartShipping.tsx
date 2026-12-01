@@ -1,22 +1,34 @@
-import { useEffect, useState } from 'react'
-import { MapPin } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { MapPin, Truck } from 'lucide-react'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
+import { formatPostalCode, quoteLifetime, reusableShipping, validShippingQuote } from './checkout'
+import type { ShippingDraft, ShippingOption, ShippingQuote } from './checkout'
 import type { CartLine } from './types'
 
-type Option = { service: 'PAC' | 'SEDEX'; amountCents: number; businessDays: number }
-type Quote = { volumes: number; options: Option[]; reference?: boolean }
-type QuoteResult = { key: string; quote: Quote } | { key: string; error: string; retryable: boolean }
+type QuoteResult = { key: string; quote: ShippingQuote; expiresAt: number }
+  | { key: string; error: string; retryable: boolean }
 
-export function useShipping(postalCode: string, lines: CartLine[], enabled: boolean, shippingSpec: string) {
+export function useShipping(postalCode: string, lines: CartLine[], enabled: boolean, cartKey: string,
+  draft: ShippingDraft | undefined, onSave: (draft: ShippingDraft) => void) {
   const [result, setResult] = useState<QuoteResult>()
-  const [choice, setChoice] = useState<{ key: string; service: Option['service'] }>()
   const [attempt, setAttempt] = useState(0)
-  const payload = enabled && /^\d{8}$/.test(postalCode) ? JSON.stringify({ postalCode, lines }) : ''
-  const key = payload && payload + '/' + shippingSpec
-  const requestKey = key ? key + '/' + attempt : ''
+  const validCep = enabled && /^\d{8}$/.test(postalCode)
+  const payload = validCep ? JSON.stringify({ postalCode, lines }) : ''
+  const requestKey = payload ? JSON.stringify([postalCode, cartKey, attempt]) : ''
+  const preferred = draft?.cartKey === cartKey ? draft.service : undefined
+  const cached = requestKey ? reusableShipping(draft, cartKey, postalCode) : undefined
+  const current = requestKey && result?.key === requestKey ? result : undefined
+  const fetched = current && 'quote' in current && current.expiresAt > Date.now() ? current : undefined
+  const active = cached ?? fetched
+  const error = current && 'error' in current ? current : undefined
+  const pending = Boolean(requestKey && !active && !error)
+
+  const remember = useCallback((quote: ShippingQuote, service: ShippingOption['service'], expiresAt: number) => {
+    onSave({ cartKey, service, quote, expiresAt })
+  }, [cartKey, onSave])
 
   useEffect(() => {
-    if (!requestKey) return
+    if (!pending) return
     const controller = new AbortController()
     const timer = window.setTimeout(async () => {
       try {
@@ -28,13 +40,18 @@ export function useShipping(postalCode: string, lines: CartLine[], enabled: bool
         })
         const data = await response.json()
         if (controller.signal.aborted) return
-        if (response.ok) {
-          setResult({ key: requestKey, quote: data })
-        } else {
+        if (!response.ok) {
           setResult({ key: requestKey,
-            error: data.error || 'Não foi possível consultar o frete.',
+            error: typeof data?.error === 'string' ? data.error : 'Não foi possível consultar o frete.',
             retryable: response.status >= 500 || response.status === 429,
           })
+          return
+        }
+        if (!validShippingQuote(data, postalCode)) throw new Error('Cotação inválida.')
+        const expiresAt = Date.now() + quoteLifetime
+        setResult({ key: requestKey, quote: data, expiresAt })
+        if (preferred && data.options.some(option => option.service === preferred)) {
+          remember(data, preferred, expiresAt)
         }
       } catch {
         if (!controller.signal.aborted) {
@@ -46,19 +63,22 @@ export function useShipping(postalCode: string, lines: CartLine[], enabled: bool
       window.clearTimeout(timer)
       controller.abort()
     }
-  }, [payload, requestKey])
+  }, [pending, payload, postalCode, requestKey, preferred, remember])
 
-  const current = requestKey && result?.key === requestKey ? result : undefined
-  const quote = current && 'quote' in current ? current.quote : undefined
-  const selected = choice?.key === key ? quote?.options.find(option => option.service === choice.service) : undefined
   return {
-    quote,
-    selected,
-    pending: Boolean(requestKey && !current),
-    error: current && 'error' in current ? current.error : undefined,
-    retry: current && 'retryable' in current && current.retryable ? () => setAttempt(value => value + 1) : undefined,
-    select: (service: Option['service']) => setChoice({ key, service }),
+    quote: active?.quote,
+    selected: active?.quote.options.find(option => option.service === preferred),
+    pending,
+    error: error?.error,
+    retry: error?.retryable ? () => setAttempt(value => value + 1) : undefined,
+    select: (service: ShippingOption['service']) => {
+      if (active) remember(active.quote, service, active.expiresAt)
+    },
   }
+}
+
+function deliveryWindow(option: ShippingOption) {
+  return option.businessDays === 1 ? '1 dia útil após a postagem' : option.businessDays + ' dias úteis após a postagem'
 }
 
 export function CartShipping({ postalCode, editable, onPostalCode, shipping }: {
@@ -67,10 +87,11 @@ export function CartShipping({ postalCode, editable, onPostalCode, shipping }: {
   onPostalCode: (value: string) => void
   shipping: ReturnType<typeof useShipping>
 }) {
-  const formatted = postalCode.length > 5 ? postalCode.slice(0, 5) + '-' + postalCode.slice(5) : postalCode
+  const [editingService, setEditingService] = useState(false)
+  const compact = !editable && !editingService && shipping.selected
   return (
     <section className="shop-shipping" aria-label="Entrega pelos Correios">
-      {editable ? (
+      {editable && (
         <label className="shop-shipping-cep">
           <span><MapPin size={16} aria-hidden="true" /> CEP de entrega</span>
           <input
@@ -78,11 +99,11 @@ export function CartShipping({ postalCode, editable, onPostalCode, shipping }: {
             inputMode="numeric"
             autoComplete="postal-code"
             placeholder="00000-000"
-            value={formatted}
+            value={formatPostalCode(postalCode)}
             onChange={event => onPostalCode(event.target.value.replace(/\D/g, '').slice(0, 8))}
           />
         </label>
-      ) : formatted && <p className="shop-shipping-destination">Entrega para o CEP {formatted}</p>}
+      )}
       {shipping.pending && <p className="shop-summary-note" role="status">Consultando os Correios…</p>}
       {shipping.error && (
         <div className="shop-shipping-error">
@@ -90,7 +111,15 @@ export function CartShipping({ postalCode, editable, onPostalCode, shipping }: {
           {shipping.retry && <button type="button" onClick={shipping.retry}>Consultar novamente</button>}
         </div>
       )}
-      {shipping.quote && (
+      {compact && (
+        <div className="shop-shipping-selected">
+          <Truck size={18} aria-hidden="true" />
+          <div><strong>{compact.service}</strong><small>{deliveryWindow(compact)}</small></div>
+          {(shipping.quote?.options.length ?? 0) > 1 &&
+            <button type="button" onClick={() => setEditingService(true)}>Alterar frete</button>}
+        </div>
+      )}
+      {shipping.quote && !compact && (
         <fieldset className="shop-shipping-options">
           <legend>Opções dos Correios</legend>
           {shipping.quote.options.map(option => (
@@ -101,17 +130,18 @@ export function CartShipping({ postalCode, editable, onPostalCode, shipping }: {
                 checked={shipping.selected?.service === option.service}
                 onChange={() => shipping.select(option.service)}
               />
-              <span><strong>{option.service}</strong>
-                <small>{option.businessDays === 1 ? '1 dia útil' : option.businessDays + ' dias úteis'} após a postagem</small>
-              </span>
+              <span><strong>{option.service}</strong><small>{deliveryWindow(option)}</small></span>
               <strong>{formatCatalogPrice(option.amountCents / 100)}</strong>
             </label>
           ))}
-          {shipping.quote.reference && <p className="shop-summary-note">Estimativa com medidas de referência.</p>}
-          {shipping.quote.volumes > 1 && (
-            <p className="shop-summary-note">Cotação para {shipping.quote.volumes} volumes separados.</p>
+          {!editable && editingService && (
+            <button type="button" className="shop-shipping-change" onClick={() => setEditingService(false)}>Usar {shipping.selected?.service}</button>
           )}
         </fieldset>
+      )}
+      {shipping.quote?.reference && <p className="shop-summary-note">Estimativa com medidas de referência.</p>}
+      {shipping.quote && shipping.quote.volumes > 1 && (
+        <p className="shop-summary-note">Cotação para {shipping.quote.volumes} volumes separados.</p>
       )}
     </section>
   )

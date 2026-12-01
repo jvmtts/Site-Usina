@@ -356,7 +356,31 @@
 }
 .shop-shipping-cep input::placeholder { color: #b5baae; }
 .shop-shipping-cep input:focus { outline: 2px solid #ff9d53; outline-offset: 2px; }
-.shop-shipping-destination { margin: 0; color: #d3d7cb; font-size: 0.88rem; }
+.shop-shipping-selected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .55rem .65rem;
+  padding: .65rem .75rem;
+  border: 1px solid #686f60;
+  border-radius: 6px;
+  background: #1e211a;
+  font-size: .9rem;
+}
+.shop-shipping-selected svg { color: #ff9d53; }
+.shop-shipping-selected small { display: block; color: #d3d7cb; }
+.shop-shipping-selected button { margin-inline-start: auto; }
+.shop-shipping-selected button,
+.shop-shipping-change {
+  min-height: 40px;
+  color: #ffbd91;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.shop-shipping-selected button:focus-visible,
+.shop-shipping-change:focus-visible { outline: 2px solid #ff9d53; }
+.shop-review-item-quantity { color: #53574d; font-size: .82rem; }
+
 .shop-shipping-options { min-width: 0; display: grid; gap: 0.45rem; margin: 0.85rem 0 0; padding: 0; border: 0; }
 .shop-shipping-options legend { margin-bottom: 0.5rem; color: #d3d7cb; font-size: 0.85rem; }
 .shop-shipping-options label {
@@ -391,7 +415,7 @@
 }
 .shop-cart-empty > svg { color: #b65204; }
 .shop-cart-empty h2 { margin-bottom: 0.3rem; }
-.shop-review-address { margin-top: 1.6rem; }
+.shop-review-address { margin-bottom: 1.6rem; }
 .shop-review-address h2 { display: flex; align-items: center; gap: 0.5rem; }
 .shop-review-address > a { display: inline-block; margin-top: 0.7rem; color: #8c3c00; text-underline-offset: 0.25rem; }
 .shop-review-addresses { display: grid; gap: 0.45rem; }
