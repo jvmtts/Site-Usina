@@ -139,6 +139,18 @@ export async function readAction(request) {
       return { action, accountId: uuid(payload.accountId), lines: payload.lines.map(line => cartLine(line, 1)) }
     case 'saveAddress':
       return { action, accountId: uuid(payload.accountId), address: addressFields(payload.address) }
+    case 'simulatePayment': {
+      const { lines, service, subtotal, freight, postalCode } = payload
+      if (!Array.isArray(lines) || !lines.length || lines.length > 40 ||
+        !['PAC', 'SEDEX'].includes(service) ||
+        !Number.isSafeInteger(subtotal) || subtotal <= 0 ||
+        !Number.isSafeInteger(freight) || freight <= 0 || subtotal + freight > 2_147_483_647 ||
+        typeof postalCode !== 'string' || !/^\d{8}$/.test(postalCode)) throw invalid()
+      return {
+        action, accountId: uuid(payload.accountId), orderId: uuid(payload.orderId), addressId: uuid(payload.addressId),
+        lines: lines.map(line => cartLine(line, 1)), service, subtotal, freight, postalCode,
+      }
+    }
     case 'removeAddress':
       return { action, accountId: uuid(payload.accountId), id: uuid(payload.id) }
     default:

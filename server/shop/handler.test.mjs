@@ -192,3 +192,73 @@ test('Google OAuth exchanges the code with the verifier from the initiating brow
   assert.ok(finished.headers.getSetCookie().some(value => /^__Host-loja-session=/.test(value)))
   assert.ok(finished.headers.getSetCookie().some(value => /^__Host-loja-google-return=.*Max-Age=0/.test(value)))
 })
+
+test('only the configured tester can save a simulated order with server-confirmed values', async t => {
+  const email = 'tester@example.test'
+  const user = { id: subject, email, email_confirmed_at: '2026-12-01T10:00:00Z', aud: 'authenticated' }
+  const orderId = '3b571033-3c48-431d-8456-94af2b0948b2'
+  const addressId = '781b56d2-c6a8-450b-8615-7de23f2cfe6c'
+  const reference = 'TESTE-' + orderId.toUpperCase()
+  const secret = 'v'.repeat(43)
+  const env = { ...config, LOJA_PEDIDO_TESTE_EMAIL: email, LOJA_PEDIDO_TESTE_TOKEN: secret }
+  const token = [
+    Buffer.from('{}').toString('base64url'),
+    Buffer.from(JSON.stringify({ sub: subject, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url'),
+    'fixture',
+  ].join('.')
+  const parcel = { weightKg: 0.6, lengthCm: 25, widthCm: 20, heightCm: 10 }
+  const catalog = async () => ({ products: [{ id: '7', nome: 'Colete', preco: 90, disponivel: true, embalagem: parcel }] })
+  const quote = async cep => {
+    assert.equal(cep, '02378120')
+    return [{ service: 'SEDEX', amountCents: 1100, businessDays: 1 }]
+  }
+  const writes = []
+  let saved = false
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const request = new Request(input, init)
+    const { pathname, searchParams } = new URL(request.url)
+    if (pathname === '/auth/v1/token') {
+      return Response.json({ access_token: token, refresh_token: 'fixture', token_type: 'bearer', expires_in: 3600, user })
+    }
+    if (pathname === '/auth/v1/user') return Response.json(user)
+    if (pathname === '/rest/v1/shop_cart') return Response.json([{ product_id: '7', option_id: '', quantity: 2 }])
+    if (pathname === '/rest/v1/shop_addresses' && searchParams.has('id')) {
+      return Response.json(searchParams.get('id') === 'eq.' + addressId ? [{ postal_code: '02378120' }] : [])
+    }
+    if (pathname === '/rest/v1/shop_orders' && searchParams.has('id')) return Response.json(saved ? [{ reference }] : [])
+    if (pathname === '/rest/v1/rpc/shop_save_test_order') {
+      writes.push(await request.json())
+      saved = true
+      return Response.json(reference)
+    }
+    return Response.json([])
+  })
+  const login = await post({ action: 'login', email, password: 'Senha segura!' })
+  const Cookie = login.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
+  const account = await handleShop(new Request(origin + '/api/loja', { headers: { Cookie } }), env)
+  assert.equal((await account.json()).canSimulatePayment, true)
+  const payload = {
+    action: 'simulatePayment', accountId: subject, addressId, orderId, service: 'SEDEX',
+    subtotal: 18000, freight: 2200, postalCode: '02378120',
+    lines: [{ productId: '7', optionId: null, quantity: 2 }],
+  }
+  const submit = (data = payload, settings = env, headers = { Cookie }) => handleShop(new Request(origin + '/api/loja', {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(data),
+  }), settings, catalog, quote)
+
+  assert.equal((await submit(payload, config)).status, 403)
+  assert.equal((await submit(payload, env, {})).status, 401)
+  assert.equal((await submit(payload, { ...env, LOJA_PEDIDO_TESTE_EMAIL: 'another@example.test' })).status, 403)
+  assert.equal((await submit({ ...payload, freight: 1 })).status, 409)
+  assert.equal((await submit({ ...payload, subtotal: 1 })).status, 409)
+  assert.equal((await submit({ ...payload, lines: [{ productId: '7', optionId: null, quantity: 1 }] })).status, 409)
+  assert.equal((await submit({ ...payload, addressId: orderId })).status, 409)
+  assert.equal(writes.length, 0)
+
+  const response = await submit()
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { ok: true, reference })
+  assert.deepEqual(writes, [{ p_order: orderId, p_total: 20200, p_token: secret }])
+  assert.deepEqual(await (await submit()).json(), { ok: true, reference })
+  assert.equal(writes.length, 1)
+})

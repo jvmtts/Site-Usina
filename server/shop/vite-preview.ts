@@ -29,7 +29,7 @@ export function localShop(): Plugin {
       const localRequest = new Request(new URL(path, origin), options)
       const result = path === '/api/frete'
         ? await handleShipping(localRequest, env, undefined, readLocalCatalog)
-        : await handleShop(localRequest, env)
+        : await handleShop(localRequest, env, readLocalCatalog)
       for (const [name, value] of result.headers) {
         if (name !== 'set-cookie') response.setHeader(name, value)
       }

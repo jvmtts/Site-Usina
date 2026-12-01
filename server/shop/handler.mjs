@@ -1,6 +1,7 @@
 import { isIP } from 'node:net'
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr'
 import { readAction, ShopError } from './validation.mjs'
+import { canSimulatePayment, simulatePayment } from './simulation.mjs'
 
 const emptyAccount = { user: null, cart: [], favorites: [], addresses: [], orders: [] }
 const noCache = {
@@ -246,7 +247,7 @@ async function changeAccount(client, userId, command) {
   return { ok: true }
 }
 
-export async function handleShop(request, env = process.env) {
+export async function handleShop(request, env = process.env, loadCatalog, quote) {
   const headers = new Headers(noCache)
   const json = (data, status = 200) => Response.json(data, { status, headers })
   try {
@@ -269,10 +270,12 @@ export async function handleShop(request, env = process.env) {
       if (location.pathname === googleCallback && (location.searchParams.has('code') || location.searchParams.has('error'))) {
         return finishGoogle(client, request, location, config, headers)
       }
+      const user = await signedUser(client)
       return json({
         enabled: true,
         ...(config.googleEnabled ? { googleEnabled: true } : {}),
-        ...await accountSnapshot(client, await signedUser(client)),
+        ...(canSimulatePayment(user, env) ? { canSimulatePayment: true } : {}),
+        ...await accountSnapshot(client, user),
       })
     }
     if (command.action === 'google') {
@@ -292,6 +295,10 @@ export async function handleShop(request, env = process.env) {
     if (!user) throw new ShopError(401, 'Entre na sua conta para continuar.')
     if (command.accountId !== user.id) {
       throw new ShopError(409, 'A conta mudou em outra aba. Atualize a página e tente novamente.')
+    }
+    if (command.action === 'simulatePayment') {
+      if (!canSimulatePayment(user, env)) throw new ShopError(403, 'A simulação está disponível apenas para a conta de teste.')
+      return json(await simulatePayment(client, command, location, env, loadCatalog, quote))
     }
     return json(await changeAccount(client, user.id, command))
   } catch (error) {

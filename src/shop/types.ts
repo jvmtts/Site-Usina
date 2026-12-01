@@ -34,6 +34,7 @@ export type Order = {
 export type ShopAccount = {
   enabled: boolean
   googleEnabled?: boolean
+  canSimulatePayment?: boolean
   user: Customer | null
   cart: CartLine[]
   favorites: string[]

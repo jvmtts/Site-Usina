@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useCallback, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, ImageOff, MapPin, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { useCatalog } from '../catalog/catalogContext'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
@@ -16,7 +16,11 @@ const addressesPath = '/conta/enderecos?voltar=' + encodeURIComponent(reviewPath
 
 export function CartContents({ review = false, onClose }: { review?: boolean; onClose?: () => void }) {
   const { products, status } = useCatalog()
-  const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses } = useShop()
+  const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses, action, canSimulatePayment } = useShop()
+  const navigate = useNavigate()
+  const [simulating, setSimulating] = useState(false)
+  const simulationInFlight = useRef(false)
+  const simulation = useRef<{ key: string; orderId: string } | null>(null)
   const [addressId, setAddressId] = useState('')
   const [estimateCep, setEstimateCep] = useState<string>()
   const [draft, setDraft] = useState(readShippingDraft)
@@ -37,6 +41,29 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
   }, [])
   const shipping = useShipping(postalCode, lines, eligible && !onClose && ready, cartKey, draft, rememberShipping)
   const freight = shipping.selected?.amountCents
+
+  async function simulate() {
+    if (!canSimulatePayment || !eligible || !user || !address || !shipping.selected || simulationInFlight.current) return
+    const { service, amountCents } = shipping.selected
+    const key = JSON.stringify([user.id, address.id, postalCode, cartKey, subtotal, service, amountCents])
+    simulationInFlight.current = true
+    setSimulating(true)
+    setError('')
+    try {
+      if (simulation.current?.key !== key) simulation.current = { key, orderId: crypto.randomUUID() }
+      const result = await action({
+        action: 'simulatePayment', accountId: user.id, addressId: address.id, orderId: simulation.current.orderId,
+        lines, postalCode, subtotal, service, freight: amountCents,
+      })
+      if (!result.reference) throw new Error('Não foi possível confirmar o pedido de teste. Tente novamente.')
+      navigate('/conta/pedidos', { state: { simulatedReference: result.reference } })
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Não foi possível simular o pagamento.')
+    } finally {
+      simulationInFlight.current = false
+      setSimulating(false)
+    }
+  }
 
   async function change(line: CartLine, key: string, quantity: number) {
     setError('')
@@ -80,7 +107,7 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
                     <div className="shop-review-addresses">
                       {addresses.map(item => (
                         <label key={item.id}>
-                          <input type="radio" name="delivery-address" checked={address?.id === item.id} onChange={() => setAddressId(item.id)} />
+                          <input type="radio" name="delivery-address" checked={address?.id === item.id} disabled={simulating} onChange={() => setAddressId(item.id)} />
                           <span><strong>{item.label}</strong>
                             <span>{item.recipient}</span>
                             <span>{item.street}, {item.number}{item.complement ? ' · ' + item.complement : ''}</span>
@@ -139,7 +166,18 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
                 {freight !== undefined && <div className="shop-cart-total"><dt>Total estimado</dt><dd>{formatCatalogPrice((subtotal + freight) / 100)}</dd></div>}
               </dl>
               {review ? (
-                <p className="shop-summary-note">Pagamento online será disponibilizado em uma próxima etapa.</p>
+                canSimulatePayment ? (
+                  <>
+                    <button className="shop-button shop-button-primary" type="button" aria-describedby="shop-simulation-note"
+                      disabled={!eligible || !user || !address || !shipping.selected || simulating} onClick={() => void simulate()}>
+                      {simulating ? 'Criando pedido de teste…' : 'Simular pagamento'}
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </button>
+                    <p id="shop-simulation-note" className="shop-summary-note" role="status">
+                      {!address ? 'Escolha um endereço de entrega.' : !shipping.selected ? 'Selecione o frete para continuar.' : 'Pedido de teste, sem cobrança.'}
+                    </p>
+                  </>
+                ) : <p className="shop-summary-note">Pagamento online será disponibilizado em uma próxima etapa.</p>
               ) : eligible ? (
                 <Link className="shop-button shop-button-primary" to={onClose ? '/carrinho' : user ? reviewPath : loginPath} onClick={onClose}>
                   {onClose ? 'Ver carrinho e frete' : user ? 'Revisar pedido' : 'Entrar para finalizar'}

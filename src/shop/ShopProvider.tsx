@@ -3,7 +3,7 @@ import { cartStorageKey, lineKey, readCart, updateCart } from './cart'
 import { saveShippingDraft } from './checkout'
 import type { CartLine, ShopAccount } from './types'
 
-type ActionResult = { ok: true; needsConfirmation?: boolean; redirectTo?: string }
+type ActionResult = { ok: true; needsConfirmation?: boolean; redirectTo?: string; reference?: string }
 type Action = Record<string, unknown>
 
 type ShopState = ShopAccount & {
@@ -35,7 +35,7 @@ async function api<T>(data?: Action): Promise<T> {
     cache: 'no-store',
     headers: data ? { 'Content-Type': 'application/json' } : undefined,
     body: data ? JSON.stringify(data) : undefined,
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(data?.action === 'simulatePayment' ? 35_000 : 12_000),
   }).catch(() => { throw new Error('A conexão falhou. Tente novamente.') })
   const payload = await response.json().catch(() => null)
   if (!response.ok || !payload) throw new Error(typeof payload?.error === 'string' ? payload.error : 'A loja está temporariamente indisponível.')

@@ -1,5 +1,6 @@
 import type { Produto } from '../data/produtos'
 import type { CartLine } from './types'
+import { catalogPriceCents } from './cart-price.mjs'
 
 const validId = /^[a-zA-Z0-9_-]{1,96}$/
 export const cartStorageKey = 'usina.carrinho.v1'
@@ -41,14 +42,7 @@ export function updateCart(cart: CartLine[], line: CartLine): CartLine[] {
   return [...cart, line]
 }
 
-export function catalogPriceCents(price: Produto['preco']): number | null {
-  if (typeof price === 'number' && Number.isFinite(price) && price > 0) return Math.round(price * 100)
-  if (typeof price !== 'string') return null
-  const amount = price.trim().replace(/^R\$\s*/, '')
-  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+),\d{2}$/.test(amount)) return null
-  const cents = Number(amount.replace(/\D/g, ''))
-  return Number.isSafeInteger(cents) && cents > 0 ? cents : null
-}
+export { catalogPriceCents }
 
 export function findCartProduct(products: Produto[], id: string) {
   return products.find(product => String(product.id) === id) ?? products.find(product => product.aliases?.includes(id))

@@ -385,6 +385,8 @@ function OrderTracking({ order }: { order: Order }) {
 function Orders() {
   const { orders, retryAccount, accountError } = useShop()
   const { pending, run } = useAccountAction()
+  const { state } = useLocation()
+  const testOrder = orders.find(order => order.reference === state?.simulatedReference && order.reference.startsWith('TESTE-'))
 
   useEffect(() => { void retryAccount() }, [retryAccount])
 
@@ -399,6 +401,7 @@ function Orders() {
 
   return (
     <>
+      {testOrder && <AccountFeedback error="" message={'Pedido ' + testOrder.reference + ' criado. Nenhuma cobrança foi realizada.'} />}
       <div className="account-order-toolbar">
         <button className="account-text-action" type="button" disabled={pending} onClick={() => void run(retryAccount)}>
           {pending ? 'Atualizando…' : 'Atualizar pedidos'}
@@ -411,6 +414,7 @@ function Orders() {
             <div className="account-order-header">
               <div>
                 <h2>Pedido {order.reference}</h2>
+                {order.reference.startsWith('TESTE-') && <p>Simulação sem cobrança</p>}
                 {Number.isFinite(Date.parse(order.createdAt)) && <time dateTime={order.createdAt}>{dates.format(new Date(order.createdAt))}</time>}
               </div>
               <div className="account-order-summary">

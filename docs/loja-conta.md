@@ -42,3 +42,19 @@ Execute `npm run test:shop` para testar o contrato da API sem o Supabase. O hist
 Se o aplicativo Google estiver em modo de teste, adicione as contas de teste antes de entrar pela vitrine.
 
 [Configuração do Google no Supabase](https://supabase.com/docs/guides/auth/social-sign-in/auth-google)
+
+## Testar o pedido sem cobrança
+
+A revisão mostra **Simular pagamento** para uma conta de teste com e-mail confirmado. Selecione um endereço e o frete. O pedido aparece em **Meus pedidos** e em **Pedidos da loja** no Portal com uma referência `TESTE-…`. A simulação mantém o carrinho para repetir o teste e não altera estoque nem envia pagamentos.
+
+1. Aplique as migrações da loja em ordem, incluindo a do Portal e `20261201162000_loja_pagamento_teste.sql`.
+2. Gere um token exclusivo de 32 bytes em formato base64url. No SQL Editor do Supabase, grave apenas o SHA-256 hexadecimal do token.
+
+```sql
+insert into shop_private.checkout_test_credentials (token_hash)
+values (decode('<SHA256_HEXADECIMAL_DO_TOKEN>', 'hex'))
+on conflict (singleton) do update set token_hash = excluded.token_hash;
+```
+
+3. No ambiente do Site-Usina, configure `LOJA_PEDIDO_TESTE_EMAIL` com o e-mail da conta autorizada e `LOJA_PEDIDO_TESTE_TOKEN` com o token original. Use variáveis de servidor. Para desativar o botão, remova uma dessas variáveis e publique o Site novamente.
+4. Para testar no Portal, configure a conexão da área **Pedidos da loja** com o mesmo Supabase antes de simular a postagem. Use os pedidos com prefixo `TESTE-` para fazer a conferência.
