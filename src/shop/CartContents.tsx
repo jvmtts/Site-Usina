@@ -27,9 +27,13 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
   const rows = lines.map(line => describeCartLine(products, line))
-  const subtotal = rows.reduce((total, line) => total + (line.cents ?? 0) * line.quantity, 0)
-  const eligible = status === 'ready' && !syncingCart && rows.length > 0 && rows.every(line => line.cents !== null)
-  const cartKey = JSON.stringify([...rows].sort((left, right) => left.key.localeCompare(right.key)).map(line =>
+  // Sold-out or price-on-request lines stay in the cart but are left out of the order, freight and total.
+  const buyable = rows.filter(line => line.cents !== null)
+  const buyableLines = buyable.map(({ productId, optionId, quantity }) => ({ productId, optionId, quantity }))
+  const skipped = status === 'ready' ? rows.length - buyable.length : 0
+  const subtotal = buyable.reduce((total, line) => total + (line.cents ?? 0) * line.quantity, 0)
+  const eligible = status === 'ready' && !syncingCart && buyable.length > 0
+  const cartKey = JSON.stringify([...buyable].sort((left, right) => left.key.localeCompare(right.key)).map(line =>
     [line.key, line.quantity, line.option ? line.option.embalagem : line.product?.embalagem]))
   const quotedCep = draft?.cartKey === cartKey ? draft.quote.postalCode : undefined
   const address = addressForDelivery(addresses, addressId, quotedCep)
@@ -39,7 +43,7 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
     saveShippingDraft(next)
     setDraft(next)
   }, [])
-  const shipping = useShipping(postalCode, lines, eligible && !onClose && ready, cartKey, draft, rememberShipping)
+  const shipping = useShipping(postalCode, buyableLines, eligible && !onClose && ready, cartKey, draft, rememberShipping)
   const freight = shipping.selected?.amountCents
 
   async function simulate() {
@@ -53,7 +57,7 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
       if (simulation.current?.key !== key) simulation.current = { key, orderId: crypto.randomUUID() }
       const result = await action({
         action: 'simulatePayment', accountId: user.id, addressId: address.id, orderId: simulation.current.orderId,
-        lines, postalCode, subtotal, service, freight: amountCents,
+        lines: buyableLines, postalCode, subtotal, service, freight: amountCents,
       })
       if (!result.reference) throw new Error('Não foi possível confirmar o pedido de teste. Tente novamente.')
       navigate('/conta/pedidos', { state: { simulatedReference: result.reference } })
@@ -122,17 +126,20 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
               )}
               <ul className="shop-cart-items" aria-label="Itens do carrinho">
                 {rows.map(line => {
-                  const name = line.product?.nome ?? (status === 'loading' ? 'Carregando produto…' : 'Produto indisponível')
+                  const name = line.name ?? (status === 'loading' ? 'Carregando produto…' : 'Produto esgotado')
                   const locked = pending !== '' || syncingCart
+                  const soldOut = status === 'ready' && line.soldOut
                   return (
-                    <li className="shop-cart-item" key={line.key}>
+                    <li className={'shop-cart-item' + (soldOut ? ' shop-cart-item-soldout' : '')} key={line.key}>
                       <div className="shop-cart-image">
                         {line.image ? <img src={line.image} alt="" loading="lazy" /> : <ImageOff size={21} aria-hidden="true" />}
+                        {soldOut && <span className="shop-soldout-band" aria-hidden="true">Esgotado</span>}
                       </div>
                       <div className="shop-cart-item-info">
                         <h2>{line.product ? <Link to={'/catalogo/produto/' + line.product.id} onClick={onClose}>{name}</Link> : name}</h2>
-                        {line.option && <p>{line.option.label}</p>}
-                        {status !== 'loading' && line.cents === null && <p className="shop-error">Indisponível para finalizar.</p>}
+                        {line.optionLabel && <p>{line.optionLabel}</p>}
+                        {soldOut && <p className="shop-soldout-note">Esgotado · fica salvo aqui e volta quando repormos.</p>}
+                        {status === 'ready' && !line.soldOut && line.cents === null && <p className="shop-soldout-note">Preço sob consulta · não entra neste pedido.</p>}
                       </div>
                       <div className="shop-cart-item-end">
                         <strong>{line.cents === null ? '—' : formatCatalogPrice(line.cents * line.quantity / 100)}</strong>
@@ -157,6 +164,12 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
             </div>
             <aside className="shop-cart-summary" aria-labelledby="shop-summary-title">
               <h2 id="shop-summary-title">{review ? 'Resumo do pedido' : 'Resumo'}</h2>
+              {skipped > 0 && (
+                <p className="shop-summary-note" role="status">
+                  {skipped === 1 ? '1 item indisponível fica salvo no carrinho e não entra no pedido.'
+                    : skipped + ' itens indisponíveis ficam salvos no carrinho e não entram no pedido.'}
+                </p>
+              )}
               {!onClose && eligible && (!review || address) && (
                 <CartShipping postalCode={postalCode} editable={!review} onPostalCode={setEstimateCep} shipping={shipping} />
               )}

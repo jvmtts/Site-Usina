@@ -48,14 +48,49 @@ export function findCartProduct(products: Produto[], id: string) {
   return products.find(product => String(product.id) === id) ?? products.find(product => product.aliases?.includes(id))
 }
 
+type LineMemory = { name: string; option?: string; image?: string }
+const memoryKey = 'usina.carrinho.vistos.v1'
+
+// The catalog drops sold-out items, so the cart remembers how each line looked to keep showing it as "Esgotado".
+// shortcut: per-browser localStorage, so another device shows a generic name; move to the shop_cart row if that matters.
+function readMemory(): Record<string, LineMemory> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(memoryKey) ?? '{}')
+    return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, LineMemory> : {}
+  } catch {
+    return {}
+  }
+}
+
+function remember(key: string, entry: LineMemory) {
+  try {
+    const memory = readMemory()
+    const known = memory[key]
+    if (known?.name === entry.name && known.option === entry.option && known.image === entry.image) return
+    memory[key] = entry
+    localStorage.setItem(memoryKey, JSON.stringify(Object.fromEntries(Object.entries(memory).slice(-80))))
+  } catch {
+    // Storage full or blocked: the sold-out line falls back to a generic name.
+  }
+}
+
 export function describeCartLine(products: Produto[], line: CartLine) {
+  const key = lineKey(line)
   const product = findCartProduct(products, line.productId)
   const option = product?.opcoesEstoque?.find(item => item.id === line.optionId)
   const validOption = line.optionId !== null ? Boolean(option) : !product?.opcoesEstoque?.length
-  const cents = product?.disponivel && validOption ? catalogPriceCents(option ? option.price : product.preco) : null
+  const inStock = Boolean(product?.disponivel && validOption)
+  const cents = inStock && product ? catalogPriceCents(option ? option.price : product.preco) : null
   const images = option?.images?.length ? option.images
     : option?.color && product?.imagensPorCor?.[option.color]?.length ? product.imagensPorCor[option.color]
       : product?.imagens.length ? product.imagens : Object.values(product?.imagensPorCor ?? {}).flat()
   const image = images.find(url => url && !url.includes('via.placeholder.com'))
-  return { ...line, key: lineKey(line), product, option, cents, image }
+  if (inStock && product) remember(key, { name: product.nome, option: option?.label, image })
+  const memory = inStock ? undefined : readMemory()[key]
+  return {
+    ...line, key, product: inStock ? product : undefined, option: inStock ? option : undefined, cents,
+    image: image ?? memory?.image, soldOut: !inStock,
+    name: inStock && product ? product.nome : memory?.name ?? product?.nome,
+    optionLabel: inStock ? option?.label : memory?.option,
+  }
 }

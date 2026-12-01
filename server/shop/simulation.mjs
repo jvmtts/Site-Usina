@@ -18,7 +18,22 @@ function sortedCart(lines) {
   return lines.map(({ product_id, option_id, quantity }) => product_id + '/' + option_id + '/' + quantity).sort().join(',')
 }
 
-export async function simulatePayment(client, command, location, env, loadCatalog = () => publicCatalog(storage(env)), quote) {
+function purchasable(catalog, line) {
+  const product = catalog.products.find(item => String(item.id) === line.product_id)
+    ?? catalog.products.find(item => item.aliases?.includes(line.product_id))
+  const option = product?.opcoesEstoque?.find(item => item.id === line.option_id)
+  if (!product?.disponivel || (line.option_id ? !option : product.opcoesEstoque?.length)) return null
+  const cents = catalogPriceCents(option ? option.price : product.preco)
+  return cents === null ? null : { product, option, cents }
+}
+
+function customerName(user, address) {
+  const meta = user?.user_metadata ?? {}
+  const name = [meta.full_name, meta.name, address.recipient].find(value => typeof value === 'string' && value.trim())
+  return name.trim().slice(0, 120)
+}
+
+export async function simulatePayment(client, command, location, env, loadCatalog = () => publicCatalog(storage(env)), quote, user) {
   const existing = await client.from('shop_orders').select('reference').eq('id', command.orderId).maybeSingle()
   if (existing.error) throw unavailable()
   const reference = orderPrefix + command.orderId.toUpperCase()
@@ -26,22 +41,19 @@ export async function simulatePayment(client, command, location, env, loadCatalo
 
   const [cart, address, catalog] = await Promise.all([
     client.from('shop_cart').select('product_id,option_id,quantity').limit(41),
-    client.from('shop_addresses').select('postal_code').eq('id', command.addressId).maybeSingle(),
+    client.from('shop_addresses').select('recipient,postal_code,street,number,complement,district,city,state')
+      .eq('id', command.addressId).maybeSingle(),
     loadCatalog(),
   ])
   if (cart.error || address.error || !catalog) throw unavailable()
-  if (address.data?.postal_code !== command.postalCode || sortedCart(cart.data) !== sortedCart(command.lines)) throw reviewChanged()
+  // Sold-out lines stay saved in the cart for later; only lines that can be bought now enter the order.
+  const lines = cart.data.flatMap(line => {
+    const item = purchasable(catalog, line)
+    return item ? [{ ...line, ...item }] : []
+  })
+  if (!lines.length || address.data?.postal_code !== command.postalCode || sortedCart(lines) !== sortedCart(command.lines)) throw reviewChanged()
 
-  let subtotal = 0
-  for (const line of cart.data) {
-    const product = catalog.products.find(item => String(item.id) === line.product_id)
-      ?? catalog.products.find(item => item.aliases?.includes(line.product_id))
-    const option = product?.opcoesEstoque?.find(item => item.id === line.option_id)
-    if (!product?.disponivel || (line.option_id ? !option : product.opcoesEstoque?.length)) throw reviewChanged()
-    const cents = catalogPriceCents(option ? option.price : product.preco)
-    if (cents === null) throw reviewChanged()
-    subtotal += cents * line.quantity
-  }
+  const subtotal = lines.reduce((total, line) => total + line.cents * line.quantity, 0)
   if (subtotal !== command.subtotal) throw reviewChanged()
 
   const shippingRequest = new Request(new URL('/api/frete', location), {
@@ -49,7 +61,7 @@ export async function simulatePayment(client, command, location, env, loadCatalo
     headers: { Origin: location.origin, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       postalCode: command.postalCode,
-      lines: cart.data.map(({ product_id, option_id, quantity }) => ({ productId: product_id, optionId: option_id || null, quantity })),
+      lines: lines.map(({ product_id, option_id, quantity }) => ({ productId: product_id, optionId: option_id || null, quantity })),
     }),
   })
   const shipping = await handleShipping(shippingRequest, env, quote, () => catalog)
@@ -57,8 +69,20 @@ export async function simulatePayment(client, command, location, env, loadCatalo
   if (!shipping.ok) throw new ShopError(shipping.status, values.error)
   const option = values.options.find(item => item.service === command.service)
   if (option?.amountCents !== command.freight) throw reviewChanged()
+  const { postal_code, ...place } = address.data
+  const details = {
+    customerName: customerName(user, address.data),
+    customerEmail: user?.email ?? null,
+    shippingAddress: { ...place, postalCode: postal_code },
+    shippingService: option.service,
+    freightCents: option.amountCents,
+    items: lines.map(line => ({
+      productId: line.product_id, optionId: line.option_id || null, name: line.product.nome,
+      option: line.option?.label ?? null, sku: line.product.sku ?? null, quantity: line.quantity, unitCents: line.cents,
+    })),
+  }
   const { data, error } = await client.rpc('shop_save_test_order', {
-    p_order: command.orderId, p_total: subtotal + option.amountCents, p_token: env.LOJA_PEDIDO_TESTE_TOKEN,
+    p_order: command.orderId, p_total: subtotal + option.amountCents, p_token: env.LOJA_PEDIDO_TESTE_TOKEN, p_details: details,
   })
   if (error || data !== reference) throw unavailable()
   return { ok: true, reference }

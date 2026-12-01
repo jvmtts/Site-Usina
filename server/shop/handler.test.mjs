@@ -214,6 +214,10 @@ test('only the configured tester can save a simulated order with server-confirme
   }
   const writes = []
   let saved = false
+  const address = {
+    recipient: 'Ana Souza', postal_code: '02378120', street: 'Rua Guapeu', number: '39', complement: '',
+    district: 'Jardim', city: 'São Paulo', state: 'SP',
+  }
   t.mock.method(globalThis, 'fetch', async (input, init) => {
     const request = new Request(input, init)
     const { pathname, searchParams } = new URL(request.url)
@@ -221,9 +225,10 @@ test('only the configured tester can save a simulated order with server-confirme
       return Response.json({ access_token: token, refresh_token: 'fixture', token_type: 'bearer', expires_in: 3600, user })
     }
     if (pathname === '/auth/v1/user') return Response.json(user)
-    if (pathname === '/rest/v1/shop_cart') return Response.json([{ product_id: '7', option_id: '', quantity: 2 }])
+    // Product 9 sold out after it was added: it stays in the cart but must not enter the order.
+    if (pathname === '/rest/v1/shop_cart') return Response.json([{ product_id: '7', option_id: '', quantity: 2 }, { product_id: '9', option_id: '', quantity: 1 }])
     if (pathname === '/rest/v1/shop_addresses' && searchParams.has('id')) {
-      return Response.json(searchParams.get('id') === 'eq.' + addressId ? [{ postal_code: '02378120' }] : [])
+      return Response.json(searchParams.get('id') === 'eq.' + addressId ? [address] : [])
     }
     if (pathname === '/rest/v1/shop_orders' && searchParams.has('id')) return Response.json(saved ? [{ reference }] : [])
     if (pathname === '/rest/v1/rpc/shop_save_test_order') {
@@ -253,12 +258,23 @@ test('only the configured tester can save a simulated order with server-confirme
   assert.equal((await submit({ ...payload, subtotal: 1 })).status, 409)
   assert.equal((await submit({ ...payload, lines: [{ productId: '7', optionId: null, quantity: 1 }] })).status, 409)
   assert.equal((await submit({ ...payload, addressId: orderId })).status, 409)
+  assert.equal((await submit({ ...payload, lines: [...payload.lines, { productId: '9', optionId: null, quantity: 1 }] })).status, 409)
   assert.equal(writes.length, 0)
 
   const response = await submit()
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), { ok: true, reference })
-  assert.deepEqual(writes, [{ p_order: orderId, p_total: 20200, p_token: secret }])
+  assert.deepEqual(writes, [{
+    p_order: orderId, p_total: 20200, p_token: secret,
+    p_details: {
+      customerName: 'Ana Souza', customerEmail: email, shippingService: 'SEDEX', freightCents: 2200,
+      shippingAddress: {
+        recipient: 'Ana Souza', postalCode: '02378120', street: 'Rua Guapeu', number: '39', complement: '',
+        district: 'Jardim', city: 'São Paulo', state: 'SP',
+      },
+      items: [{ productId: '7', optionId: null, name: 'Colete', option: null, sku: null, quantity: 2, unitCents: 9000 }],
+    },
+  }])
   assert.deepEqual(await (await submit()).json(), { ok: true, reference })
   assert.equal(writes.length, 1)
 })

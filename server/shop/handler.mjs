@@ -298,7 +298,7 @@ export async function handleShop(request, env = process.env, loadCatalog, quote)
     }
     if (command.action === 'simulatePayment') {
       if (!canSimulatePayment(user, env)) throw new ShopError(403, 'A simulação está disponível apenas para a conta de teste.')
-      return json(await simulatePayment(client, command, location, env, loadCatalog, quote))
+      return json(await simulatePayment(client, command, location, env, loadCatalog, quote, user))
     }
     return json(await changeAccount(client, user.id, command))
   } catch (error) {

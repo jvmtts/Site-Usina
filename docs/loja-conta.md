@@ -47,7 +47,7 @@ Se o aplicativo Google estiver em modo de teste, adicione as contas de teste ant
 
 A revisão mostra **Simular pagamento** para uma conta de teste com e-mail confirmado. Selecione um endereço e o frete. O pedido aparece em **Meus pedidos** e em **Pedidos da loja** no Portal com uma referência `TESTE-…`. A simulação mantém o carrinho para repetir o teste e não altera estoque nem envia pagamentos.
 
-1. Aplique as migrações da loja em ordem, incluindo a do Portal e `20261201162000_loja_pagamento_teste.sql`.
+1. Aplique as migrações da loja em ordem, incluindo a do Portal, `20261201162000_loja_pagamento_teste.sql` e `20261201190000_loja_pedido_cliente.sql` (nome, e-mail, endereço e itens do cliente no pedido). Publique o Site e o Portal logo depois desta última: ela troca a assinatura de `shop_save_test_order`.
 2. Gere um token exclusivo de 32 bytes em formato base64url. No SQL Editor do Supabase, grave apenas o SHA-256 hexadecimal do token.
 
 ```sql
