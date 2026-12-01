@@ -42,32 +42,34 @@ export async function startCheckout(client, command, location, env, loadCatalog,
   if (error || typeof reference !== 'string') throw unavailable()
 
   const back = location.origin + '/conta/pedidos?pedido=' + encodeURIComponent(reference)
-  const [name, ...surname] = details.customerName.split(/\s+/)
-  const preference = await mercadoPago('/checkout/preferences', env, {
+  const [firstName, ...lastName] = details.customerName.split(/\s+/)
+  const money = cents => (cents / 100).toFixed(2)
+  // Checkout Pro through the Orders API, which replaces the Preferences API.
+  const order = await mercadoPago('/v1/orders', env, {
     method: 'POST',
-    headers: { 'X-Idempotency-Key': command.orderId + '-' + total },
+    headers: { 'X-Idempotency-Key': command.orderId + '-' + total, accept: 'application/json' },
     body: JSON.stringify({
+      type: 'online',
+      processing_mode: 'manual',
       external_reference: command.orderId,
-      statement_descriptor: 'USINA DO JET',
+      total_amount: money(total),
+      // Pix stops being payable after a day, so a pending order does not linger forever.
+      expiration_time: 'P1D',
       items: [
         ...details.items.map(item => ({
-          id: item.sku ?? item.productId, title: item.option ? item.name + ' - ' + item.option : item.name,
-          quantity: item.quantity, unit_price: item.unitCents / 100, currency_id: 'BRL',
+          title: item.option ? item.name + ' - ' + item.option : item.name,
+          quantity: item.quantity, unit_price: money(item.unitCents),
         })),
-        { id: 'frete', title: 'Frete ' + details.shippingService, quantity: 1, unit_price: details.freightCents / 100, currency_id: 'BRL' },
+        { title: 'Frete ' + details.shippingService, quantity: 1, unit_price: money(details.freightCents) },
       ],
       payer: {
-        name, surname: surname.join(' ') || undefined, email: details.customerEmail,
+        email: details.customerEmail, first_name: firstName, last_name: lastName.join(' ') || undefined,
         identification: { type: 'CPF', number: details.customerCpf },
       },
-      back_urls: { success: back, pending: back, failure: back },
-      auto_return: 'approved',
-      notification_url: location.origin + '/api/mercadopago',
-      // Pix and boleto stop being payable after a day, so a pending order does not linger forever.
-      date_of_expiration: new Date(Date.now() + 24 * 3600_000).toISOString(),
+      config: { online: { success_url: back, pending_url: back, failure_url: back, auto_return: 'approved' } },
     }),
   })
-  const redirectTo = preference.init_point
+  const redirectTo = order.checkout_url
   if (typeof redirectTo !== 'string' || !redirectTo.startsWith('https://')) throw unavailable()
   return { ok: true, reference, redirectTo }
 }
@@ -84,7 +86,11 @@ export function validSignature(request, dataId, secret) {
   return timingSafeEqual(expected, Buffer.from(parts.v1, 'hex'))
 }
 
-const settledStatus = { approved: 'paid', rejected: 'cancelled', cancelled: 'cancelled' }
+function settledStatus(order) {
+  if (order.status === 'processed' && order.status_detail === 'accredited') return 'paid'
+  if (['failed', 'canceled', 'expired'].includes(order.status)) return 'cancelled'
+  return null
+}
 
 export async function handleMercadoPagoWebhook(request, env = process.env) {
   const reply = (status = 200) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } })
@@ -92,17 +98,20 @@ export async function handleMercadoPagoWebhook(request, env = process.env) {
   if (!mercadoPagoReady(env)) return reply(503)
   const url = new URL(request.url)
   const type = url.searchParams.get('type') ?? url.searchParams.get('topic')
-  const dataId = (url.searchParams.get('data.id') ?? '').toLowerCase()
-  if (!validSignature(request, dataId, env.MERCADO_PAGO_WEBHOOK_SECRET)) return reply(401)
-  if (type !== 'payment' || !/^\d{1,40}$/.test(dataId)) return reply()
+  const dataId = url.searchParams.get('data.id') ?? ''
+  // The docs sign alphanumeric ids in lowercase; the original case is also accepted (both need the secret).
+  // The API lookup keeps the original case.
+  const secret = env.MERCADO_PAGO_WEBHOOK_SECRET
+  if (!validSignature(request, dataId.toLowerCase(), secret) && !validSignature(request, dataId, secret)) return reply(401)
+  if (type !== 'order' || !/^ORD[A-Z0-9]{8,60}$/.test(dataId)) return reply()
 
   try {
-    // The notification only says "something changed": the payment itself is always re-read from Mercado Pago.
-    const payment = await mercadoPago('/v1/payments/' + dataId, env)
-    const status = settledStatus[payment.status]
+    // The notification only says "something changed": the order itself is always re-read from Mercado Pago.
+    const payment = await mercadoPago('/v1/orders/' + dataId, env)
+    const status = settledStatus(payment)
     const orderId = String(payment.external_reference ?? '')
-    if (!status || !/^[0-9a-f-]{36}$/.test(orderId) || payment.currency_id !== 'BRL') return reply()
-    if (env.MERCADO_PAGO_LIVE === 'true' && payment.live_mode !== true) return reply()
+    if (!status || !/^[0-9a-f-]{36}$/.test(orderId) || payment.currency !== 'BRL') return reply()
+    if (env.MERCADO_PAGO_LIVE === 'true' && String(payment.id).startsWith('ORDTST')) return reply()
 
     const store = new URL('/rest/v1/rpc/shop_settle_order', env.LOJA_SUPABASE_URL)
     const response = await fetch(store, {
@@ -110,7 +119,7 @@ export async function handleMercadoPagoWebhook(request, env = process.env) {
       headers: { apikey: env.LOJA_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         p_token: env.LOJA_CHECKOUT_TOKEN, p_order: orderId, p_payment_id: String(payment.id),
-        p_status: status, p_amount_cents: Math.round(Number(payment.transaction_amount) * 100),
+        p_status: status, p_amount_cents: Math.round(Number(payment.total_paid_amount) * 100),
       }),
       redirect: 'error',
       signal: AbortSignal.timeout(8_000),
