@@ -7,8 +7,9 @@ export default {
   async fetch(request) {
     if (request.method !== 'GET') return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET' } })
     try {
-      const data = await publicCatalog(storage())
-      if (data) return Response.json(data, { headers: {
+      // Conta Azul ids stay on the server; visitors only get the showcase.
+      const { erpIds: _erpIds, ...data } = await publicCatalog(storage()) ?? {}
+      if (data.products) return Response.json(data, { headers: {
         ...headers, 'Vercel-CDN-Cache-Control': 'public, s-maxage=10',
       } })
     } catch { /* A vitrine fica indisponível até receber uma coleta válida. */ }

@@ -159,7 +159,9 @@ test('publishes stock changes, preserves a complete snapshot after errors, and e
   assert.equal(exchangeCount(), 2)
   const last = await publicCatalog(store)
   assert.equal(last.products.length, 1)
-  assert.deepEqual(Object.keys(last).sort(), ['products', 'updatedAt'])
+  // erpIds is server-only: api/catalogo.mjs strips it before answering visitors.
+  assert.deepEqual(Object.keys(last).sort(), ['erpIds', 'products', 'updatedAt'])
+  assert.ok(Object.keys(last.erpIds).includes(String(last.products[0].id)))
 
   failInventory(true)
   assert.equal(await service.synchronize(), 'sync_failed')

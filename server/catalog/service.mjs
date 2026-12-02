@@ -38,6 +38,26 @@ export function catalogService(store, config, manual, { exchange = exchangeToken
       })
     },
 
+    // Valid token for the shop's own calls (stock check, sales). Only refreshes under the store lock, so the
+    // rotating refresh token is never used twice; if a sync holds the lock, that sync refreshes it instead.
+    async accessToken() {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const current = await credentials()
+        if (!current?.refreshToken) return null
+        if (current.expiresAt > now() + 2 * 60_000) return current.accessToken
+        const refreshed = await store.exclusive(async write => {
+          const latest = await credentials()
+          if (latest.expiresAt > now() + 2 * 60_000) return latest.accessToken
+          const tokens = await exchange(latest, { grant_type: 'refresh_token', refresh_token: latest.refreshToken })
+          await write({ connection: protect(config, { ...latest, ...tokens }) })
+          return tokens.accessToken
+        })
+        if (refreshed) return refreshed
+        await new Promise(resolve => setTimeout(resolve, 1500))
+      }
+      return null
+    },
+
     async authorization(session, state) {
       const connection = await credentials()
       if (!connection) return null
@@ -114,5 +134,5 @@ export async function publicCatalog(store, now) {
   const collected = Date.parse(snapshot?.updatedAt)
   if (!Array.isArray(snapshot?.catalog) || !Number.isFinite(collected) ||
       collected > currentTime || currentTime - collected >= snapshotLifetime) return null
-  return { products: withShippingReferences(snapshot.catalog), updatedAt: snapshot.updatedAt }
+  return { products: withShippingReferences(snapshot.catalog), updatedAt: snapshot.updatedAt, erpIds: snapshot.erpIds ?? {} }
 }

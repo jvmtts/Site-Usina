@@ -182,6 +182,7 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
 
   const linkedSource = new Map(Object.entries(bindings).map(([id, uuid]) => [uuid, id]))
   const hiddenIds = []
+  const erpIds = {}
   let catalog = []
   for (const product of manual) {
     if (!bindings[product.id]) report.unmatchedLocal.push({ id: product.id, name: product.nome })
@@ -229,6 +230,7 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
       const dimensions = variantDimensions(child, attributes)
       const images = await cachedImagesFor(option)
       const embalagem = packageFor(option)
+      erpIds[publicId(child.id)] = child.id
       options.push({ id: publicId(child.id), label, price, ...dimensions,
         ...(embalagem && { embalagem }), ...(images.length && { images }) })
       if (price === null) missingPrices.push({
@@ -243,6 +245,7 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
           available === null ? 'saldo disponível ausente na API' : 'sem saldo disponível')
       return { hidden: id }
     }
+    if (!isGroup) erpIds[String(id)] = item.id
     const optionPrices = options.flatMap(option => option.price === null ? [] : [option.price])
     const price = isGroup
       ? (optionPrices.length ? Math.min(...optionPrices) : null)
@@ -304,5 +307,6 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
   report.linked = Object.keys(bindings).length
   report.review.sort((a,b) => a.name.localeCompare(b.name,'pt-BR'))
   report.withoutPrice.sort((a,b) => a.name.localeCompare(b.name,'pt-BR'))
-  return { updatedAt: now.toISOString(), catalog, hiddenIds, bindings, report }
+  // Maps every id a cart line can carry (product or option) to the Conta Azul product that holds its stock.
+  return { updatedAt: now.toISOString(), catalog, hiddenIds, bindings, report, erpIds }
 }

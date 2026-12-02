@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
-import { canPay, handleMercadoPagoWebhook, reconcilePending, validSignature } from './checkout.mjs'
+import { canPay, handleMercadoPagoWebhook, reconcilePending, registerPaid, validSignature } from './checkout.mjs'
 
 const env = {
   MERCADO_PAGO_ACCESS_TOKEN: 'APP_USR-1234567890123456-abcdefabcdef',
@@ -54,13 +54,16 @@ test('aviso assinado consulta a order no Mercado Pago e marca o pedido como pago
       })
     }
     if (url.endsWith('/rest/v1/rpc/shop_settle_order')) return Response.json('paid')
+    if (url.endsWith('/rest/v1/rpc/shop_claim_erp')) return Response.json(null)
     throw new Error('consulta inesperada ' + url)
   })
 
   assert.equal((await handleMercadoPagoWebhook(notification(mpOrder), env)).status, 200)
-  assert.deepEqual(calls.at(-1).body, {
+  assert.deepEqual(calls.find(call => call.url.endsWith('/shop_settle_order')).body, {
     p_token: env.LOJA_CHECKOUT_TOKEN, p_order: orderId, p_payment_id: mpOrder, p_status: 'paid', p_amount_cents: 20250,
   })
+  // A paid order is then handed to the Conta Azul step.
+  assert.ok(calls.at(-1).url.endsWith('/shop_claim_erp'))
 
   calls.length = 0
   assert.equal((await handleMercadoPagoWebhook(notification(mpOrder, { secret: 'falsa-0123456789abcdef' }), env)).status, 401)
@@ -90,9 +93,38 @@ test('ao voltar do Mercado Pago o site confere o pagamento mesmo sem aviso', asy
       return Response.json({ id: mpOrder, status: 'processed', status_detail: 'accredited', external_reference: orderId, currency: 'BRL', total_paid_amount: '55.66' })
     }
     if (url.endsWith('/rest/v1/rpc/shop_settle_order')) { settled.push(JSON.parse(init.body)); return Response.json('paid') }
+    if (url.endsWith('/rest/v1/rpc/shop_claim_erp')) return Response.json(null)
     throw new Error('consulta inesperada ' + url)
   })
-  const query = { select: () => query, eq: () => query, like: () => query, order: () => query, limit: async () => ({ data: [{ payment_id: mpOrder }, { payment_id: 'x' }], error: null }) }
+  const query = { select: () => query, eq: () => query, like: () => query, is: () => query, neq: () => query, order: () => query, limit: async () => ({ data: [{ payment_id: mpOrder }, { payment_id: 'x' }], error: null }) }
   await reconcilePending({ from: () => query }, env)
   assert.deepEqual(settled, [{ p_token: env.LOJA_CHECKOUT_TOKEN, p_order: orderId, p_payment_id: mpOrder, p_status: 'paid', p_amount_cents: 5566 }])
+})
+
+test('venda paga vai uma vez para o Conta Azul e a falha fica salva para nova tentativa', async t => {
+  const finished = []
+  let claimable = true
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = String(input)
+    if (url.endsWith('/rest/v1/rpc/shop_claim_erp')) {
+      const order = claimable ? { id: orderId, reference: 'US-ABC', items: [{ erpId: 'erp-1', quantity: 1, unitCents: 5000 }] } : null
+      claimable = false
+      return Response.json(order)
+    }
+    if (url.endsWith('/rest/v1/rpc/shop_finish_erp')) { finished.push(JSON.parse(init.body)); return new Response(null, { status: 204 }) }
+    throw new Error('consulta inesperada ' + url)
+  })
+  const sales = []
+  const saleFor = async order => { sales.push(order); return { id: 'venda-1', numero: 77 } }
+  await registerPaid(orderId, 'pix', env, saleFor)
+  await registerPaid(orderId, 'pix', env, saleFor)
+  assert.equal(sales.length, 1)
+  assert.equal(sales[0].payment_method, 'pix')
+  assert.deepEqual(finished, [{ p_token: env.LOJA_CHECKOUT_TOKEN, p_order: orderId, p_sale_id: 'venda-1', p_sale_number: 77, p_error: null }])
+
+  claimable = true
+  finished.length = 0
+  await registerPaid(orderId, 'card', env, async () => { throw new Error('O Conta Azul recusou POST /v1/venda (HTTP 400)') })
+  assert.deepEqual(finished, [{ p_token: env.LOJA_CHECKOUT_TOKEN, p_order: orderId, p_sale_id: null, p_sale_number: null,
+    p_error: 'O Conta Azul recusou POST /v1/venda (HTTP 400)' }])
 })

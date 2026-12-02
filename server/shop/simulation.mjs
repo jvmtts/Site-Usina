@@ -87,10 +87,14 @@ export async function prepareOrder(client, command, location, env, loadCatalog =
     shippingAddress: { ...place, postalCode: postal_code },
     shippingService: option.service,
     freightCents: option.amountCents,
-    items: lines.map(line => ({
-      productId: line.product_id, optionId: line.option_id || null, name: line.product.nome,
-      option: line.option?.label ?? null, sku: line.product.sku ?? null, quantity: line.quantity, unitCents: line.cents,
-    })),
+    items: lines.map(line => {
+      const erpId = catalog.erpIds?.[line.option_id] ?? catalog.erpIds?.[line.product_id]
+      return {
+        productId: line.product_id, optionId: line.option_id || null, name: line.product.nome,
+        option: line.option?.label ?? null, sku: line.product.sku ?? null, quantity: line.quantity, unitCents: line.cents,
+        ...(erpId && { erpId }),
+      }
+    }),
   }
   return { total: subtotal + option.amountCents, details }
 }
