@@ -542,3 +542,5 @@
   text-underline-offset: 0.17em;
 }
 .shop-cart-adjust:disabled { opacity: 0.55; cursor: wait; }
+.shop-summary-terms { font-size: 0.78rem; }
+.shop-summary-terms a { color: #ffbd91; text-underline-offset: 0.2em; }

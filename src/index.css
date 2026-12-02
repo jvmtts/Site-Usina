@@ -4989,3 +4989,10 @@ button:focus-visible .post-card-overlay {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Store policies and seller data in the footer (required for online sales). */
+.footer-policies { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; }
+.footer-policies a { color: rgba(255, 255, 255, 0.45); font-size: 0.8rem; text-decoration: none; transition: color 0.2s ease; }
+.footer-policies a:hover { color: #fff; }
+.footer-policies a:focus-visible { outline: 2px solid #ff8e23; outline-offset: 2px; }
+.footer-company { margin: 0; padding-bottom: 1.6rem; color: rgba(255, 255, 255, 0.3); font-size: 0.75rem; line-height: 1.6; }

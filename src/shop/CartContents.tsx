@@ -235,6 +235,12 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
                         : !cpfDigits ? (cpfValue.length === 14 ? 'Confira o CPF: os números não conferem.' : 'Informe o CPF para emitir a nota fiscal.')
                           : canPay ? 'Pix ou cartão no ambiente seguro do Mercado Pago.' : 'Pedido de teste, sem cobrança.'}
                     </p>
+                    {canPay && (
+                      <p className="shop-summary-note shop-summary-terms">
+                        Ao pagar, você concorda com os <Link to="/termos-de-compra">Termos de compra</Link> e
+                        a <Link to="/trocas-e-devolucoes">Política de trocas</Link>.
+                      </p>
+                    )}
                   </>
                 ) : <p className="shop-summary-note">Pagamento online será disponibilizado em uma próxima etapa.</p>
               ) : eligible ? (

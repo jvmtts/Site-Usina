@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom'
+import { company } from '../config/company'
 
 export default function Footer() {
   return (
@@ -23,7 +24,7 @@ export default function Footer() {
               {[
                 { label: 'Instagram', href: 'https://instagram.com/usinadojet',
                   icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect width="20" height="20" x="2" y="2" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" x2="17.51" y1="6.5" y2="6.5"/></svg> },
-                { label: 'WhatsApp', href: 'https://wa.me/5511999999999',
+                { label: 'WhatsApp', href: company.whatsappUrl,
                   icon: <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg> },
               ].map(s => (
                 <a key={s.label} href={s.href} target="_blank" rel="noreferrer" aria-label={s.label}
@@ -94,7 +95,15 @@ export default function Footer() {
           textTransform: 'uppercase', color: 'rgba(255,255,255,0.25)' }}>
           Brasil · Desde 2018
         </span>
+        <nav aria-label="Políticas da loja" className="footer-policies">
+          {[['Termos de compra', '/termos-de-compra'], ['Trocas e devoluções', '/trocas-e-devolucoes'], ['Privacidade', '/privacidade']].map(([label, path]) => (
+            <Link key={path} to={path}>{label}</Link>
+          ))}
+        </nav>
       </div>
+      <p className="wrap footer-company">
+        {company.legalName} · CNPJ {company.cnpj} · {company.address}
+      </p>
     </footer>
   )
 }

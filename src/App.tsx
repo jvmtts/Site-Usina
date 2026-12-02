@@ -30,6 +30,7 @@ const Catalog = lazy(pageImports['/catalogo'])
 const Contact = lazy(pageImports['/contato'])
 const AccountPage = lazy(() => import('./shop/AccountPage'))
 const CartPage = lazy(() => import('./shop/CartPage'))
+const Legal = lazy(() => import('./pages/Legal'))
 const UpcomingExpedition = lazy(pageImports[EXPEDITION_PATH])
 const MAIN_ROUTES = new Set(['/', '/expedicoes', '/catalogo', '/contato', EXPEDITION_PATH])
 
@@ -172,6 +173,9 @@ function AnimatedRoutes({
           <Route path="/conta/*" element={<AccountPage />} />
           <Route path="/carrinho" element={<CartPage />} />
           <Route path="/contato" element={<Contact />} />
+          {['/termos-de-compra', '/trocas-e-devolucoes', '/privacidade'].map(path => (
+            <Route key={path} path={path} element={<Legal />} />
+          ))}
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
