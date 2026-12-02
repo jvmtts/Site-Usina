@@ -148,6 +148,21 @@ export async function registerPaid(orderId, method, env, saleFor = registerSale)
   }, env)
 }
 
+// Scheduled safety net: settles payments and retries Conta Azul sales even if the customer never returns.
+export async function reconcileAll(env = process.env, saleFor) {
+  if (!mercadoPagoReady(env)) return 0
+  const response = await store('shop_checkout_housekeeping', {}, env)
+  if (!response.ok) throw new Error('Conferência de pagamentos indisponível (HTTP ' + response.status + ').')
+  const rows = await response.json()
+  let checked = 0
+  for (const { payment_id: mpId } of rows) {
+    if (!mpOrderId.test(mpId ?? '')) continue
+    await syncPayment(mpId, env, saleFor).catch(error => console.error('Conferência agendada falhou', { mpId, error: String(error) }))
+    checked++
+  }
+  return checked
+}
+
 // Customers coming back from Mercado Pago see the real status even if the notification was lost, and paid orders
 // still missing their Conta Azul sale get another try.
 export async function reconcilePending(client, env, saleFor) {

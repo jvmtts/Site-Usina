@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
-import { canPay, handleMercadoPagoWebhook, reconcilePending, registerPaid, validSignature } from './checkout.mjs'
+import { canPay, handleMercadoPagoWebhook, reconcileAll, reconcilePending, registerPaid, validSignature } from './checkout.mjs'
 
 const env = {
   MERCADO_PAGO_ACCESS_TOKEN: 'APP_USR-1234567890123456-abcdefabcdef',
@@ -127,4 +127,23 @@ test('venda paga vai uma vez para o Conta Azul e a falha fica salva para nova te
   await registerPaid(orderId, 'card', env, async () => { throw new Error('O Conta Azul recusou POST /v1/venda (HTTP 400)') })
   assert.deepEqual(finished, [{ p_token: env.LOJA_CHECKOUT_TOKEN, p_order: orderId, p_sale_id: null, p_sale_number: null,
     p_error: 'O Conta Azul recusou POST /v1/venda (HTTP 400)' }])
+})
+
+test('conferência agendada confere pagamentos e vendas sem o cliente voltar ao site', async t => {
+  const synced = []
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = String(input)
+    if (url.endsWith('/rest/v1/rpc/shop_checkout_housekeeping')) {
+      assert.deepEqual(JSON.parse(init.body), { p_token: env.LOJA_CHECKOUT_TOKEN })
+      return Response.json([{ payment_id: mpOrder }, { payment_id: 'invalido' }])
+    }
+    if (url === 'https://api.mercadopago.com/v1/orders/' + mpOrder) {
+      return Response.json({ id: mpOrder, status: 'expired', status_detail: 'expired', external_reference: orderId, currency: 'BRL', total_paid_amount: '0' })
+    }
+    if (url.endsWith('/rest/v1/rpc/shop_settle_order')) { synced.push(JSON.parse(init.body)); return Response.json('cancelled') }
+    throw new Error('consulta inesperada ' + url)
+  })
+  assert.equal(await reconcileAll(env), 1)
+  assert.equal(synced[0].p_status, 'cancelled')
+  assert.equal(await reconcileAll({ ...env, MERCADO_PAGO_ACCESS_TOKEN: '' }), 0)
 })
