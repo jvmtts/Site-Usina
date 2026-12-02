@@ -699,6 +699,10 @@ function DetalheProduto() {
                 {produto.nome}
               </h1>
 
+              {(chosenOption?.sku ?? produto.sku) && (
+                <p className="catalog-detail-sku" aria-live="polite">SKU {chosenOption?.sku ?? produto.sku}</p>
+              )}
+
               <p className="catalog-detail-price" aria-live="polite" aria-atomic="true">
                 {!needsSize && (
                   <span key={formattedPrice} className={consultPrice ? 'catalog-price-value is-consultation' : 'catalog-price-value'}>

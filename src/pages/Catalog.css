@@ -955,6 +955,14 @@
   text-transform: uppercase;
 }
 
+.catalog-detail-sku {
+  margin: -0.85rem 0 1.25rem;
+  color: #6b6d66;
+  font-family: 'Space Mono', monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+}
+
 .catalog-detail-title {
   max-width: 18ch;
   margin: 0 0 1.35rem;
