@@ -27,3 +27,7 @@ dist-ssr
 .env.*
 .catalogo-local/
 !.env.example
+
+# Skills instaladas por ferramentas de IA (não fazem parte do site)
+.agents/
+skills-lock.json
