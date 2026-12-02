@@ -8,6 +8,7 @@ const sellableType = new Set(['MERCADORIA_PARA_REVENDA', 'PRODUTO_ACABADO'])
 const shortText = (value, size = 180) => typeof value === 'string' ? value.trim().slice(0, size) : ''
 const normalized = value => shortText(value, 240).normalize('NFD').replace(/\p{Diacritic}/gu, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+const cost = product => Number.isFinite(product.estoque?.custo_medio) ? product.estoque.custo_medio : null
 const stock = product => Number.isFinite(product.estoque?.quantidade_disponivel)
   ? product.estoque.quantidade_disponivel : null
 const sellingPrice = (product, fallback) => {
@@ -183,6 +184,8 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
   const linkedSource = new Map(Object.entries(bindings).map(([id, uuid]) => [uuid, id]))
   const hiddenIds = []
   const erpIds = {}
+  // Cost and exact stock per sellable id, for the team only (admin export); never part of the public catalog.
+  const internals = {}
   let catalog = []
   for (const product of manual) {
     if (!bindings[product.id]) report.unmatchedLocal.push({ id: product.id, name: product.nome })
@@ -231,6 +234,7 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
       const images = await cachedImagesFor(option)
       const embalagem = packageFor(option)
       erpIds[publicId(child.id)] = child.id
+      internals[publicId(child.id)] = { cost: cost(option), stock: stock(option) }
       const optionSku = shortText(option.codigo_sku ?? child.codigo_sku ?? child.codigo ?? itemsById.get(child.id)?.codigo)
       options.push({ id: publicId(child.id), label, price, availableQuantity: Math.min(99, Math.floor(stock(option))),
         ...dimensions, ...(optionSku && { sku: optionSku }),
@@ -247,7 +251,10 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
           available === null ? 'saldo disponível ausente na API' : 'sem saldo disponível')
       return { hidden: id }
     }
-    if (!isGroup) erpIds[String(id)] = item.id
+    if (!isGroup) {
+      erpIds[String(id)] = item.id
+      internals[String(id)] = { cost: cost(detail), stock: available }
+    }
     const optionPrices = options.flatMap(option => option.price === null ? [] : [option.price])
     const price = isGroup
       ? (optionPrices.length ? Math.min(...optionPrices) : null)
@@ -311,5 +318,5 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
   report.review.sort((a,b) => a.name.localeCompare(b.name,'pt-BR'))
   report.withoutPrice.sort((a,b) => a.name.localeCompare(b.name,'pt-BR'))
   // Maps every id a cart line can carry (product or option) to the Conta Azul product that holds its stock.
-  return { updatedAt: now.toISOString(), catalog, hiddenIds, bindings, report, erpIds }
+  return { updatedAt: now.toISOString(), catalog, hiddenIds, bindings, report, erpIds, internals }
 }

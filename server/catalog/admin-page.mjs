@@ -76,6 +76,7 @@ function integrationScreen(status, redirectUri) {
     '<form class="actions" method="post" action="/api/catalogo-admin">' +
     button('authorize', 'Autorizar Conta Azul', { disabled: !status.clientId }) +
     button('sync', 'Sincronizar estoque', { disabled: !status.connected }) + '</form>' +
+    (status.snapshot ? '<p><a href="/api/catalogo-admin?exportar=dados-internos">Baixar custo e estoque dos itens (uso interno)</a></p>' : '') +
     (report ? '<p><strong>' + esc(report.published) + '</strong> publicados de ' + esc(report.received) +
       ' cadastros ativos. ' + esc(report.linked) + ' vínculos com o site.</p>' +
       (typeof report.examined === 'number' ? '<p>Produtos principais consultados: ' + esc(report.examined) + '.</p>' : '') +

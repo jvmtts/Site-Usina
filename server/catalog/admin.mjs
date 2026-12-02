@@ -76,6 +76,12 @@ export function catalogAdmin(service, config) {
           if (!session || !nonce.test(state) || !code || code.length > 4096) return back('invalid')
           return back(await service.connect(session, state, code) ?? 'busy')
         }
+        // Cost and stock per item, for the team's product spreadsheet; only for a logged-in admin.
+        if (session && url.searchParams.get('exportar') === 'dados-internos') {
+          return Response.json(await service.internals(), { headers: {
+            ...secureHeaders, 'Content-Disposition': 'attachment; filename="usina-custos-estoque.json"',
+          } })
+        }
         const status = session ? await service.status() : null
         return adminPage({ status, redirectUri: config.redirectUri, notice: url.searchParams.get('status') })
       }

@@ -40,6 +40,11 @@ export function catalogService(store, config, manual, { exchange = exchangeToken
 
     // Valid token for the shop's own calls (stock check, sales). Only refreshes under the store lock, so the
     // rotating refresh token is never used twice; if a sync holds the lock, that sync refreshes it instead.
+    async internals() {
+      const [snapshot] = await store.read('snapshot')
+      return { updatedAt: snapshot?.updatedAt ?? null, items: snapshot?.internals ?? {} }
+    },
+
     async accessToken() {
       for (let attempt = 0; attempt < 4; attempt++) {
         const current = await credentials()
