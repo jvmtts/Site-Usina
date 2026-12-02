@@ -1,4 +1,5 @@
 import { publicCatalog } from '../catalog/service.mjs'
+import { resolveCartItem } from '../../src/shop/cart-availability.mjs'
 import { storage } from '../catalog/settings.mjs'
 import { quoteCorreios } from './correios.mjs'
 import { readJson, ShopError } from './validation.mjs'
@@ -51,22 +52,15 @@ export async function handleShipping(request, env = process.env, quote = quoteCo
     const catalog = await loadCatalog()
     if (!catalog) throw new ShopError(503, 'O catálogo está temporariamente indisponível. Tente novamente.')
     const overrides = JSON.parse(env.LOJA_FRETE_EMBALAGENS || '{}')
-    const products = new Map(catalog.products.map(product => [String(product.id), product]))
-    for (const product of catalog.products) {
-      for (const alias of product.aliases ?? []) {
-        if (!products.has(alias)) products.set(alias, product)
-      }
-    }
     const parcels = new Map()
     let volumes = 0
     let reference = false
     for (const line of lines) {
-      const product = products.get(line.productId)
-      const option = product?.opcoesEstoque?.find(item => item.id === line.optionId)
-      if (!product?.disponivel || (line.optionId === null ? product.opcoesEstoque?.length : !option)) {
+      const { product, option, inStock, availableQuantity } = resolveCartItem(catalog.products, line.productId, line.optionId)
+      if (!inStock || (availableQuantity !== undefined && line.quantity > availableQuantity)) {
         throw new ShopError(422, 'Um item do carrinho está indisponível. Confira os itens para calcular o frete.')
       }
-      const profileKey = String(product.id) + '/' + (line.optionId ?? '')
+      const profileKey = String(product.id) + '/' + (option?.id ?? '')
       const data = overrides?.[profileKey] ?? (option ? option.embalagem : product.embalagem)
       const label = option ? product.nome + ' (' + option.label + ')' : product.nome
       const parcel = parcelFor(data, label)

@@ -1,4 +1,4 @@
-import { catalogPriceCents } from '../../src/shop/cart-price.mjs'
+import { resolveCartItem } from '../../src/shop/cart-availability.mjs'
 import { publicCatalog } from '../catalog/service.mjs'
 import { storage } from '../catalog/settings.mjs'
 import { handleShipping } from './shipping.mjs'
@@ -19,12 +19,9 @@ function sortedCart(lines) {
 }
 
 function purchasable(catalog, line) {
-  const product = catalog.products.find(item => String(item.id) === line.product_id)
-    ?? catalog.products.find(item => item.aliases?.includes(line.product_id))
-  const option = product?.opcoesEstoque?.find(item => item.id === line.option_id)
-  if (!product?.disponivel || (line.option_id ? !option : product.opcoesEstoque?.length)) return null
-  const cents = catalogPriceCents(option ? option.price : product.preco)
-  return cents === null ? null : { product, option, cents }
+  const { product, option, cents, availableQuantity } = resolveCartItem(catalog.products, line.product_id, line.option_id || null)
+  if (cents === null || (availableQuantity !== undefined && line.quantity > availableQuantity)) return null
+  return { product, option, cents }
 }
 
 function customerName(user, address) {
@@ -56,6 +53,7 @@ export async function prepareOrder(client, command, location, env, loadCatalog =
     loadCatalog(),
   ])
   if (cart.error || address.error || !catalog) throw unavailable()
+  if (cart.data.length > 40) throw reviewChanged()
   // Sold-out lines stay saved in the cart for later; only lines that can be bought now enter the order.
   const lines = cart.data.flatMap(line => {
     const item = purchasable(catalog, line)

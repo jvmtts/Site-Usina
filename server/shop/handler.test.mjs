@@ -54,6 +54,7 @@ test('only an authenticated customer may mutate cart and address data', async ()
 
 test('secure cookie sessions authorize database requests and expose only account summary', async t => {
   const email = 'fake@example.com'
+  const snapshot = { name: 'Colete de teste', variant: 'Ice / G1', image: '/img/colete.webp' }
   const user = { id: subject, email, aud: 'authenticated', app_metadata: {}, user_metadata: { server_only: true } }
   const token = [
     Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url'),
@@ -80,7 +81,7 @@ test('secure cookie sessions authorize database requests and expose only account
     }
     if (pathname === '/auth/v1/logout') return new Response(null, { status: 204 })
     if (pathname === '/rest/v1/shop_cart' && request.method === 'GET') {
-      return Response.json([{ product_id: '7', option_id: '', quantity: 2 }])
+      return Response.json([{ product_id: '7', option_id: '', quantity: 2, saved_item: snapshot }])
     }
     if (pathname === '/rest/v1/rpc/shop_merge_cart') return Response.json(null)
     if (pathname === '/rest/v1/shop_orders') {
@@ -105,7 +106,7 @@ test('secure cookie sessions authorize database requests and expose only account
   const response = await handleShop(new Request(origin + '/api/loja', { headers: { Cookie } }), fixtures)
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), {
-    enabled: true, cpf: null, user: { id: subject, email }, cart: [{ productId: '7', optionId: null, quantity: 2 }],
+    enabled: true, cpf: null, user: { id: subject, email }, cart: [{ productId: '7', optionId: null, quantity: 2, snapshot }],
     favorites: [], addresses: [], orders: [
       { id: 'pedido-1', reference: 'US-1', status: 'shipped', createdAt: '2026-11-01T10:00:00Z', total: 13990, trackingCode: null },
     ],
@@ -118,15 +119,18 @@ test('secure cookie sessions authorize database requests and expose only account
   assert.equal(stale.status, 409)
 
   const merged = await post({ action: 'mergeCart', accountId: subject, lines: [
-    { productId: '7', optionId: null, quantity: 3, price: 1 },
-    { productId: '8', optionId: 'ca-variant', quantity: 5 },
+    { productId: '7', optionId: null, quantity: 3, price: 1, snapshot },
+    { productId: '8', optionId: 'ca-variant', quantity: 5, snapshot: { name: 'Boné', image: 'https://example.com/tracker.png' } },
   ] }, { Cookie }, fixtures)
   assert.equal(merged.status, 200)
   const dbCalls = received.filter(call => call.pathname.startsWith('/rest/v1/'))
   assert.equal(dbCalls.length, 5)
   assert.ok(dbCalls.every(call => call.authorization === 'Bearer ' + token))
   assert.deepEqual(JSON.parse(dbCalls.find(call => call.pathname.endsWith('shop_merge_cart')).body), {
-    lines: [{ product_id: '7', option_id: '', quantity: 3 }, { product_id: '8', option_id: 'ca-variant', quantity: 5 }],
+    lines: [
+      { product_id: '7', option_id: '', quantity: 3, saved_item: snapshot },
+      { product_id: '8', option_id: 'ca-variant', quantity: 5, saved_item: { name: 'Boné' } },
+    ],
   })
 
   const password = 'Senha recuperada!'
@@ -207,7 +211,10 @@ test('only the configured tester can save a simulated order with server-confirme
     'fixture',
   ].join('.')
   const parcel = { weightKg: 0.6, lengthCm: 25, widthCm: 20, heightCm: 10 }
-  const catalog = async () => ({ products: [{ id: '7', nome: 'Colete', preco: 90, disponivel: true, embalagem: parcel }] })
+  const catalog = async () => ({ products: [
+    { id: '7', nome: 'Colete', preco: 90, disponivel: true, availableQuantity: 2, embalagem: parcel },
+    { id: '8', nome: 'Boné', preco: 40, disponivel: true, availableQuantity: 1, embalagem: parcel },
+  ] })
   const quote = async cep => {
     assert.equal(cep, '02378120')
     return [{ service: 'SEDEX', amountCents: 1100, businessDays: 1 }]
@@ -226,7 +233,11 @@ test('only the configured tester can save a simulated order with server-confirme
     }
     if (pathname === '/auth/v1/user') return Response.json(user)
     // Product 9 sold out after it was added: it stays in the cart but must not enter the order.
-    if (pathname === '/rest/v1/shop_cart') return Response.json([{ product_id: '7', option_id: '', quantity: 2 }, { product_id: '9', option_id: '', quantity: 1 }])
+    if (pathname === '/rest/v1/shop_cart') return Response.json([
+      { product_id: '7', option_id: '', quantity: 2 },
+      { product_id: '8', option_id: '', quantity: 2 },
+      { product_id: '9', option_id: '', quantity: 1 },
+    ])
     if (pathname === '/rest/v1/shop_addresses' && searchParams.has('id')) {
       return Response.json(searchParams.get('id') === 'eq.' + addressId ? [address] : [])
     }

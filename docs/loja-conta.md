@@ -58,3 +58,7 @@ on conflict (singleton) do update set token_hash = excluded.token_hash;
 
 3. No ambiente do Site-Usina, configure `LOJA_PEDIDO_TESTE_EMAIL` com o e-mail da conta autorizada e `LOJA_PEDIDO_TESTE_TOKEN` com o token original. Use variáveis de servidor. Para desativar o botão, remova uma dessas variáveis e publique o Site novamente.
 4. Para testar no Portal, configure a conexão da área **Pedidos da loja** com o mesmo Supabase antes de simular a postagem. Use os pedidos com prefixo `TESTE-` para fazer a conferência.
+
+## Itens esgotados no carrinho
+
+Aplique `20261202200000_loja_memoria_carrinho.sql` antes de publicar a versão do carrinho. A migração acrescenta a descrição visual do item às linhas da conta. O estoque e o preço continuam vindo do catálogo. Uma linha salva que esgotar fica no carrinho e sai da revisão, do frete e do total até voltar a estar disponível.

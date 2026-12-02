@@ -102,7 +102,7 @@ function optionsFor({ product, family }) {
   if (!product.opcoesEstoque?.length) {
     return [{
       id: String(product.id), ...(family?.option ?? { label: 'Padrão' }),
-      price: product.preco, ...(product.imagens?.length && { images: product.imagens }),
+      price: product.preco, availableQuantity: product.availableQuantity, ...(product.imagens?.length && { images: product.imagens }),
       ...(product.embalagem && { embalagem: product.embalagem }),
       ...(product.sku && { sku: product.sku }),
     }]

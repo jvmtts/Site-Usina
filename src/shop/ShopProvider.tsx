@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { cartStorageKey, lineKey, readCart, updateCart } from './cart'
+import { cartStorageKey, describeCartLine, lineKey, readCart, stockQuantityLabel, updateCart } from './cart'
+import { useCatalog } from '../catalog/catalogContext'
+import { saveErpThumbnail } from './cart-photo'
 import { saveShippingDraft } from './checkout'
 import type { CartLine, ShopAccount } from './types'
 
@@ -43,6 +45,7 @@ async function api<T>(data?: Action): Promise<T> {
 }
 
 export function ShopProvider({ children }: { children: ReactNode }) {
+  const { products, status } = useCatalog()
   const [account, setAccount] = useState(emptyAccount)
   const [guest, setGuest] = useState(guestCart)
   const [ready, setReady] = useState(false)
@@ -67,7 +70,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       current.current.syncingCart = true
       setSyncingCart(true)
       try {
-        await api<ActionResult>({ action: 'mergeCart', accountId: next.user.id, lines: pendingGuest })
+        for (let offset = 0; offset < pendingGuest.length; offset += 10) {
+          if (version !== sessionVersion.current) return
+          await api<ActionResult>({ action: 'mergeCart', accountId: next.user.id, lines: pendingGuest.slice(offset, offset + 10) })
+        }
         const merged = await api<ShopAccount>()
         if (version !== sessionVersion.current) return
         if (merged.user?.id !== next.user.id) throw new Error('A sessão mudou. Entre na sua conta novamente.')
@@ -156,7 +162,26 @@ export function ShopProvider({ children }: { children: ReactNode }) {
 
   async function changeLine(line: CartLine) {
     const state = current.current
+    const version = sessionVersion.current
     if (!state.ready) throw new Error('O carrinho está carregando.')
+    const cart = state.account.user ? state.account.cart : state.guest
+    const previous = cart.find(item => lineKey(item) === lineKey(line))
+    if (line.quantity > 0) {
+      const row = describeCartLine(products, { ...line, snapshot: previous?.snapshot }, status)
+      if (line.quantity > (previous?.quantity ?? 0) && row.availability !== 'ready') {
+        throw new Error(row.availability === 'over-stock' && row.availableQuantity !== undefined
+          ? stockQuantityLabel(row.availableQuantity) + '.'
+          : 'Este item está indisponível para adicionar ao carrinho.')
+      }
+      if (row.snapshot) {
+        const previousImage = previous?.snapshot?.image
+        const image = previousImage?.startsWith('data:image/webp;') && row.snapshot.image?.startsWith('/api/catalogo-imagem?id=')
+          ? previousImage
+          : await saveErpThumbnail(row.snapshot.image)
+        if (version !== sessionVersion.current) throw new Error('A sessão mudou. Confira o carrinho.')
+        line = { ...line, snapshot: { ...row.snapshot, image } }
+      }
+    }
     if (state.account.user) {
       if (state.syncingCart) throw new Error('Sincronize seu carrinho antes de alterar os itens.')
       updateCart(state.account.cart, line)

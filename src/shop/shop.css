@@ -528,3 +528,17 @@
   .shop-cart-close,
   .shop-favorite-button { transition: none; }
 }
+
+.shop-cart-stock-adjust { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.65rem; }
+.shop-cart-adjust {
+  border: 0;
+  background: transparent;
+  color: #853600;
+  padding: 0.3rem 0;
+  cursor: pointer;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.17em;
+}
+.shop-cart-adjust:disabled { opacity: 0.55; cursor: wait; }

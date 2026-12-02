@@ -232,7 +232,8 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
       const embalagem = packageFor(option)
       erpIds[publicId(child.id)] = child.id
       const optionSku = shortText(option.codigo_sku ?? child.codigo_sku ?? child.codigo ?? itemsById.get(child.id)?.codigo)
-      options.push({ id: publicId(child.id), label, price, ...dimensions, ...(optionSku && { sku: optionSku }),
+      options.push({ id: publicId(child.id), label, price, availableQuantity: Math.min(99, Math.floor(stock(option))),
+        ...dimensions, ...(optionSku && { sku: optionSku }),
         ...(embalagem && { embalagem }), ...(images.length && { images }) })
       if (price === null) missingPrices.push({
         id: child.id, name: name + ' · ' + label,
@@ -290,6 +291,7 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
         imagensPorCor: Object.keys(imagesByColor).length ? imagesByColor : undefined,
         fichaTecnica: Object.keys(specs).length ? specs : undefined,
         opcoesEstoque: options.length ? options : undefined,
+        ...(!isGroup && { availableQuantity: Math.min(99, Math.floor(available)) }),
         ...(embalagem && { embalagem }),
       },
     }

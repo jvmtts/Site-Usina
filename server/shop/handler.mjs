@@ -3,6 +3,7 @@ import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@s
 import { readAction, ShopError } from './validation.mjs'
 import { canSimulatePayment, simulatePayment } from './simulation.mjs'
 import { canPay, reconcilePending, startCheckout } from './checkout.mjs'
+import { validCartSnapshot } from '../../src/shop/cart-availability.mjs'
 
 const emptyAccount = { user: null, cart: [], favorites: [], addresses: [], orders: [] }
 const noCache = {
@@ -106,7 +107,7 @@ function rows(result) {
 async function accountSnapshot(client, user) {
   if (!user) return emptyAccount
   const [cart, favors, addresses, orders] = await Promise.all([
-    client.from('shop_cart').select('product_id,option_id,quantity').order('created_at'),
+    client.from('shop_cart').select('product_id,option_id,quantity,saved_item').order('created_at'),
     client.from('shop_favorites').select('product_id').order('created_at', { ascending: false }),
     client.from('shop_addresses').select('id,label,recipient,postal_code,street,number,complement,district,city,state,is_default')
       .order('is_default', { ascending: false }).order('created_at'),
@@ -118,7 +119,10 @@ async function accountSnapshot(client, user) {
     // The last CPF used pre-fills the next checkout; RLS keeps it visible only to its owner.
     cpf: orderRows.find(order => order.customer_cpf)?.customer_cpf ?? null,
     user: { id: user.id, email: user.email ?? '' },
-    cart: rows(cart).map(({ product_id, option_id, quantity }) => ({ productId: product_id, optionId: option_id || null, quantity })),
+    cart: rows(cart).map(({ product_id, option_id, quantity, saved_item }) => {
+      const snapshot = validCartSnapshot(saved_item)
+      return { productId: product_id, optionId: option_id || null, quantity, ...(snapshot && { snapshot }) }
+    }),
     favorites: rows(favors).map(({ product_id }) => product_id),
     addresses: rows(addresses).map(({ postal_code, is_default, ...address }) => ({ ...address, postalCode: postal_code, isDefault: is_default })),
     orders: orderRows.map(({ total_cents, created_at, tracking_code, customer_cpf: _cpf, ...order }) => ({
@@ -234,7 +238,7 @@ async function changeAccount(client, userId, command) {
       const { product_id, option_id, quantity } = command.line
       const cart = client.from('shop_cart')
       rows(await (quantity > 0
-        ? cart.upsert({ user_id: userId, product_id, option_id, quantity })
+        ? cart.upsert({ user_id: userId, ...command.line })
         : cart.delete().eq('user_id', userId).eq('product_id', product_id).eq('option_id', option_id)))
       break
     }
@@ -316,4 +320,3 @@ export async function handleShop(request, env = process.env, loadCatalog, quote)
     return json({ error: unavailable }, 503)
   }
 }
-

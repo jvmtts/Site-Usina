@@ -1,9 +1,12 @@
+import type { SavedCartItem } from './cart-availability.mjs'
+
 export type Customer = { id: string; email: string }
 
 export type CartLine = {
   productId: string
   optionId: string | null
   quantity: number
+  snapshot?: SavedCartItem
 }
 
 export type AddressDraft = {

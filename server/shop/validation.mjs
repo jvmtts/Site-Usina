@@ -1,4 +1,5 @@
 import { cleanCpf } from '../../src/shop/cpf.mjs'
+import { validCartSnapshot } from '../../src/shop/cart-availability.mjs'
 
 export class ShopError extends Error {
   constructor(status, message) {
@@ -48,12 +49,14 @@ function productId(value) {
   return value
 }
 
-function cartLine(value, minimum) {
+function cartLine(value, minimum, remember = false) {
   if (!object(value) || !Number.isInteger(value.quantity) || value.quantity < minimum || value.quantity > 99) throw invalid()
+  const snapshot = remember ? validCartSnapshot(value.snapshot) : undefined
   return {
     product_id: productId(value.productId),
     option_id: value.optionId == null ? '' : productId(value.optionId),
     quantity: value.quantity,
+    ...(snapshot && { saved_item: snapshot }),
   }
 }
 
@@ -135,10 +138,10 @@ export async function readAction(request) {
       if (typeof payload.value !== 'boolean') throw invalid()
       return { action, accountId: uuid(payload.accountId), product_id: productId(payload.productId), value: payload.value }
     case 'cart':
-      return { action, accountId: uuid(payload.accountId), line: cartLine(payload.line, 0) }
+      return { action, accountId: uuid(payload.accountId), line: cartLine(payload.line, 0, true) }
     case 'mergeCart':
       if (!Array.isArray(payload.lines) || payload.lines.length > 100) throw invalid()
-      return { action, accountId: uuid(payload.accountId), lines: payload.lines.map(line => cartLine(line, 1)) }
+      return { action, accountId: uuid(payload.accountId), lines: payload.lines.map(line => cartLine(line, 1, true)) }
     case 'saveAddress':
       return { action, accountId: uuid(payload.accountId), address: addressFields(payload.address) }
     case 'simulatePayment':
@@ -162,4 +165,3 @@ export async function readAction(request) {
       throw invalid()
   }
 }
-

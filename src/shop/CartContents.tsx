@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, ImageOff, MapPin, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { useCatalog } from '../catalog/catalogContext'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
-import { describeCartLine, quantityLimit } from './cart'
+import { describeCartLine, quantityLimit, stockQuantityLabel } from './cart'
 import { cleanCpf, formatCpf } from './cpf.mjs'
 import { CartShipping, useShipping } from './CartShipping'
 import { addressForDelivery, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft } from './checkout'
@@ -14,6 +14,18 @@ import type { CartLine } from './types'
 const reviewPath = '/carrinho?etapa=revisao'
 const loginPath = '/conta/entrar?voltar=' + encodeURIComponent(reviewPath)
 const addressesPath = '/conta/enderecos?voltar=' + encodeURIComponent(reviewPath)
+
+function CartImage({ image, soldOut }: { image?: string; soldOut: boolean }) {
+  const [unavailableImage, setUnavailableImage] = useState<string>()
+  return (
+    <div className="shop-cart-image">
+      {image && image !== unavailableImage
+        ? <img src={image} alt="" loading="lazy" onError={() => setUnavailableImage(image)} />
+        : <ImageOff size={21} aria-hidden="true" />}
+      {soldOut && <span className="shop-soldout-band" aria-hidden="true">Esgotado</span>}
+    </div>
+  )
+}
 
 export function CartContents({ review = false, onClose }: { review?: boolean; onClose?: () => void }) {
   const { products, status } = useCatalog()
@@ -30,9 +42,8 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
   const [draft, setDraft] = useState(readShippingDraft)
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
-  const rows = lines.map(line => describeCartLine(products, line))
-  // Sold-out or price-on-request lines stay in the cart but are left out of the order, freight and total.
-  const buyable = rows.filter(line => line.cents !== null)
+  const rows = lines.map(line => describeCartLine(products, line, status))
+  const buyable = rows.filter(line => line.availability === 'ready')
   const buyableLines = buyable.map(({ productId, optionId, quantity }) => ({ productId, optionId, quantity }))
   const skipped = status === 'ready' ? rows.length - buyable.length : 0
   const subtotal = buyable.reduce((total, line) => total + (line.cents ?? 0) * line.quantity, 0)
@@ -133,32 +144,38 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
                   <Link to={addressesPath}>{addresses.length ? 'Gerenciar endereços' : 'Cadastrar endereço'}</Link>
                 </section>
               )}
-              <ul className="shop-cart-items" aria-label="Itens do carrinho">
-                {rows.map(line => {
-                  const name = line.name ?? (status === 'loading' ? 'Carregando produto…' : 'Produto esgotado')
+              <ul className="shop-cart-items" aria-label={review ? 'Itens do pedido' : 'Itens do carrinho'}>
+                {(review ? buyable : rows).map(line => {
+                  const name = line.snapshot?.name ?? (status === 'loading' ? 'Carregando produto…' : 'Produto indisponível')
                   const locked = pending !== '' || syncingCart
-                  const soldOut = status === 'ready' && line.soldOut
+                  const soldOut = line.availability === 'out-of-stock'
+                  const available = line.availableQuantity
                   return (
                     <li className={'shop-cart-item' + (soldOut ? ' shop-cart-item-soldout' : '')} key={line.key}>
-                      <div className="shop-cart-image">
-                        {line.image ? <img src={line.image} alt="" loading="lazy" /> : <ImageOff size={21} aria-hidden="true" />}
-                        {soldOut && <span className="shop-soldout-band" aria-hidden="true">Esgotado</span>}
-                      </div>
+                      <CartImage image={line.snapshot?.image} soldOut={soldOut} />
                       <div className="shop-cart-item-info">
                         <h2>{line.product ? <Link to={'/catalogo/produto/' + line.product.id} onClick={onClose}>{name}</Link> : name}</h2>
-                        {line.optionLabel && <p>{line.optionLabel}</p>}
+                        {line.snapshot?.variant && <p>{line.snapshot.variant}</p>}
                         {soldOut && <p className="shop-soldout-note">Esgotado · fica salvo aqui e volta quando repormos.</p>}
-                        {status === 'ready' && !line.soldOut && line.cents === null && <p className="shop-soldout-note">Preço sob consulta · não entra neste pedido.</p>}
+                        {line.availability === 'unpriced' && <p className="shop-soldout-note">Preço sob consulta · fica salvo no carrinho.</p>}
+                        {line.availability === 'catalog-unavailable' && <p className="shop-soldout-note">Estoque temporariamente indisponível.</p>}
+                        {line.availability === 'over-stock' && available !== undefined && (
+                          <div className="shop-cart-stock-adjust">
+                            <p className="shop-soldout-note">{stockQuantityLabel(available)}</p>
+                            <button className="shop-cart-adjust" type="button" disabled={locked}
+                              onClick={() => void change(line, line.key, available)}>Ajustar quantidade</button>
+                          </div>
+                        )}
                       </div>
                       <div className="shop-cart-item-end">
-                        <strong>{line.cents === null ? '—' : formatCatalogPrice(line.cents * line.quantity / 100)}</strong>
+                        <strong>{line.availability !== 'ready' || line.cents === null ? '—' : formatCatalogPrice(line.cents * line.quantity / 100)}</strong>
                         {review ? <span className="shop-review-item-quantity">Quantidade {line.quantity}</span> : (
                         <div className="shop-cart-item-controls">
                           <div className="shop-quantity" role="group" aria-label={'Quantidade de ' + name}>
                             <button type="button" aria-label="Diminuir quantidade" disabled={locked || line.quantity === 1}
                               onClick={() => void change(line, line.key, line.quantity - 1)}><Minus size={16} aria-hidden="true" /></button>
                             <span>{line.quantity}</span>
-                            <button type="button" aria-label="Aumentar quantidade" disabled={locked || line.quantity >= quantityLimit || line.cents === null}
+                            <button type="button" aria-label="Aumentar quantidade" disabled={locked || line.availability !== 'ready' || line.quantity >= Math.min(quantityLimit, available ?? quantityLimit)}
                               onClick={() => void change(line, line.key, line.quantity + 1)}><Plus size={16} aria-hidden="true" /></button>
                           </div>
                           <button className="shop-remove" type="button" aria-label={'Remover ' + name} disabled={locked}

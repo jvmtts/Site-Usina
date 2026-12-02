@@ -30,7 +30,7 @@ function memberOptions(product, suffix, normalize) {
 
   const pair = suffix && dimensions(suffix, normalize)
   return pair ? [{ id: product.id, price: product.preco, images: product.imagens, embalagem: product.embalagem,
-    ...(product.sku && { sku: product.sku }), ...pair }] : []
+    availableQuantity: product.availableQuantity, ...(product.sku && { sku: product.sku }), ...pair }] : []
 }
 
 export function groupHydroCitrus(catalog, legacy, normalize) {
