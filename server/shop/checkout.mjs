@@ -38,6 +38,8 @@ export async function startCheckout(client, command, location, env, loadCatalog,
   if (!canPay(user, env)) throw new ShopError(403, 'O pagamento online ainda não está disponível.')
   const { total, details } = await prepareOrder(client, command, location, env, loadCatalog, quote, user)
   if (details.items.some(item => !item.erpId)) {
+    // Only happens with a catalog collected before the Conta Azul links existed; the next sync fixes it.
+    console.error('Item sem vínculo com o Conta Azul no checkout', details.items.filter(item => !item.erpId).map(item => item.productId))
     throw new ShopError(409, 'Um item ainda não está liberado para compra online. Tente de novo em alguns minutos.')
   }
   const wanted = new Map()

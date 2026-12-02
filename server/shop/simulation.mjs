@@ -91,7 +91,7 @@ export async function prepareOrder(client, command, location, env, loadCatalog =
       const erpId = catalog.erpIds?.[line.option_id] ?? catalog.erpIds?.[line.product_id]
       return {
         productId: line.product_id, optionId: line.option_id || null, name: line.product.nome,
-        option: line.option?.label ?? null, sku: line.product.sku ?? null, quantity: line.quantity, unitCents: line.cents,
+        option: line.option?.label ?? null, sku: line.option?.sku ?? line.product.sku ?? null, quantity: line.quantity, unitCents: line.cents,
         ...(erpId && { erpId }),
       }
     }),

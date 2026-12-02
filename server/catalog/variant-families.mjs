@@ -104,6 +104,7 @@ function optionsFor({ product, family }) {
       id: String(product.id), ...(family?.option ?? { label: 'Padrão' }),
       price: product.preco, ...(product.imagens?.length && { images: product.imagens }),
       ...(product.embalagem && { embalagem: product.embalagem }),
+      ...(product.sku && { sku: product.sku }),
     }]
   }
   return product.opcoesEstoque.map(option => {

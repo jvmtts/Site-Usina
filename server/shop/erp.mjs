@@ -91,7 +91,7 @@ export async function registerSale(order, env, tokenFor = contaAzulToken) {
     data_venda: date,
     itens: items.map(item => ({
       id: item.erpId, quantidade: item.quantity, valor: item.unitCents / 100,
-      descricao: item.option ? item.name + ' - ' + item.option : item.name,
+      descricao: (item.option ? item.name + ' - ' + item.option : item.name) + (item.sku ? ' (SKU ' + item.sku + ')' : ''),
     })),
     composicao_de_valor: { frete: (order.freight_cents ?? 0) / 100 },
     condicao_pagamento: {

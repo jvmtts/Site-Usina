@@ -10,7 +10,7 @@ export interface Produto {
   id: number | string;
   aliases?: string[];
   sku?: string;
-  opcoesEstoque?: { id: string; label: string; price: number | null; color?: string; size?: string; images?: string[]; embalagem?: Embalagem }[];
+  opcoesEstoque?: { id: string; label: string; price: number | null; sku?: string; color?: string; size?: string; images?: string[]; embalagem?: Embalagem }[];
   embalagem?: Embalagem;
   nome: string;
   categoria: string | string[];

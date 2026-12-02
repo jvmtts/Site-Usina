@@ -231,7 +231,8 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
       const images = await cachedImagesFor(option)
       const embalagem = packageFor(option)
       erpIds[publicId(child.id)] = child.id
-      options.push({ id: publicId(child.id), label, price, ...dimensions,
+      const optionSku = shortText(option.codigo_sku ?? child.codigo_sku ?? child.codigo ?? itemsById.get(child.id)?.codigo)
+      options.push({ id: publicId(child.id), label, price, ...dimensions, ...(optionSku && { sku: optionSku }),
         ...(embalagem && { embalagem }), ...(images.length && { images }) })
       if (price === null) missingPrices.push({
         id: child.id, name: name + ' · ' + label,
@@ -283,7 +284,7 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
           linkwhatsapp: local.linkwhatsapp,
           linkWhatsapp: local.linkWhatsapp, linkMercadoLivre: local.linkMercadoLivre,
         }),
-        id, nome: name,
+        id, nome: name, ...(sku && { sku }),
         categoria: local?.categoria ?? preferredCatalogCategory.get(normalized(resolvedCategory)) ?? resolvedCategory,
         preco: price, descricao: description || undefined, imagens: images, disponivel: true,
         imagensPorCor: Object.keys(imagesByColor).length ? imagesByColor : undefined,
