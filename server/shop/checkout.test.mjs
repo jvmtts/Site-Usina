@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
-import { canPay, handleMercadoPagoWebhook, validSignature } from './checkout.mjs'
+import { canPay, handleMercadoPagoWebhook, reconcilePending, validSignature } from './checkout.mjs'
 
 const env = {
   MERCADO_PAGO_ACCESS_TOKEN: 'APP_USR-1234567890123456-abcdefabcdef',
@@ -80,4 +80,19 @@ test('order aguardando, de teste no modo real ou de outra moeda não muda o pedi
   order = { ...order, currency: 'BRL' }
   assert.equal((await handleMercadoPagoWebhook(notification(mpOrder), { ...env, MERCADO_PAGO_LIVE: 'true' })).status, 200)
   assert.equal(settled, 0)
+})
+
+test('ao voltar do Mercado Pago o site confere o pagamento mesmo sem aviso', async t => {
+  const settled = []
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = String(input)
+    if (url === 'https://api.mercadopago.com/v1/orders/' + mpOrder) {
+      return Response.json({ id: mpOrder, status: 'processed', status_detail: 'accredited', external_reference: orderId, currency: 'BRL', total_paid_amount: '55.66' })
+    }
+    if (url.endsWith('/rest/v1/rpc/shop_settle_order')) { settled.push(JSON.parse(init.body)); return Response.json('paid') }
+    throw new Error('consulta inesperada ' + url)
+  })
+  const query = { select: () => query, eq: () => query, like: () => query, order: () => query, limit: async () => ({ data: [{ payment_id: mpOrder }, { payment_id: 'x' }], error: null }) }
+  await reconcilePending({ from: () => query }, env)
+  assert.deepEqual(settled, [{ p_token: env.LOJA_CHECKOUT_TOKEN, p_order: orderId, p_payment_id: mpOrder, p_status: 'paid', p_amount_cents: 5566 }])
 })

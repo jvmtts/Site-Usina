@@ -70,8 +70,54 @@ export async function startCheckout(client, command, location, env, loadCatalog,
     }),
   })
   const redirectTo = order.checkout_url
-  if (typeof redirectTo !== 'string' || !redirectTo.startsWith('https://')) throw unavailable()
+  if (typeof redirectTo !== 'string' || !redirectTo.startsWith('https://') || !mpOrderId.test(String(order.id))) throw unavailable()
+  // Keeping the Mercado Pago id lets the site check the payment itself when a notification never arrives.
+  const attached = await store('shop_attach_payment', { p_order: command.orderId, p_payment_id: String(order.id) }, env)
+  if (!attached.ok) throw unavailable()
   return { ok: true, reference, redirectTo }
+}
+
+const mpOrderId = /^ORD[A-Z0-9]{8,60}$/
+
+function store(name, args, env) {
+  return fetch(new URL('/rest/v1/rpc/' + name, env.LOJA_SUPABASE_URL), {
+    method: 'POST',
+    headers: { apikey: env.LOJA_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_token: env.LOJA_CHECKOUT_TOKEN, ...args }),
+    redirect: 'error',
+    signal: AbortSignal.timeout(8_000),
+  })
+}
+
+// Re-reads the order from Mercado Pago and records the outcome; used by the webhook and when the customer returns.
+export async function syncPayment(mpId, env) {
+  const payment = await mercadoPago('/v1/orders/' + mpId, env)
+  const status = settledStatus(payment)
+  const orderId = String(payment.external_reference ?? '')
+  if (!status) {
+    console.info('Pagamento ainda sem conclusão', { mpId, status: payment.status, detail: payment.status_detail })
+    return null
+  }
+  if (!/^[0-9a-f-]{36}$/.test(orderId) || payment.currency !== 'BRL') return null
+  if (env.MERCADO_PAGO_LIVE === 'true' && String(payment.id).startsWith('ORDTST')) return null
+
+  const response = await store('shop_settle_order', {
+    p_order: orderId, p_payment_id: String(payment.id), p_status: status,
+    p_amount_cents: Math.round(Number(payment.total_paid_amount) * 100),
+  }, env)
+  // A 4xx means the order is unknown or the amount differs: retrying will not fix it, so it is logged for the team.
+  if (!response.ok) console.error('Pagamento não conciliado', { mpId, orderId, status: response.status })
+  if (response.status >= 500) throw unavailable()
+  return response.ok ? status : null
+}
+
+// Customers coming back from Mercado Pago see the real status even if the notification was lost.
+export async function reconcilePending(client, env) {
+  if (!mercadoPagoReady(env)) return
+  const { data, error } = await client.from('shop_orders').select('payment_id')
+    .eq('status', 'pending').like('payment_id', 'ORD%').order('created_at', { ascending: false }).limit(3)
+  if (error) return
+  await Promise.all(data.filter(row => mpOrderId.test(row.payment_id)).map(row => syncPayment(row.payment_id, env).catch(() => null)))
 }
 
 export function validSignature(request, dataId, secret) {
@@ -102,32 +148,18 @@ export async function handleMercadoPagoWebhook(request, env = process.env) {
   // The docs sign alphanumeric ids in lowercase; the original case is also accepted (both need the secret).
   // The API lookup keeps the original case.
   const secret = env.MERCADO_PAGO_WEBHOOK_SECRET
-  if (!validSignature(request, dataId.toLowerCase(), secret) && !validSignature(request, dataId, secret)) return reply(401)
-  if (type !== 'order' || !/^ORD[A-Z0-9]{8,60}$/.test(dataId)) return reply()
+  if (!validSignature(request, dataId.toLowerCase(), secret) && !validSignature(request, dataId, secret)) {
+    console.warn('Aviso do Mercado Pago com assinatura inválida', { type, dataId })
+    return reply(401)
+  }
+  console.info('Aviso do Mercado Pago', { type, dataId })
+  const id = dataId.toUpperCase()
+  if (type !== 'order' || !mpOrderId.test(id)) return reply()
 
   try {
     // The notification only says "something changed": the order itself is always re-read from Mercado Pago.
-    const payment = await mercadoPago('/v1/orders/' + dataId, env)
-    const status = settledStatus(payment)
-    const orderId = String(payment.external_reference ?? '')
-    if (!status || !/^[0-9a-f-]{36}$/.test(orderId) || payment.currency !== 'BRL') return reply()
-    if (env.MERCADO_PAGO_LIVE === 'true' && String(payment.id).startsWith('ORDTST')) return reply()
-
-    const store = new URL('/rest/v1/rpc/shop_settle_order', env.LOJA_SUPABASE_URL)
-    const response = await fetch(store, {
-      method: 'POST',
-      headers: { apikey: env.LOJA_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        p_token: env.LOJA_CHECKOUT_TOKEN, p_order: orderId, p_payment_id: String(payment.id),
-        p_status: status, p_amount_cents: Math.round(Number(payment.total_paid_amount) * 100),
-      }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(8_000),
-    })
-    // A 4xx means the order is unknown or the amount differs: retrying will not fix it, so the alert is acknowledged
-    // and logged for the team to check in the Vercel logs.
-    if (!response.ok) console.error('Pagamento não conciliado', { paymentId: String(payment.id), orderId, status: response.status })
-    return reply(response.ok || response.status < 500 ? 200 : 502)
+    await syncPayment(id, env)
+    return reply()
   } catch {
     return reply(502)
   }

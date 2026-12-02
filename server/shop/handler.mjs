@@ -2,7 +2,7 @@ import { isIP } from 'node:net'
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr'
 import { readAction, ShopError } from './validation.mjs'
 import { canSimulatePayment, simulatePayment } from './simulation.mjs'
-import { canPay, startCheckout } from './checkout.mjs'
+import { canPay, reconcilePending, startCheckout } from './checkout.mjs'
 
 const emptyAccount = { user: null, cart: [], favorites: [], addresses: [], orders: [] }
 const noCache = {
@@ -275,6 +275,7 @@ export async function handleShop(request, env = process.env, loadCatalog, quote)
         return finishGoogle(client, request, location, config, headers)
       }
       const user = await signedUser(client)
+      if (user) await reconcilePending(client, env)
       return json({
         enabled: true,
         ...(config.googleEnabled ? { googleEnabled: true } : {}),
