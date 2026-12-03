@@ -4,6 +4,7 @@ import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router-
 import { useCatalog } from '../catalog/catalogContext'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { useShop } from './ShopProvider'
+import { AddressForm } from './AddressForm'
 import { correiosObjectCode, orderSteps } from './order-tracking'
 import type { Address, AddressDraft, Order } from './types'
 import './account.css'
@@ -17,7 +18,6 @@ const defaultDestination = tabs[0].path
 const reviewPath = '/carrinho?etapa=revisao'
 const loginPath = '/conta/entrar'
 const unavailableMessage = 'O acesso à conta está temporariamente indisponível. Tente novamente mais tarde.'
-const brazilianStates = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ')
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
 const dates = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
 
@@ -479,65 +479,6 @@ function Favorites() {
   )
 }
 
-function AddressFields({ draft, pending, onCancel, onSave }: {
-  draft: AddressDraft
-  pending: boolean
-  onCancel: () => void
-  onSave: (next: AddressDraft) => void
-}) {
-  const headline = useRef<HTMLHeadingElement>(null)
-  useEffect(() => {
-    headline.current?.focus()
-  }, [])
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    const data = new FormData(event.currentTarget)
-    const field = (name: string) => String(data.get(name) ?? '').trim()
-    onSave({
-      id: draft.id,
-      label: field('label'),
-      recipient: field('recipient'),
-      postalCode: field('postalCode').replace(/\D/g, ''),
-      street: field('street'),
-      number: field('number'),
-      complement: field('complement'),
-      district: field('district'),
-      city: field('city'),
-      state: field('state'),
-      isDefault: data.has('isDefault'),
-    })
-  }
-
-  return (
-    <form className="account-address-form" onSubmit={submit} aria-labelledby="account-address-form-title">
-      <h2 ref={headline} id="account-address-form-title" tabIndex={-1}>{draft.id ? 'Editar endereço' : 'Novo endereço'}</h2>
-      <div className="account-address-fields">
-        <label className="account-field">Nome do endereço<input name="label" required maxLength={60} placeholder="Ex.: Casa" defaultValue={draft.label} /></label>
-        <label className="account-field">Destinatário<input name="recipient" autoComplete="name" required maxLength={120} defaultValue={draft.recipient} /></label>
-        <label className="account-field">CEP<input name="postalCode" inputMode="numeric" autoComplete="postal-code" required
-          pattern="[0-9]{5}-?[0-9]{3}" maxLength={9} placeholder="00000-000" defaultValue={draft.postalCode} /></label>
-        <label className="account-field">Bairro<input name="district" autoComplete="address-level3" required maxLength={100} defaultValue={draft.district} /></label>
-        <label className="account-field">Rua ou avenida<input name="street" autoComplete="address-line1" required maxLength={160} defaultValue={draft.street} /></label>
-        <label className="account-field">Número<input name="number" required maxLength={32} defaultValue={draft.number} /></label>
-        <label className="account-field">Cidade<input name="city" autoComplete="address-level2" required maxLength={100} defaultValue={draft.city} /></label>
-        <label className="account-field">Estado<select name="state" autoComplete="address-level1" required defaultValue={draft.state}>
-          <option value="">Selecione</option>
-          {brazilianStates.map(state => <option value={state} key={state}>{state}</option>)}
-        </select></label>
-        <label className="account-field account-field-full">Complemento (opcional)
-          <input name="complement" autoComplete="address-line2" maxLength={100} defaultValue={draft.complement} />
-        </label>
-      </div>
-      <label className="account-checkbox"><input type="checkbox" name="isDefault" defaultChecked={draft.isDefault} /> Usar como endereço principal</label>
-      <div className="account-form-actions">
-        <button className="account-button account-button-primary" disabled={pending}>{pending ? 'Salvando…' : 'Salvar endereço'}</button>
-        <button className="account-button account-button-plain" type="button" disabled={pending} onClick={onCancel}>Cancelar</button>
-      </div>
-    </form>
-  )
-}
-
 function Addresses({ review }: { review: boolean }) {
   const { addresses, action } = useShop()
   const [draft, setDraft] = useState<AddressDraft | null>(null)
@@ -611,7 +552,7 @@ function Addresses({ review }: { review: boolean }) {
       <div className="account-address-feedback" tabIndex={-1} ref={feedback}>
         <AccountFeedback error={error} message={message} />
       </div>
-      {draft && <AddressFields key={draft.id ?? 'new'} draft={draft} pending={pending} onCancel={cancelEdit} onSave={save} />}
+      {draft && <AddressForm key={draft.id ?? 'new'} draft={draft} pending={pending} onCancel={cancelEdit} onSave={save} />}
       {!addresses.length && !draft && (
         <EmptyAccountState icon={MapPin} title="Nenhum endereço cadastrado"
           description="Salve um endereço para usar nas próximas compras." />
