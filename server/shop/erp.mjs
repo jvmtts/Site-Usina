@@ -111,12 +111,29 @@ async function customerId(token, order) {
 }
 
 // Registers a paid site order as an approved sale in the ERP, with the customer the buyer filled in.
+const siteSeller = 'site da usina'
+const plainName = text => String(text ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase()
+
+// Sales from the site carry the seller "Site da Usina" (registered by the team in Conta Azul), so they stand out
+// in the sales list. Conta Azul has no origin field on create; a missing seller never blocks the sale.
+async function siteSellerId(token) {
+  try {
+    const sellers = await request(token, 'GET', '/v1/venda/vendedores')
+    const list = Array.isArray(sellers) ? sellers : sellers?.itens ?? sellers?.items ?? []
+    return list.find(seller => plainName(seller.nome) === siteSeller)?.id
+  } catch (error) {
+    console.warn('Vendedor "Site da Usina" não consultado', String(error))
+    return undefined
+  }
+}
+
 export async function registerSale(order, env, tokenFor = contaAzulToken) {
   const token = await tokenFor(env)
   if (!token) throw new Error('Conta Azul desconectado.')
   const items = order.items ?? []
   if (!items.length || items.some(item => !item.erpId)) throw new Error('Pedido sem vínculo com produtos do Conta Azul.')
   const clientId = await customerId(token, order)
+  const sellerId = await siteSellerId(token)
   const next = await request(token, 'GET', '/v1/venda/proximo-numero')
   const numero = Number(next?.numero ?? next?.proximo_numero ?? next)
   if (!Number.isSafeInteger(numero)) throw new Error('O Conta Azul não devolveu o próximo número de venda.')
@@ -128,6 +145,7 @@ export async function registerSale(order, env, tokenFor = contaAzulToken) {
     numero,
     situacao: 'APROVADO',
     data_venda: date,
+    id_vendedor: sellerId,
     itens: items.map(item => ({
       id: item.erpId, quantidade: item.quantity, valor: item.unitCents / 100,
       descricao: (item.option ? item.name + ' - ' + item.option : item.name) + (item.sku ? ' (SKU ' + item.sku + ')' : ''),
@@ -138,7 +156,7 @@ export async function registerSale(order, env, tokenFor = contaAzulToken) {
       tipo_pagamento: pix ? 'PIX_PAGAMENTO_INSTANTANEO' : 'CARTAO_CREDITO',
       parcelas: [{ data_vencimento: date, valor: total, descricao: 'Mercado Pago ' + (order.payment_id ?? '') }],
     },
-    observacoes: 'Pedido do site ' + order.reference + ' · Mercado Pago ' + (order.payment_id ?? '') +
+    observacoes: 'Pedido do Site da Usina ' + order.reference + ' · Mercado Pago ' + (order.payment_id ?? '') +
       ' · Envio ' + (order.shipping_service ?? ''),
   })
   if (!sale?.id) throw new Error('O Conta Azul não devolveu o id da venda.')
