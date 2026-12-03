@@ -11,9 +11,15 @@ import type { ShippingDraft } from './checkout'
 import { useShop } from './ShopProvider'
 import type { CartLine } from './types'
 
-const reviewPath = '/carrinho?etapa=revisao'
-const loginPath = '/conta/entrar?voltar=' + encodeURIComponent(reviewPath)
-const addressesPath = '/conta/enderecos?voltar=' + encodeURIComponent(reviewPath)
+// only = one line key: the "Comprar agora" checkout of a single product, leaving the rest of the cart alone.
+function checkoutPaths(only?: string) {
+  const reviewPath = '/carrinho?etapa=revisao' + (only ? '&item=' + encodeURIComponent(only) : '')
+  return {
+    reviewPath,
+    loginPath: '/conta/entrar?voltar=' + encodeURIComponent(reviewPath),
+    addressesPath: '/conta/enderecos?voltar=' + encodeURIComponent(reviewPath),
+  }
+}
 
 function CartImage({ image, soldOut }: { image?: string; soldOut: boolean }) {
   const [unavailableImage, setUnavailableImage] = useState<string>()
@@ -27,7 +33,8 @@ function CartImage({ image, soldOut }: { image?: string; soldOut: boolean }) {
   )
 }
 
-export function CartContents({ review = false, onClose }: { review?: boolean; onClose?: () => void }) {
+export function CartContents({ review = false, onClose, only }: { review?: boolean; onClose?: () => void; only?: string }) {
+  const { reviewPath, loginPath, addressesPath } = checkoutPaths(only)
   const { products, status } = useCatalog()
   const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses, action, canSimulatePayment, canPay, cpf: savedCpf } = useShop()
   const [cpf, setCpf] = useState<string>()
@@ -42,7 +49,7 @@ export function CartContents({ review = false, onClose }: { review?: boolean; on
   const [draft, setDraft] = useState(readShippingDraft)
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
-  const rows = lines.map(line => describeCartLine(products, line, status))
+  const rows = lines.map(line => describeCartLine(products, line, status)).filter(line => !only || line.key === only)
   const buyable = rows.filter(line => line.availability === 'ready')
   const buyableLines = buyable.map(({ productId, optionId, quantity }) => ({ productId, optionId, quantity }))
   const skipped = status === 'ready' ? rows.length - buyable.length : 0

@@ -544,3 +544,7 @@
 .shop-cart-adjust:disabled { opacity: 0.55; cursor: wait; }
 .shop-summary-terms { font-size: 0.78rem; }
 .shop-summary-terms a { color: #ffbd91; text-underline-offset: 0.2em; }
+.shop-button-outline { border-color: #cfd0c8; background: #fff; color: #20221c; }
+.shop-button-outline:hover:not(:disabled) { border-color: #e87719; color: #a54806; }
+.shop-buy-now-note { margin: -0.4rem 0 1.4rem; color: #53574d; font-size: 0.92rem; }
+.shop-buy-now-note a { color: #a54806; text-underline-offset: 0.2em; }

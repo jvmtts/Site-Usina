@@ -26,6 +26,8 @@ type ConfirmType = 'email' | 'signup' | 'recovery'
 
 function safeDestination(value: string | null) {
   if (value === reviewPath) return value
+  // "Comprar agora" review of a single cart line (key productId/optionId, URL-encoded).
+  if (value && /^\/carrinho\?etapa=revisao&item=[a-zA-Z0-9_-]{1,128}%2F[a-zA-Z0-9_-]{0,128}$/.test(value)) return value
   if (value === '/carrinho' || value === '/catalogo' || tabs.some(tab => tab.path === value)) return value
   if (value && /^\/catalogo\/produto\/[a-zA-Z0-9_-]{1,128}$/.test(value)) return value
   return null

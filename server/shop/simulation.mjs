@@ -54,9 +54,11 @@ export async function prepareOrder(client, command, location, env, loadCatalog =
   ])
   if (cart.error || address.error || !catalog) throw unavailable()
   if (cart.data.length > 40) throw reviewChanged()
-  // Sold-out lines stay saved in the cart for later; only lines that can be bought now enter the order.
+  // Only the lines the customer is checking out ("Comprar agora" sends just one) and that can be bought now enter
+  // the order; the rest, sold-out lines included, stay saved in the cart.
+  const wanted = new Set(command.lines.map(line => line.product_id + '/' + line.option_id))
   const lines = cart.data.flatMap(line => {
-    const item = purchasable(catalog, line)
+    const item = wanted.has(line.product_id + '/' + line.option_id) && purchasable(catalog, line)
     return item ? [{ ...line, ...item }] : []
   })
   if (!lines.length || address.data?.postal_code !== command.postalCode || sortedCart(lines) !== sortedCart(command.lines)) throw reviewChanged()

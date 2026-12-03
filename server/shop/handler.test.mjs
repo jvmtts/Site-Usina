@@ -214,6 +214,7 @@ test('only the configured tester can save a simulated order with server-confirme
   const catalog = async () => ({ products: [
     { id: '7', nome: 'Colete', preco: 90, disponivel: true, availableQuantity: 2, embalagem: parcel },
     { id: '8', nome: 'Boné', preco: 40, disponivel: true, availableQuantity: 1, embalagem: parcel },
+    { id: '10', nome: 'Luva', preco: 55, disponivel: true, availableQuantity: 5, embalagem: parcel },
   ] })
   const quote = async cep => {
     assert.equal(cep, '02378120')
@@ -237,6 +238,8 @@ test('only the configured tester can save a simulated order with server-confirme
       { product_id: '7', option_id: '', quantity: 2 },
       { product_id: '8', option_id: '', quantity: 2 },
       { product_id: '9', option_id: '', quantity: 1 },
+      // In stock but not sent: a "Comprar agora" checkout of product 7 leaves it in the cart, out of the order.
+      { product_id: '10', option_id: '', quantity: 1 },
     ])
     if (pathname === '/rest/v1/shop_addresses' && searchParams.has('id')) {
       return Response.json(searchParams.get('id') === 'eq.' + addressId ? [address] : [])
