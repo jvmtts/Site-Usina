@@ -1498,3 +1498,20 @@
 .catalog-purchase-options:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
 }
+
+/* WhatsApp help under the buy buttons, for questions about a product that is sold on the site. */
+.catalog-help-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.4rem;
+  padding: 0.35rem 0;
+  color: #44473f;
+  font-size: 0.92rem;
+  text-decoration: none;
+}
+.catalog-help-link strong { color: #1c1d19; font-weight: 700; }
+.catalog-help-link:hover span:last-child { text-decoration: underline; text-underline-offset: 0.2em; }
+.catalog-help-link:focus-visible { outline: 2px solid #ff8e23; outline-offset: 3px; border-radius: 4px; }
+.catalog-help-icon { display: inline-flex; width: 1.25rem; height: 1.25rem; color: #128c4a; }
+.catalog-help-icon svg { width: 100%; height: 100%; }

@@ -543,7 +543,7 @@ function DetalheProduto() {
   const consultPrice = selectedPrice === null
   const purchaseTitle = consultPrice ? 'Consulte o preço pelo WhatsApp' :
     stock ? 'Compre pelo WhatsApp.' : 'Escolha onde comprar.'
-  const intent = consultPrice ? 'Gostaria de consultar o preço de' : 'Tenho interesse no produto:'
+  const intent = consultPrice ? 'Gostaria de consultar o preço de' : 'Tenho uma dúvida sobre o produto:'
   const waLink = `${waBase}${waBase.includes('?') ? '&' : '?'}text=${encodeURIComponent(`Olá! ${intent} ${produto.nome}${variaveisTexto}`)}`
   const mlLink = consultPrice || stock ? undefined : produto.linkMercadoLivre
   const formattedPrice = formatCatalogPrice(selectedPrice)
@@ -747,6 +747,8 @@ function DetalheProduto() {
                 canAdd={status === 'ready' && !needsSize && catalogPriceCents(selectedPrice) !== null}
               />
 
+              {/* Products with a price are bought on the site; WhatsApp stays for questions and for price on request. */}
+              {consultPrice ? (
               <section className="catalog-purchase-panel" aria-labelledby="catalog-purchase-title">
                 <div className="catalog-purchase-heading">
                   {!needsSize && <span className="catalog-purchase-kicker">{consultPrice ? 'Atendimento' : 'Comprar agora'}</span>}
@@ -797,6 +799,12 @@ function DetalheProduto() {
                   )}
                 </div>}
               </section>
+              ) : (
+                <a className="catalog-help-link" href={waLink} target="_blank" rel="noopener noreferrer">
+                  <span className="catalog-help-icon" aria-hidden="true"><WhatsappIcon /></span>
+                  <span><strong>Dúvida ou problema?</strong> Fale com a gente no WhatsApp</span>
+                </a>
+              )}
             </motion.div>
           </div>
 
