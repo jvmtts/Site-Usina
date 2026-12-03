@@ -2,9 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Building2, Check, House, LoaderCircle, Search } from 'lucide-react'
 import { formatPostalCode, postalDigits } from './checkout'
+import { StatePicker } from './StatePicker'
 import type { AddressDraft } from './types'
 
-const brazilianStates = 'AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO'.split(' ')
 const withoutNumber = 'S/N'
 const homes = [
   { id: 'house', label: 'Casa', icon: House },
@@ -32,6 +32,9 @@ export function AddressForm({ draft, pending, onCancel, onSave }: {
   const headline = useRef<HTMLHeadingElement>(null)
   const numberInput = useRef<HTMLInputElement>(null)
   const streetInput = useRef<HTMLInputElement>(null)
+  const stateButton = useRef<HTMLButtonElement>(null)
+  const [stateMissing, setStateMissing] = useState(false)
+  const [settled, setSettled] = useState(Boolean(draft.id || draft.street))
   const [value, setValue] = useState({ ...draft, postalCode: formatPostalCode(postalDigits(draft.postalCode)) })
   const [home, setHome] = useState<Home>(draft.complement ? 'building' : 'house')
   const [noNumber, setNoNumber] = useState(draft.number.toUpperCase() === withoutNumber)
@@ -82,6 +85,11 @@ export function AddressForm({ draft, pending, onCancel, onSave }: {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!value.state) {
+      setStateMissing(true)
+      stateButton.current?.focus()
+      return
+    }
     const clean = (text: string) => text.trim().replace(/\s+/g, ' ')
     onSave({
       ...value,
@@ -147,7 +155,10 @@ export function AddressForm({ draft, pending, onCancel, onSave }: {
 
       <AnimatePresence initial={false}>
         {open && (
-          <motion.div key="rest" className="address-rest" {...reveal}>
+          <motion.div key="rest" className="address-rest" {...reveal}
+            // Clip only while it grows, so the state list can overflow afterwards.
+            style={{ overflow: settled ? 'visible' : 'hidden' }}
+            onAnimationStart={() => setSettled(false)} onAnimationComplete={() => setSettled(true)}>
             <div className="account-address-fields">
               <label className="account-field account-field-full">Rua ou avenida
                 <input ref={streetInput} key={'street' + filled} className={filled ? 'address-filled' : undefined}
@@ -177,13 +188,8 @@ export function AddressForm({ draft, pending, onCancel, onSave }: {
                   autoComplete="address-level2" required maxLength={100} value={value.city}
                   onChange={event => set('city', event.target.value)} />
               </label>
-              <label className="account-field">Estado
-                <select key={'state' + filled} className={filled ? 'address-filled' : undefined} name="state"
-                  autoComplete="address-level1" required value={value.state} onChange={event => set('state', event.target.value)}>
-                  <option value="">Selecione</option>
-                  {brazilianStates.map(state => <option value={state} key={state}>{state}</option>)}
-                </select>
-              </label>
+              <StatePicker value={value.state} flash={filled > 0} buttonRef={stateButton} invalid={stateMissing}
+                onChange={state => { set('state', state); setStateMissing(false) }} />
             </div>
 
             <fieldset className="address-home">
