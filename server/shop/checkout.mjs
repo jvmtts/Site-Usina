@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { liveStock, registerSale } from './erp.mjs'
+import { liveStock, refreshCatalogAfterSale, registerSale } from './erp.mjs'
 import { canSimulatePayment, prepareOrder } from './simulation.mjs'
 import { ShopError } from './validation.mjs'
 
@@ -146,6 +146,7 @@ export async function registerPaid(orderId, method, env, saleFor = registerSale)
   await store('shop_finish_erp', {
     p_order: orderId, p_sale_id: sale?.id ?? null, p_sale_number: sale?.numero ?? null, p_error: failure,
   }, env)
+  if (sale && saleFor === registerSale) refreshCatalogAfterSale(env)
 }
 
 // Scheduled safety net: settles payments and retries Conta Azul sales even if the customer never returns.

@@ -1,27 +1,59 @@
 import { catalogService } from '../catalog/service.mjs'
 import { catalogSettings, storage } from '../catalog/settings.mjs'
 import { produtos } from '../../src/data/produtos-base.mjs'
+import { waitUntil } from '@vercel/functions'
 import { ShopError } from './validation.mjs'
 
 const api = 'https://api-v2.contaazul.com'
 const stockUnavailable = () => new ShopError(503, 'Não foi possível conferir o estoque agora. Tente novamente.')
 
+const pause = ms => new Promise(resolve => setTimeout(resolve, ms))
+
 export async function contaAzulToken(env = process.env) {
   return catalogService(storage(env), catalogSettings(env), produtos).accessToken()
 }
 
+// After a sale the public catalog must drop what was sold without waiting for the 15-minute schedule.
+// A sync already running may have read the stock before the sale, so keep trying until one starts after it.
+export function refreshCatalogAfterSale(env = process.env) {
+  waitUntil((async () => {
+    const service = catalogService(storage(env), catalogSettings(env), produtos)
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const result = await service.synchronize()
+      if (result !== null) {
+        if (result !== 'updated') console.error('Catálogo não atualizado após a venda', { result })
+        return
+      }
+      await pause(20_000)
+    }
+    console.error('Catálogo não atualizado após a venda: coleta ocupada')
+  })().catch(error => console.error('Catálogo não atualizado após a venda', String(error))))
+}
+
 async function request(token, method, path, body) {
   let response
-  try {
-    response = await fetch(api + path, {
-      method,
-      headers: { Accept: 'application/json', Authorization: 'Bearer ' + token, ...(body && { 'Content-Type': 'application/json' }) },
-      body: body && JSON.stringify(body),
-      redirect: 'error',
-      signal: AbortSignal.timeout(12_000),
-    })
-  } catch {
-    throw new Error('O Conta Azul não respondeu (' + method + ' ' + path.split('?')[0] + ').')
+  // The scheduled catalog sync can hit Conta Azul's rate limit; a busy answer is retried.
+  // Writes are retried only on 429, which means the request was not processed (no duplicate sale).
+  for (let attempt = 1; ; attempt++) {
+    try {
+      response = await fetch(api + path, {
+        method,
+        headers: { Accept: 'application/json', Authorization: 'Bearer ' + token, ...(body && { 'Content-Type': 'application/json' }) },
+        body: body && JSON.stringify(body),
+        redirect: 'error',
+        signal: AbortSignal.timeout(12_000),
+      })
+    } catch {
+      if (method === 'GET' && attempt < 3) {
+        await pause(800 * attempt)
+        continue
+      }
+      throw new Error('O Conta Azul não respondeu (' + method + ' ' + path.split('?')[0] + ').')
+    }
+    const busy = response.status === 429 || (method === 'GET' && response.status >= 500)
+    if (!busy || attempt >= 3) break
+    const wait = Math.min(3, Number(response.headers.get('retry-after')) || attempt)
+    await pause(wait * 1000)
   }
   const data = await response.json().catch(() => null)
   if (!response.ok) {
@@ -33,8 +65,14 @@ async function request(token, method, path, body) {
 
 // Live balance straight from the ERP, so a sale made on another channel minutes ago is already counted.
 export async function liveStock(lines, env, tokenFor = contaAzulToken) {
-  const token = await tokenFor(env).catch(() => null)
-  if (!token) throw stockUnavailable()
+  const token = await tokenFor(env).catch(error => {
+    console.error('Estoque ao vivo: sem acesso ao Conta Azul', String(error))
+    return null
+  })
+  if (!token) {
+    console.error('Estoque ao vivo: Conta Azul sem token')
+    throw stockUnavailable()
+  }
   try {
     return await Promise.all(lines.map(async line => {
       const product = await request(token, 'GET', '/v1/produtos/' + line.erpId)
@@ -42,7 +80,8 @@ export async function liveStock(lines, env, tokenFor = contaAzulToken) {
       if (!Number.isFinite(available)) throw new Error('Saldo ausente')
       return { ...line, available: Math.floor(available) }
     }))
-  } catch {
+  } catch (error) {
+    console.error('Estoque ao vivo falhou', String(error))
     throw stockUnavailable()
   }
 }

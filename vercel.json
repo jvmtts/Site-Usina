@@ -3,6 +3,8 @@
   "functions": {
     "api/catalogo-admin.mjs": { "maxDuration": 300 },
     "api/catalogo-sync.mjs": { "maxDuration": 300 },
+    "api/loja.mjs": { "maxDuration": 300 },
+    "api/mercadopago.mjs": { "maxDuration": 300 },
     "api/catalogo-agendado.mjs": {
       "maxDuration": 300,
       "experimentalTriggers": [{ "type": "schedule/v1beta" }]
