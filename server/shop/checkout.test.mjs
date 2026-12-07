@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
-import { canPay, handleMercadoPagoWebhook, reconcileAll, reconcilePending, registerPaid, validSignature } from './checkout.mjs'
+import { canPay, handleMercadoPagoWebhook, reconcileAll, reconcilePending, registerPaid, syncPayment, validSignature } from './checkout.mjs'
 
 const env = {
   MERCADO_PAGO_ACCESS_TOKEN: 'APP_USR-1234567890123456-abcdefabcdef',
@@ -146,4 +146,27 @@ test('conferência agendada confere pagamentos e vendas sem o cliente voltar ao 
   assert.equal(await reconcileAll(env), 1)
   assert.equal(synced[0].p_status, 'cancelled')
   assert.equal(await reconcileAll({ ...env, MERCADO_PAGO_ACCESS_TOKEN: '' }), 0)
+})
+
+test('cartão recusado não fecha o pedido; estorno cancela', async t => {
+  const settled = []
+  let order
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = String(input)
+    if (url === 'https://api.mercadopago.com/v1/orders/' + mpOrder) return Response.json(order)
+    if (url.endsWith('/rest/v1/rpc/shop_settle_order')) {
+      const body = JSON.parse(init.body)
+      settled.push(body.p_status)
+      return Response.json(body.p_status)
+    }
+    throw new Error('consulta inesperada ' + url)
+  })
+  const base = { id: mpOrder, external_reference: orderId, currency: 'BRL', total_paid_amount: '10.00' }
+  order = { ...base, status: 'failed', status_detail: 'rejected_by_issuer' }
+  assert.equal(await syncPayment(mpOrder, env), null)
+  order = { ...base, status: 'canceled', status_detail: 'expired' }
+  assert.equal(await syncPayment(mpOrder, env), 'cancelled')
+  order = { ...base, status: 'refunded', status_detail: 'refunded' }
+  assert.equal(await syncPayment(mpOrder, env), 'refunded')
+  assert.deepEqual(settled, ['cancelled', 'refunded'])
 })

@@ -43,7 +43,7 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
   const navigate = useNavigate()
   const [simulating, setSimulating] = useState(false)
   const simulationInFlight = useRef(false)
-  const simulation = useRef<{ key: string; orderId: string } | null>(null)
+  const simulation = useRef<{ key: string; orderId: string; at: number } | null>(null)
   const [addressId, setAddressId] = useState('')
   const [estimateCep, setEstimateCep] = useState<string>()
   const [draft, setDraft] = useState(readShippingDraft)
@@ -76,7 +76,10 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
     setSimulating(true)
     setError('')
     try {
-      if (simulation.current?.key !== key) simulation.current = { key, orderId: crypto.randomUUID() }
+      // Same order on a double click or a quick retry; a fresh one once the Mercado Pago checkout (30 min) may have expired.
+      if (simulation.current?.key !== key || Date.now() - simulation.current.at > 25 * 60_000) {
+        simulation.current = { key, orderId: crypto.randomUUID(), at: Date.now() }
+      }
       const result = await action({
         action: mode, accountId: user.id, addressId: address.id, orderId: simulation.current.orderId,
         lines: buyableLines, postalCode, subtotal, service, freight: amountCents, cpf: cpfDigits,

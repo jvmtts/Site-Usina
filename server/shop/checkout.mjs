@@ -190,7 +190,11 @@ export function validSignature(request, dataId, secret) {
 
 function settledStatus(order) {
   if (order.status === 'processed' && order.status_detail === 'accredited') return 'paid'
-  if (['failed', 'canceled', 'expired'].includes(order.status)) return 'cancelled'
+  // In Checkout Pro a "failed" order is one refused card: the buyer can still pay with another one until it expires.
+  if (order.status === 'canceled' || order.status === 'expired' || order.status_detail === 'expired') return 'cancelled'
+  // Money back to the buyer (refund, or a chargeback lost): the order must not ship.
+  if (order.status === 'refunded' || (order.status === 'charged_back' && order.status_detail === 'reimbursed')) return 'refunded'
+  if (order.status === 'charged_back') console.warn('Pagamento contestado pelo comprador', { id: order.id, detail: order.status_detail })
   return null
 }
 
