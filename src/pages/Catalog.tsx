@@ -266,8 +266,8 @@ function Vitrine() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.38, ease: catalogEase }}
           >
-            <h1 id="catalog-title">Equipamentos<br />para jet ski</h1>
-            <p>Âncoras, coletes e acessórios para sua próxima saída.</p>
+            <h1 id="catalog-title">Catálogo<br />de Produtos</h1>
+            <p>Acessórios para Jets e Pilotos</p>
             <a className="catalog-hero-link" href="#catalogo-produtos">
               Explorar produtos <ArrowDown size={15} aria-hidden="true" />
             </a>
