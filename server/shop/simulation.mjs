@@ -84,7 +84,8 @@ export async function prepareOrder(client, command, location, env, loadCatalog =
     customerName: customerName(user, address.data),
     customerEmail: user?.email ?? null,
     customerCpf: command.cpf,
-    shippingAddress: { ...place, postalCode: postal_code },
+    // Kept with the delivery address, so the Portal shows it without a schema change.
+    shippingAddress: { ...place, postalCode: postal_code, phone: command.phone },
     shippingService: option.service,
     freightCents: option.amountCents,
     items: lines.map(line => {

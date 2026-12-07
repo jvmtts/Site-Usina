@@ -111,13 +111,14 @@ async function accountSnapshot(client, user) {
     client.from('shop_favorites').select('product_id').order('created_at', { ascending: false }),
     client.from('shop_addresses').select('id,label,recipient,postal_code,street,number,complement,district,city,state,is_default')
       .order('is_default', { ascending: false }).order('created_at'),
-    client.from('shop_orders').select('id,reference,status,created_at,total_cents,tracking_code,customer_cpf,approved_at')
+    client.from('shop_orders').select('id,reference,status,created_at,total_cents,tracking_code,customer_cpf,approved_at,phone:shipping_address->>phone')
       .order('created_at', { ascending: false }).limit(100),
   ])
   const orderRows = rows(orders)
   return {
     // The last CPF used pre-fills the next checkout; RLS keeps it visible only to its owner.
     cpf: orderRows.find(order => order.customer_cpf)?.customer_cpf ?? null,
+    phone: orderRows.find(order => order.phone)?.phone ?? null,
     user: { id: user.id, email: user.email ?? '' },
     cart: rows(cart).map(({ product_id, option_id, quantity, saved_item }) => {
       const snapshot = validCartSnapshot(saved_item)
@@ -125,7 +126,7 @@ async function accountSnapshot(client, user) {
     }),
     favorites: rows(favors).map(({ product_id }) => product_id),
     addresses: rows(addresses).map(({ postal_code, is_default, ...address }) => ({ ...address, postalCode: postal_code, isDefault: is_default })),
-    orders: orderRows.map(({ total_cents, created_at, tracking_code, approved_at, customer_cpf: _cpf, ...order }) => ({
+    orders: orderRows.map(({ total_cents, created_at, tracking_code, approved_at, customer_cpf: _cpf, phone: _phone, ...order }) => ({
       ...order, createdAt: created_at, total: total_cents, trackingCode: tracking_code, approvedAt: approved_at ?? null,
     })),
   }
@@ -284,7 +285,6 @@ export async function handleShop(request, env = process.env, loadCatalog, quote)
       return json({
         enabled: true,
         ...(config.googleEnabled ? { googleEnabled: true } : {}),
-        ...(canSimulatePayment(user, env) ? { canSimulatePayment: true } : {}),
         ...(canPay(user, env) ? { canPay: true } : {}),
         ...await accountSnapshot(client, user),
       })
@@ -308,7 +308,8 @@ export async function handleShop(request, env = process.env, loadCatalog, quote)
       throw new ShopError(409, 'A conta mudou em outra aba. Atualize a página e tente novamente.')
     }
     if (command.action === 'simulatePayment') {
-      if (!canSimulatePayment(user, env)) throw new ShopError(403, 'A simulação está disponível apenas para a conta de teste.')
+      // Never with real payments on: a simulated order would look paid without any charge.
+      if (env.MERCADO_PAGO_LIVE === 'true' || !canSimulatePayment(user, env)) throw new ShopError(403, 'A simulação está disponível apenas para a conta de teste.')
       return json(await simulatePayment(client, command, location, env, loadCatalog, quote, user))
     }
     if (command.action === 'checkout') return json(await startCheckout(client, command, location, env, loadCatalog, quote, user))

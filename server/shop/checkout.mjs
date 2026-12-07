@@ -7,8 +7,8 @@ import { ShopError } from './validation.mjs'
 
 const api = 'https://api.mercadopago.com'
 const token = /^[A-Za-z0-9_-]{43,128}$/
-// Orders above this total wait for the team's approval in the Portal before payment (fraud check).
-export const reviewAboveCents = 600_000
+// Orders above this total (R$ 3.000) wait for the team's approval in the Portal before payment (fraud check).
+export const reviewAboveCents = 300_000
 const unavailable = () => new ShopError(503, 'O pagamento está indisponível no momento. Tente novamente.')
 
 function mercadoPagoReady(env) {

@@ -4,7 +4,7 @@ import { ArrowRight, ImageOff, MapPin, Minus, Plus, ShoppingBag, Trash2 } from '
 import { useCatalog } from '../catalog/catalogContext'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { describeCartLine, quantityLimit, stockQuantityLabel } from './cart'
-import { cleanCpf, formatCpf } from './cpf.mjs'
+import { cleanCpf, cleanPhone, formatCpf, formatPhone } from './cpf.mjs'
 import { CartShipping, useShipping } from './CartShipping'
 import { addressForDelivery, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft, reviewAboveCents } from './checkout'
 import type { ShippingDraft } from './checkout'
@@ -36,10 +36,13 @@ function CartImage({ image, soldOut }: { image?: string; soldOut: boolean }) {
 export function CartContents({ review = false, onClose, only }: { review?: boolean; onClose?: () => void; only?: string }) {
   const { reviewPath, loginPath, addressesPath } = checkoutPaths(only)
   const { products, status } = useCatalog()
-  const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses, action, canSimulatePayment, canPay, cpf: savedCpf } = useShop()
+  const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses, action, canPay, cpf: savedCpf, phone: savedPhone } = useShop()
   const [cpf, setCpf] = useState<string>()
   const cpfValue = cpf ?? formatCpf(savedCpf)
   const cpfDigits = cleanCpf(cpfValue)
+  const [phone, setPhone] = useState<string>()
+  const phoneValue = phone ?? formatPhone(savedPhone)
+  const phoneDigits = cleanPhone(phoneValue)
   const navigate = useNavigate()
   const [simulating, setSimulating] = useState(false)
   const simulationInFlight = useRef(false)
@@ -69,10 +72,12 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
   const freight = shipping.selected?.amountCents
   const needsReview = freight !== undefined && subtotal + freight > reviewAboveCents
 
-  async function simulate(mode: 'simulatePayment' | 'checkout') {
-    if (!eligible || !user || !address || !shipping.selected || !cpfDigits || simulationInFlight.current) return
-    const { service, amountCents } = shipping.selected
-    const key = JSON.stringify([mode, user.id, address.id, postalCode, cartKey, subtotal, service, amountCents, cpfDigits])
+  const canCheckout = eligible && user && address && shipping.selected && cpfDigits && phoneDigits
+
+  async function checkout() {
+    if (!canCheckout || simulationInFlight.current) return
+    const { service, amountCents } = shipping.selected!
+    const key = JSON.stringify([user!.id, address!.id, postalCode, cartKey, subtotal, service, amountCents, cpfDigits, phoneDigits])
     simulationInFlight.current = true
     setSimulating(true)
     setError('')
@@ -82,20 +87,16 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
         simulation.current = { key, orderId: crypto.randomUUID(), at: Date.now() }
       }
       const result = await action({
-        action: mode, accountId: user.id, addressId: address.id, orderId: simulation.current.orderId,
-        lines: buyableLines, postalCode, subtotal, service, freight: amountCents, cpf: cpfDigits,
+        action: 'checkout', accountId: user!.id, addressId: address!.id, orderId: simulation.current.orderId,
+        lines: buyableLines, postalCode, subtotal, service, freight: amountCents, cpf: cpfDigits, phone: phoneDigits,
       })
       if (!result.reference) throw new Error('Não foi possível confirmar o pedido. Tente novamente.')
       if (result.review) {
         navigate('/conta/pedidos', { state: { reviewReference: result.reference } })
         return
       }
-      if (mode === 'checkout') {
-        if (!result.redirectTo?.startsWith('https://')) throw new Error('Não foi possível abrir o pagamento. Tente novamente.')
-        window.location.assign(result.redirectTo)
-        return
-      }
-      navigate('/conta/pedidos', { state: { simulatedReference: result.reference } })
+      if (!result.redirectTo?.startsWith('https://')) throw new Error('Não foi possível abrir o pagamento. Tente novamente.')
+      window.location.assign(result.redirectTo)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível concluir o pedido.')
     } finally {
@@ -220,7 +221,7 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
                 {freight !== undefined && <div className="shop-cart-total"><dt>Total estimado</dt><dd>{formatCatalogPrice((subtotal + freight) / 100)}</dd></div>}
               </dl>
               {review ? (
-                canPay || canSimulatePayment ? (
+                canPay ? (
                   <>
                     <label className="shop-cpf">
                       <span>CPF de quem está comprando</span>
@@ -228,36 +229,29 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
                         value={cpfValue} disabled={simulating} aria-invalid={cpfValue.length === 14 && !cpfDigits}
                         aria-describedby="shop-simulation-note" onChange={event => setCpf(formatCpf(event.target.value))} />
                     </label>
-                    {canPay && (
-                      <button className="shop-button shop-button-primary" type="button" aria-describedby="shop-simulation-note"
-                        disabled={!eligible || !user || !address || !shipping.selected || !cpfDigits || simulating}
-                        onClick={() => void simulate('checkout')}>
-                        {simulating ? (needsReview ? 'Enviando pedido…' : 'Abrindo pagamento…')
-                          : needsReview ? 'Enviar pedido para análise' : 'Pagar com Mercado Pago'}
-                        <ArrowRight size={18} aria-hidden="true" />
-                      </button>
-                    )}
-                    {canSimulatePayment && (
-                      <button className={'shop-button ' + (canPay ? 'shop-button-secondary' : 'shop-button-primary')} type="button"
-                        aria-describedby="shop-simulation-note"
-                        disabled={!eligible || !user || !address || !shipping.selected || !cpfDigits || simulating}
-                        onClick={() => void simulate('simulatePayment')}>
-                        {simulating ? 'Criando pedido…' : 'Simular pagamento (teste)'}
-                        {!canPay && <ArrowRight size={18} aria-hidden="true" />}
-                      </button>
-                    )}
+                    <label className="shop-cpf">
+                      <span>Celular com WhatsApp</span>
+                      <input type="tel" inputMode="tel" autoComplete="tel-national" placeholder="(11) 90000-0000" maxLength={15} required
+                        value={phoneValue} disabled={simulating} aria-invalid={phoneValue.length >= 14 && !phoneDigits}
+                        aria-describedby="shop-simulation-note" onChange={event => setPhone(formatPhone(event.target.value))} />
+                    </label>
+                    <button className="shop-button shop-button-primary" type="button" aria-describedby="shop-simulation-note"
+                      disabled={!canCheckout || simulating} onClick={() => void checkout()}>
+                      {simulating ? (needsReview ? 'Enviando pedido…' : 'Abrindo pagamento…')
+                        : needsReview ? 'Enviar pedido para análise' : 'Pagar com Mercado Pago'}
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </button>
                     <p id="shop-simulation-note" className="shop-summary-note" role="status">
                       {!address ? 'Escolha um endereço de entrega.' : !shipping.selected ? 'Selecione o frete para continuar.'
                         : !cpfDigits ? (cpfValue.length === 14 ? 'Confira o CPF: os números não conferem.' : 'Informe o CPF para emitir a nota fiscal.')
-                          : needsReview && canPay ? 'Pedidos acima de R$ 6.000 passam por uma conferência da nossa equipe. Entramos em contato e, depois da aprovação, você paga em Meus pedidos.'
-                            : canPay ? 'Pix ou cartão no ambiente seguro do Mercado Pago.' : 'Pedido de teste, sem cobrança.'}
+                          : !phoneDigits ? (phoneValue.length >= 14 ? 'Confira o celular: use o DDD e o número.' : 'Informe um celular para falarmos sobre a entrega.')
+                          : needsReview ? 'Pedidos acima de R$ 3.000 passam por uma conferência da nossa equipe. Entramos em contato e, depois da aprovação, você paga em Meus pedidos.'
+                            : 'Pix ou cartão no ambiente seguro do Mercado Pago.'}
                     </p>
-                    {canPay && (
-                      <p className="shop-summary-note shop-summary-terms">
-                        Ao {needsReview ? 'enviar o pedido' : 'pagar'}, você concorda com os <Link to="/termos-de-compra">Termos de compra</Link> e
-                        a <Link to="/trocas-e-devolucoes">Política de trocas</Link>.
-                      </p>
-                    )}
+                    <p className="shop-summary-note shop-summary-terms">
+                      Ao {needsReview ? 'enviar o pedido' : 'pagar'}, você concorda com os <Link to="/termos-de-compra">Termos de compra</Link> e
+                      a <Link to="/trocas-e-devolucoes">Política de trocas</Link>.
+                    </p>
                   </>
                 ) : <p className="shop-summary-note">Pagamento online será disponibilizado em uma próxima etapa.</p>
               ) : eligible ? (

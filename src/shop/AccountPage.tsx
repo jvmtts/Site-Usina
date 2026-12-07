@@ -349,7 +349,7 @@ function OrderTracking({ order }: { order: Order }) {
   if (order.status === 'review') {
     return (
       <p className="account-order-note">
-        Pedidos acima de R$ 6.000 passam por uma conferência da nossa equipe. Vamos entrar em contato e, assim que o pedido
+        Pedidos acima de R$ 3.000 passam por uma conferência da nossa equipe. Vamos entrar em contato e, assim que o pedido
         for aprovado, o botão de pagamento aparece aqui.
       </p>
     )

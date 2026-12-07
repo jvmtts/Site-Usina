@@ -1,4 +1,4 @@
-import { cleanCpf } from '../../src/shop/cpf.mjs'
+import { cleanCpf, cleanPhone } from '../../src/shop/cpf.mjs'
 import { validCartSnapshot } from '../../src/shop/cart-availability.mjs'
 
 export class ShopError extends Error {
@@ -154,9 +154,11 @@ export async function readAction(request) {
         typeof postalCode !== 'string' || !/^\d{8}$/.test(postalCode)) throw invalid()
       const cpf = cleanCpf(payload.cpf)
       if (!cpf) throw new ShopError(400, 'Confira o CPF informado.')
+      const phone = cleanPhone(payload.phone)
+      if (!phone) throw new ShopError(400, 'Confira o celular informado, com DDD.')
       return {
         action, accountId: uuid(payload.accountId), orderId: uuid(payload.orderId), addressId: uuid(payload.addressId),
-        lines: lines.map(line => cartLine(line, 1)), service, subtotal, freight, postalCode, cpf,
+        lines: lines.map(line => cartLine(line, 1)), service, subtotal, freight, postalCode, cpf, phone,
       }
     }
     case 'payOrder':

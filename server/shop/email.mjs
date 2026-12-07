@@ -46,7 +46,7 @@ export function composeEmail(order, env) {
   const code = order.tracking_code
   const content = {
     review: ['Recebemos seu pedido ' + order.reference,
-      `${hello}<p>Recebemos o pedido <strong>${ref}</strong>. Como ele passa de R$ 6.000, nossa equipe confere os dados ` +
+      `${hello}<p>Recebemos o pedido <strong>${ref}</strong>. Como ele passa de R$ 3.000, nossa equipe confere os dados ` +
       `antes do pagamento e vai entrar em contato com você em breve.</p><p><strong>Nenhuma cobrança foi feita.</strong> ` +
       `Assim que o pedido for aprovado, avisamos por aqui e o botão de pagamento aparece em Meus pedidos.</p>${summary(order)}`],
     approved: ['Pedido ' + order.reference + ' aprovado: já pode pagar',

@@ -12,7 +12,7 @@ export type ShippingDraft = {
 const storageKey = 'usina.frete.v1'
 export const quoteLifetime = 5 * 60_000
 // Same limit as server/shop/checkout.mjs: above it the order waits for the team before payment.
-export const reviewAboveCents = 600_000
+export const reviewAboveCents = 300_000
 
 export function postalDigits(value: string) {
   return value.replace(/\D/g, '')

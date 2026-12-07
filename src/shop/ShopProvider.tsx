@@ -24,7 +24,7 @@ type ShopState = ShopAccount & {
 const emptyAccount: ShopAccount = { enabled: false, user: null, cart: [], favorites: [], addresses: [], orders: [] }
 const ShopContext = createContext<ShopState | null>(null)
 const accountEventKey = 'usina.conta.atualizada'
-const accountChanges = new Set(['saveAddress', 'removeAddress'])
+const accountChanges = new Set(['saveAddress', 'removeAddress', 'payOrder'])
 
 function guestCart() {
   try { return readCart(window.localStorage.getItem(cartStorageKey)) } catch { return [] }

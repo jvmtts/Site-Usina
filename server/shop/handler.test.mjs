@@ -106,7 +106,7 @@ test('secure cookie sessions authorize database requests and expose only account
   const response = await handleShop(new Request(origin + '/api/loja', { headers: { Cookie } }), fixtures)
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), {
-    enabled: true, cpf: null, user: { id: subject, email }, cart: [{ productId: '7', optionId: null, quantity: 2, snapshot }],
+    enabled: true, cpf: null, phone: null, user: { id: subject, email }, cart: [{ productId: '7', optionId: null, quantity: 2, snapshot }],
     favorites: [], addresses: [], orders: [
       { id: 'pedido-1', reference: 'US-1', status: 'shipped', createdAt: '2026-11-01T10:00:00Z', total: 13990, trackingCode: null, approvedAt: null },
     ],
@@ -255,10 +255,10 @@ test('only the configured tester can save a simulated order with server-confirme
   const login = await post({ action: 'login', email, password: 'Senha segura!' })
   const Cookie = login.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
   const account = await handleShop(new Request(origin + '/api/loja', { headers: { Cookie } }), env)
-  assert.equal((await account.json()).canSimulatePayment, true)
+  assert.equal((await account.json()).canSimulatePayment, undefined)
   const payload = {
     action: 'simulatePayment', accountId: subject, addressId, orderId, service: 'SEDEX',
-    subtotal: 18000, freight: 2200, postalCode: '02378120', cpf: '529.982.247-25',
+    subtotal: 18000, freight: 2200, postalCode: '02378120', cpf: '529.982.247-25', phone: '(11) 96446-7000',
     lines: [{ productId: '7', optionId: null, quantity: 2 }],
   }
   const submit = (data = payload, settings = env, headers = { Cookie }) => handleShop(new Request(origin + '/api/loja', {
@@ -267,6 +267,8 @@ test('only the configured tester can save a simulated order with server-confirme
 
   assert.equal((await submit(payload, config)).status, 403)
   assert.equal((await submit(payload, env, {})).status, 401)
+  assert.equal((await submit(payload, { ...env, MERCADO_PAGO_LIVE: 'true' })).status, 403)
+  assert.equal((await submit({ ...payload, phone: '123' })).status, 400)
   assert.equal((await submit(payload, { ...env, LOJA_PEDIDO_TESTE_EMAIL: 'another@example.test' })).status, 403)
   assert.equal((await submit({ ...payload, freight: 1 })).status, 409)
   assert.equal((await submit({ ...payload, subtotal: 1 })).status, 409)
@@ -285,7 +287,7 @@ test('only the configured tester can save a simulated order with server-confirme
       customerName: 'Ana Souza', customerEmail: email, customerCpf: '52998224725', shippingService: 'SEDEX', freightCents: 2200,
       shippingAddress: {
         recipient: 'Ana Souza', postalCode: '02378120', street: 'Rua Guapeu', number: '39', complement: '',
-        district: 'Jardim', city: 'São Paulo', state: 'SP',
+        district: 'Jardim', city: 'São Paulo', state: 'SP', phone: '11964467000',
       },
       items: [{ productId: '7', optionId: null, name: 'Colete', option: null, sku: null, quantity: 2, unitCents: 9000 }],
     },
