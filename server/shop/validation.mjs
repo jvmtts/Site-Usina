@@ -159,6 +159,8 @@ export async function readAction(request) {
         lines: lines.map(line => cartLine(line, 1)), service, subtotal, freight, postalCode, cpf,
       }
     }
+    case 'payOrder':
+      return { action, accountId: uuid(payload.accountId), orderId: uuid(payload.orderId) }
     case 'removeAddress':
       return { action, accountId: uuid(payload.accountId), id: uuid(payload.id) }
     default:

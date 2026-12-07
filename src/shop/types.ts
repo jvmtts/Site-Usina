@@ -28,10 +28,12 @@ export type Address = AddressDraft & { id: string }
 export type Order = {
   id: string
   reference: string
-  status: 'pending' | 'paid' | 'preparing' | 'packed' | 'shipped' | 'delivered' | 'cancelled'
+  status: 'review' | 'pending' | 'paid' | 'preparing' | 'packed' | 'shipped' | 'delivered' | 'cancelled'
   createdAt: string
   total: number
   trackingCode?: string | null
+  // Set when the team approved an order that was in review: the customer can pay it.
+  approvedAt?: string | null
 }
 
 export type ShopAccount = {

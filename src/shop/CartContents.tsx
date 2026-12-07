@@ -6,7 +6,7 @@ import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { describeCartLine, quantityLimit, stockQuantityLabel } from './cart'
 import { cleanCpf, formatCpf } from './cpf.mjs'
 import { CartShipping, useShipping } from './CartShipping'
-import { addressForDelivery, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft } from './checkout'
+import { addressForDelivery, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft, reviewAboveCents } from './checkout'
 import type { ShippingDraft } from './checkout'
 import { useShop } from './ShopProvider'
 import type { CartLine } from './types'
@@ -67,6 +67,7 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
   }, [])
   const shipping = useShipping(postalCode, buyableLines, eligible && !onClose && ready, cartKey, draft, rememberShipping)
   const freight = shipping.selected?.amountCents
+  const needsReview = freight !== undefined && subtotal + freight > reviewAboveCents
 
   async function simulate(mode: 'simulatePayment' | 'checkout') {
     if (!eligible || !user || !address || !shipping.selected || !cpfDigits || simulationInFlight.current) return
@@ -85,6 +86,10 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
         lines: buyableLines, postalCode, subtotal, service, freight: amountCents, cpf: cpfDigits,
       })
       if (!result.reference) throw new Error('Não foi possível confirmar o pedido. Tente novamente.')
+      if (result.review) {
+        navigate('/conta/pedidos', { state: { reviewReference: result.reference } })
+        return
+      }
       if (mode === 'checkout') {
         if (!result.redirectTo?.startsWith('https://')) throw new Error('Não foi possível abrir o pagamento. Tente novamente.')
         window.location.assign(result.redirectTo)
@@ -227,7 +232,8 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
                       <button className="shop-button shop-button-primary" type="button" aria-describedby="shop-simulation-note"
                         disabled={!eligible || !user || !address || !shipping.selected || !cpfDigits || simulating}
                         onClick={() => void simulate('checkout')}>
-                        {simulating ? 'Abrindo pagamento…' : 'Pagar com Mercado Pago'}
+                        {simulating ? (needsReview ? 'Enviando pedido…' : 'Abrindo pagamento…')
+                          : needsReview ? 'Enviar pedido para análise' : 'Pagar com Mercado Pago'}
                         <ArrowRight size={18} aria-hidden="true" />
                       </button>
                     )}
@@ -243,11 +249,12 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
                     <p id="shop-simulation-note" className="shop-summary-note" role="status">
                       {!address ? 'Escolha um endereço de entrega.' : !shipping.selected ? 'Selecione o frete para continuar.'
                         : !cpfDigits ? (cpfValue.length === 14 ? 'Confira o CPF: os números não conferem.' : 'Informe o CPF para emitir a nota fiscal.')
-                          : canPay ? 'Pix ou cartão no ambiente seguro do Mercado Pago.' : 'Pedido de teste, sem cobrança.'}
+                          : needsReview && canPay ? 'Pedidos acima de R$ 6.000 passam por uma conferência da nossa equipe. Entramos em contato e, depois da aprovação, você paga em Meus pedidos.'
+                            : canPay ? 'Pix ou cartão no ambiente seguro do Mercado Pago.' : 'Pedido de teste, sem cobrança.'}
                     </p>
                     {canPay && (
                       <p className="shop-summary-note shop-summary-terms">
-                        Ao pagar, você concorda com os <Link to="/termos-de-compra">Termos de compra</Link> e
+                        Ao {needsReview ? 'enviar o pedido' : 'pagar'}, você concorda com os <Link to="/termos-de-compra">Termos de compra</Link> e
                         a <Link to="/trocas-e-devolucoes">Política de trocas</Link>.
                       </p>
                     )}

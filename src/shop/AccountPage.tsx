@@ -318,6 +318,7 @@ function EmptyAccountState({ icon: Icon, title, description, children }: {
 }
 
 const orderStatus: Record<Order['status'], string> = {
+  review: 'Em análise',
   pending: 'Aguardando pagamento',
   paid: 'Pagamento aprovado',
   preparing: 'Em separação',
@@ -345,6 +346,15 @@ function OrderTracking({ order }: { order: Order }) {
   }
 
   if (order.status === 'cancelled') return null
+  if (order.status === 'review') {
+    return (
+      <p className="account-order-note">
+        Pedidos acima de R$ 6.000 passam por uma conferência da nossa equipe. Vamos entrar em contato e, assim que o pedido
+        for aprovado, o botão de pagamento aparece aqui.
+      </p>
+    )
+  }
+  if (order.status === 'pending' && order.approvedAt) return <PayApprovedOrder order={order} />
   return (
     <>
       <ol className="account-order-progress" aria-label="Andamento do pedido">
@@ -384,10 +394,34 @@ function OrderTracking({ order }: { order: Order }) {
   )
 }
 
+function PayApprovedOrder({ order }: { order: Order }) {
+  const { action } = useShop()
+  const { pending, error, run } = useAccountAction()
+
+  function pay() {
+    void run(async () => {
+      const result = await action({ action: 'payOrder', orderId: order.id })
+      if (!result.redirectTo?.startsWith('https://')) throw new Error('Não foi possível abrir o pagamento. Tente novamente.')
+      window.location.assign(result.redirectTo)
+    })
+  }
+
+  return (
+    <div className="account-order-approved">
+      <p><Check size={16} aria-hidden="true" /> Pedido aprovado pela nossa equipe. Você tem 2 dias para concluir o pagamento.</p>
+      <button className="account-button account-button-primary" type="button" disabled={pending} onClick={pay}>
+        {pending ? 'Abrindo pagamento…' : 'Pagar agora'}<ArrowRight size={17} aria-hidden="true" />
+      </button>
+      <AccountFeedback error={error} />
+    </div>
+  )
+}
+
 function Orders() {
   const { orders, retryAccount, accountError } = useShop()
   const { pending, run } = useAccountAction()
   const { state } = useLocation()
+  const reviewOrder = orders.find(order => order.reference === state?.reviewReference && order.status === 'review')
   const testOrder = orders.find(order => order.reference === state?.simulatedReference && order.reference.startsWith('TESTE-'))
 
   useEffect(() => { void retryAccount() }, [retryAccount])
@@ -404,6 +438,7 @@ function Orders() {
   return (
     <>
       {testOrder && <AccountFeedback error="" message={'Pedido ' + testOrder.reference + ' criado. Nenhuma cobrança foi realizada.'} />}
+      {reviewOrder && <AccountFeedback error="" message={'Pedido ' + reviewOrder.reference + ' enviado para análise. Nenhuma cobrança foi feita ainda.'} />}
       <div className="account-order-toolbar">
         <button className="account-text-action" type="button" disabled={pending} onClick={() => void run(retryAccount)}>
           {pending ? 'Atualizando…' : 'Atualizar pedidos'}
@@ -421,7 +456,9 @@ function Orders() {
               </div>
               <div className="account-order-summary">
                 <strong>{currency.format(order.total / 100)}</strong>
-                <span data-status={order.status}>{orderStatus[order.status] ?? 'Status em atualização'}</span>
+                <span data-status={order.status === 'pending' && order.approvedAt ? 'approved' : order.status}>
+                  {order.status === 'pending' && order.approvedAt ? 'Aprovado · aguardando pagamento' : orderStatus[order.status] ?? 'Status em atualização'}
+                </span>
               </div>
             </div>
             <OrderTracking order={order} />

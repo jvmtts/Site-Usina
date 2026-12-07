@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
-import { canPay, handleMercadoPagoWebhook, reconcileAll, reconcilePending, registerPaid, syncPayment, validSignature } from './checkout.mjs'
+import { canPay, handleMercadoPagoWebhook, payApprovedOrder, reconcileAll, reconcilePending, registerPaid, syncPayment, validSignature } from './checkout.mjs'
 
 const env = {
   MERCADO_PAGO_ACCESS_TOKEN: 'APP_USR-1234567890123456-abcdefabcdef',
@@ -169,4 +169,32 @@ test('cartão recusado não fecha o pedido; estorno cancela', async t => {
   order = { ...base, status: 'refunded', status_detail: 'refunded' }
   assert.equal(await syncPayment(mpOrder, env), 'refunded')
   assert.deepEqual(settled, ['cancelled', 'refunded'])
+})
+
+test('pedido aprovado na análise abre o pagamento com os valores guardados; sem aprovação, não', async t => {
+  const user = { email: 'tester@example.test', email_confirmed_at: '2026-12-01T00:00:00Z' }
+  const location = new URL('https://loja.example/api/loja')
+  let row = {
+    id: orderId, reference: 'US-ABC', status: 'review', approved_at: null, total_cents: 700000, customer_name: 'Ana Souza',
+    customer_email: 'ana@example.test', customer_cpf: '12345678909', shipping_service: 'SEDEX', freight_cents: 5000,
+    items: [{ name: 'Casco', option: null, quantity: 1, unitCents: 695000 }],
+  }
+  const client = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) }) }) }
+  const sent = []
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = String(input)
+    if (url === 'https://api.mercadopago.com/v1/orders') {
+      sent.push(JSON.parse(init.body))
+      return Response.json({ id: mpOrder, checkout_url: 'https://www.mercadopago.com.br/checkout/x' })
+    }
+    if (url.endsWith('/rest/v1/rpc/shop_attach_payment')) return new Response(null, { status: 204 })
+    throw new Error('consulta inesperada ' + url)
+  })
+
+  await assert.rejects(payApprovedOrder(client, { orderId }, location, env, user), /não está liberado/)
+  row = { ...row, status: 'pending', approved_at: '2026-12-07T12:00:00Z' }
+  const result = await payApprovedOrder(client, { orderId }, location, env, user)
+  assert.equal(result.redirectTo, 'https://www.mercadopago.com.br/checkout/x')
+  assert.equal(sent[0].total_amount, '7000.00')
+  assert.deepEqual(sent[0].config.payment_method, { not_allowed_types: ['ticket'] })
 })

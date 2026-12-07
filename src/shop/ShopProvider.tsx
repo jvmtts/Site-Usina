@@ -5,7 +5,7 @@ import { saveErpThumbnail } from './cart-photo'
 import { saveShippingDraft } from './checkout'
 import type { CartLine, ShopAccount } from './types'
 
-type ActionResult = { ok: true; needsConfirmation?: boolean; redirectTo?: string; reference?: string }
+type ActionResult = { ok: true; needsConfirmation?: boolean; redirectTo?: string; reference?: string; review?: boolean }
 type Action = Record<string, unknown>
 
 type ShopState = ShopAccount & {

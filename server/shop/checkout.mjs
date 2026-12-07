@@ -1,10 +1,14 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { liveStock, refreshCatalogAfterSale, registerSale } from './erp.mjs'
 import { canSimulatePayment, prepareOrder } from './simulation.mjs'
+import { sendQueuedEmailsLater } from './email.mjs'
+import { store } from './store.mjs'
 import { ShopError } from './validation.mjs'
 
 const api = 'https://api.mercadopago.com'
 const token = /^[A-Za-z0-9_-]{43,128}$/
+// Orders above this total wait for the team's approval in the Portal before payment (fraud check).
+export const reviewAboveCents = 600_000
 const unavailable = () => new ShopError(503, 'O pagamento está indisponível no momento. Tente novamente.')
 
 function mercadoPagoReady(env) {
@@ -45,26 +49,55 @@ export async function startCheckout(client, command, location, env, loadCatalog,
   const wanted = new Map()
   for (const item of details.items) wanted.set(item.erpId, (wanted.get(item.erpId) ?? 0) + item.quantity)
   const stock = await stockFor([...wanted].map(([erpId, quantity]) => ({ erpId, quantity })), env)
+  const review = total > reviewAboveCents
   const { data: reference, error } = await client.rpc('shop_create_order', {
-    p_order: command.orderId, p_total: total, p_token: env.LOJA_CHECKOUT_TOKEN, p_details: details,
+    p_order: command.orderId, p_total: total, p_token: env.LOJA_CHECKOUT_TOKEN, p_details: details, p_review: review,
     p_stock: stock.map(line => ({ erp_id: line.erpId, quantity: line.quantity, available: line.available })),
   })
   if (error?.code === 'PT409') {
     throw new ShopError(409, 'Um item do carrinho acabou de esgotar. Atualize o carrinho para ver o que ainda está disponível.')
   }
   if (error || typeof reference !== 'string') throw unavailable()
+  if (review) {
+    sendQueuedEmailsLater(env)
+    return { ok: true, reference, review: true }
+  }
+  const redirectTo = await openCheckout(command.orderId, reference, total, details, location, env, command.orderId + '-' + total)
+  return { ok: true, reference, redirectTo }
+}
 
+// Pays an order the team approved in the Portal. Prices, freight and units were fixed (and held) when it was placed.
+export async function payApprovedOrder(client, command, location, env, user) {
+  if (!canPay(user, env)) throw new ShopError(403, 'O pagamento online ainda não está disponível.')
+  const { data: order, error } = await client.from('shop_orders')
+    .select('id,reference,status,approved_at,total_cents,customer_name,customer_email,customer_cpf,shipping_service,freight_cents,items')
+    .eq('id', command.orderId).maybeSingle()
+  if (error) throw unavailable()
+  if (!order || order.status !== 'pending' || !order.approved_at || !Array.isArray(order.items) || !order.customer_cpf) {
+    throw new ShopError(409, 'Este pedido não está liberado para pagamento. Atualize seus pedidos.')
+  }
+  const details = {
+    customerName: order.customer_name ?? '', customerEmail: order.customer_email, customerCpf: order.customer_cpf,
+    shippingService: order.shipping_service, freightCents: order.freight_cents, items: order.items,
+  }
+  // A double click within 10 minutes reopens the same Mercado Pago checkout; later clicks get a fresh one.
+  const slot = Math.floor(Date.now() / 600_000)
+  const redirectTo = await openCheckout(order.id, order.reference, order.total_cents, details, location, env, order.id + '-' + slot)
+  return { ok: true, reference: order.reference, redirectTo }
+}
+
+async function openCheckout(orderId, reference, total, details, location, env, idempotencyKey) {
   const back = location.origin + '/conta/pedidos?pedido=' + encodeURIComponent(reference)
   const [firstName, ...lastName] = details.customerName.split(/\s+/)
   const money = cents => (cents / 100).toFixed(2)
   // Checkout Pro through the Orders API, which replaces the Preferences API.
   const order = await mercadoPago('/v1/orders', env, {
     method: 'POST',
-    headers: { 'X-Idempotency-Key': command.orderId + '-' + total, accept: 'application/json' },
+    headers: { 'X-Idempotency-Key': idempotencyKey, accept: 'application/json' },
     body: JSON.stringify({
       type: 'online',
       processing_mode: 'manual',
-      external_reference: command.orderId,
+      external_reference: orderId,
       total_amount: money(total),
       // Matches the 35-minute stock hold, so nobody pays for a unit that was already released.
       expiration_time: 'PT30M',
@@ -76,31 +109,25 @@ export async function startCheckout(client, command, location, env, loadCatalog,
         { title: 'Frete ' + details.shippingService, quantity: 1, unit_price: money(details.freightCents) },
       ],
       payer: {
-        email: details.customerEmail, first_name: firstName, last_name: lastName.join(' ') || undefined,
+        email: details.customerEmail, first_name: firstName || undefined, last_name: lastName.join(' ') || undefined,
         identification: { type: 'CPF', number: details.customerCpf },
       },
-      config: { online: { success_url: back, pending_url: back, failure_url: back, auto_return: 'approved' } },
+      // Boleto takes days to clear and the units are held for minutes.
+      config: {
+        online: { success_url: back, pending_url: back, failure_url: back, auto_return: 'approved' },
+        payment_method: { not_allowed_types: ['ticket'] },
+      },
     }),
   })
   const redirectTo = order.checkout_url
   if (typeof redirectTo !== 'string' || !redirectTo.startsWith('https://') || !mpOrderId.test(String(order.id))) throw unavailable()
   // Keeping the Mercado Pago id lets the site check the payment itself when a notification never arrives.
-  const attached = await store('shop_attach_payment', { p_order: command.orderId, p_payment_id: String(order.id) }, env)
+  const attached = await store('shop_attach_payment', { p_order: orderId, p_payment_id: String(order.id) }, env)
   if (!attached.ok) throw unavailable()
-  return { ok: true, reference, redirectTo }
+  return redirectTo
 }
 
 const mpOrderId = /^ORD[A-Z0-9]{8,60}$/
-
-function store(name, args, env) {
-  return fetch(new URL('/rest/v1/rpc/' + name, env.LOJA_SUPABASE_URL), {
-    method: 'POST',
-    headers: { apikey: env.LOJA_SUPABASE_PUBLISHABLE_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ p_token: env.LOJA_CHECKOUT_TOKEN, ...args }),
-    redirect: 'error',
-    signal: AbortSignal.timeout(8_000),
-  })
-}
 
 // Re-reads the order from Mercado Pago and records the outcome; used by the webhook and when the customer returns.
 export async function syncPayment(mpId, env, saleFor = registerSale) {
@@ -123,6 +150,7 @@ export async function syncPayment(mpId, env, saleFor = registerSale) {
   if (response.status >= 500) throw unavailable()
   if (!response.ok) return null
   const current = await response.json().catch(() => null)
+  if (current === 'paid' || current === 'refunded') sendQueuedEmailsLater(env)
   if (status === 'paid' && current !== 'pending' && current !== 'cancelled') {
     const method = payment.transactions?.payments?.[0]?.payment_method?.id
     await registerPaid(orderId, method === 'pix' ? 'pix' : 'card', env, saleFor)
