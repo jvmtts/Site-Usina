@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowLeft, ArrowRight, Check, Clipboard, ExternalLink, Eye, EyeOff, Heart, LogOut, MapPin, Package, Plus } from 'lucide-react'
 import { Link, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { motion, useReducedMotion } from 'framer-motion'
 import { useCatalog } from '../catalog/catalogContext'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { useShop } from './ShopProvider'
@@ -10,9 +11,9 @@ import type { Address, AddressDraft, Order } from './types'
 import './account.css'
 
 const tabs = [
-  { path: '/conta/pedidos', title: 'Meus pedidos', label: 'Pedidos', icon: Package },
-  { path: '/conta/favoritos', title: 'Favoritos', label: 'Favoritos', icon: Heart },
-  { path: '/conta/enderecos', title: 'Meus endereços', label: 'Endereços', icon: MapPin },
+  { path: '/conta/pedidos', title: 'Meus pedidos', label: 'Pedidos', icon: Package, description: 'Acompanhe pagamento, envio e entrega das suas compras.' },
+  { path: '/conta/favoritos', title: 'Favoritos', label: 'Favoritos', icon: Heart, description: 'Produtos que você salvou para ver depois.' },
+  { path: '/conta/enderecos', title: 'Meus endereços', label: 'Endereços', icon: MapPin, description: 'Onde entregamos os seus pedidos.' },
 ] as const
 const defaultDestination = tabs[0].path
 const reviewPath = '/carrinho?etapa=revisao'
@@ -645,6 +646,7 @@ function Profile({ active, review }: { active: (typeof tabs)[number]; review: bo
   const navigate = useNavigate()
   const { pending, error, run } = useAccountAction()
   const headline = useRef<HTMLHeadingElement>(null)
+  const reduceMotion = useReducedMotion()
   useEffect(() => {
     headline.current?.focus({ preventScroll: true })
   }, [active])
@@ -658,25 +660,52 @@ function Profile({ active, review }: { active: (typeof tabs)[number]; review: bo
 
   return (
     <section className="account-profile" aria-labelledby="account-profile-title">
-      <header className="account-profile-header">
-        <div>
-          <p>Minha conta</p>
-          <h1 id="account-profile-title" ref={headline} tabIndex={-1}>{active.title}</h1>
+      <header className="account-profile-head">
+        <div className="account-title">
+          <h1 id="account-profile-title" ref={headline} tabIndex={-1}>
+            {/* Keyed so the title slides in again whenever the tab changes. */}
+            <motion.span key={active.path} className="account-title-line"
+              initial={reduceMotion ? false : { y: '105%' }} animate={{ y: 0 }}
+              transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}>
+              {active.title}
+            </motion.span>
+          </h1>
+          <motion.p key={active.path} initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }}
+            transition={{ duration: 0.4, delay: 0.12 }}>
+            {active.description}
+          </motion.p>
         </div>
-        <Link className="account-back" to="/catalogo">Ir para o catálogo<ArrowRight size={17} aria-hidden="true" /></Link>
+        <div className="account-identity">
+          <span className="account-avatar" aria-hidden="true">{(user?.email ?? '?').charAt(0).toUpperCase()}</span>
+          <div className="account-identity-text">
+            <span>Minha conta</span>
+            <p className="account-email" title={user?.email}>{user?.email}</p>
+          </div>
+          <button className="account-logout" type="button" disabled={pending} onClick={logout}>
+            <LogOut size={17} aria-hidden="true" />{pending ? 'Saindo…' : 'Sair'}
+          </button>
+        </div>
+        <AccountFeedback error={error} />
       </header>
       <div className="account-profile-body">
         <aside className="account-profile-sidebar">
-          <p className="account-email">{user?.email}</p>
           <nav aria-label="Minha conta">
             {tabs.map(({ icon: Icon, label, path }) => (
-              <NavLink to={path} key={path} end><Icon size={19} strokeWidth={1.7} aria-hidden="true" />{label}</NavLink>
+              <NavLink to={path} key={path} end>
+                {({ isActive }) => (
+                  <>
+                    {isActive && (
+                      <motion.span className="account-tab-indicator" aria-hidden="true"
+                        layoutId={reduceMotion ? undefined : 'account-tab-indicator'}
+                        transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }} />
+                    )}
+                    <Icon size={19} strokeWidth={1.7} aria-hidden="true" />{label}
+                  </>
+                )}
+              </NavLink>
             ))}
           </nav>
-          <button className="account-logout" type="button" disabled={pending} onClick={logout}>
-            <LogOut size={18} aria-hidden="true" />{pending ? 'Saindo…' : 'Sair da conta'}
-          </button>
-          <AccountFeedback error={error} />
+          <Link className="account-continue" to="/catalogo">Continuar comprando<ArrowRight size={16} aria-hidden="true" /></Link>
         </aside>
         <div className="account-profile-content">
           {active.path === '/conta/pedidos' && <Orders />}
