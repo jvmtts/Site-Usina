@@ -246,7 +246,7 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
                         : !cpfDigits ? (cpfValue.length === 14 ? 'Confira o CPF: os números não conferem.' : 'Informe o CPF para emitir a nota fiscal.')
                           : !phoneDigits ? (phoneValue.length >= 14 ? 'Confira o celular: use o DDD e o número.' : 'Informe um celular para falarmos sobre a entrega.')
                           : needsReview ? 'Pedidos acima de R$ 3.000 passam por uma conferência da nossa equipe. Entramos em contato e, depois da aprovação, você paga em Meus pedidos.'
-                            : 'Pix ou cartão em até 3x no ambiente seguro do Mercado Pago.'}
+                            : 'Pix ou cartão em até 3x sem juros, no ambiente seguro do Mercado Pago.'}
                     </p>
                     <p className="shop-summary-note shop-summary-terms">
                       Ao {needsReview ? 'enviar o pedido' : 'pagar'}, você concorda com os <Link to="/termos-de-compra">Termos de compra</Link> e
