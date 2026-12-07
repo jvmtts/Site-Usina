@@ -112,10 +112,11 @@ async function openCheckout(orderId, reference, total, details, location, env, i
         email: details.customerEmail, first_name: firstName || undefined, last_name: lastName.join(' ') || undefined,
         identification: { type: 'CPF', number: details.customerCpf },
       },
-      // Boleto takes days to clear and the units are held for minutes.
+      // Boleto takes days to clear and the units are held for minutes. Up to 3 installments (interest-free is set in the
+      // Mercado Pago account, not here).
       config: {
         online: { success_url: back, pending_url: back, failure_url: back, auto_return: 'approved' },
-        payment_method: { not_allowed_types: ['ticket'] },
+        payment_method: { not_allowed_types: ['ticket'], max_installments: 3 },
       },
     }),
   })

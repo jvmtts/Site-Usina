@@ -196,5 +196,5 @@ test('pedido aprovado na análise abre o pagamento com os valores guardados; sem
   const result = await payApprovedOrder(client, { orderId }, location, env, user)
   assert.equal(result.redirectTo, 'https://www.mercadopago.com.br/checkout/x')
   assert.equal(sent[0].total_amount, '7000.00')
-  assert.deepEqual(sent[0].config.payment_method, { not_allowed_types: ['ticket'] })
+  assert.deepEqual(sent[0].config.payment_method, { not_allowed_types: ['ticket'], max_installments: 3 })
 })
