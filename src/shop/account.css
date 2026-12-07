@@ -334,7 +334,8 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem;
-  padding: clamp(2.1rem, 5vw, 5rem) max(1.25rem, calc((100% - 1160px) / 2)) clamp(1.75rem, 4vw, 3rem);
+  /* Top padding clears the fixed site header, which is taller before the page scrolls. */
+  padding: clamp(8.5rem, 7rem + 4vw, 11rem) max(1.25rem, calc((100% - 1160px) / 2)) clamp(1.75rem, 4vw, 3rem);
   color: #fff;
   background: #151515;
 }
