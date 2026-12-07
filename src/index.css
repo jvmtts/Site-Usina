@@ -4996,3 +4996,77 @@ button:focus-visible .post-card-overlay {
 .footer-policies a:hover { color: #fff; }
 .footer-policies a:focus-visible { outline: 2px solid #ff8e23; outline-offset: 2px; }
 .footer-company { margin: 0; padding-bottom: 1.6rem; color: rgba(255, 255, 255, 0.3); font-size: 0.75rem; line-height: 1.6; }
+
+/* Footer: one column on phones, brand + two link columns from tablets up. */
+.site-footer { background: #0a0a0a; border-top: 1px solid rgba(255, 255, 255, 0.06); color: rgba(255, 255, 255, 0.6); }
+.site-footer-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2.75rem 1.5rem; padding-top: 4rem; padding-bottom: 3rem; }
+.site-footer-brand { grid-column: 1 / -1; }
+.site-footer-brand img { display: block; height: 4.25rem; width: auto; margin-bottom: 1.25rem; filter: brightness(0) invert(1); opacity: 0.9; }
+.site-footer-brand p { max-width: 26ch; margin: 0; color: rgba(255, 255, 255, 0.5); font-size: 1rem; font-weight: 300; line-height: 1.65; }
+.site-footer-socials { display: flex; gap: 0.6rem; margin-top: 1.5rem; }
+.site-footer-socials a { display: grid; place-items: center; width: 2.9rem; height: 2.9rem; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 999px; color: rgba(255, 255, 255, 0.7); transition: color 0.2s ease, border-color 0.2s ease, background 0.2s ease; }
+.site-footer-socials a:hover { color: #0a0a0a; background: #ff7b00; border-color: #ff7b00; }
+.site-footer-title { margin: 0 0 1.1rem; color: rgba(255, 255, 255, 0.38); font-size: 0.72rem; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; }
+.site-footer-list { display: flex; flex-direction: column; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
+.site-footer-list a, .site-footer-list span { display: inline-flex; min-height: 2.25rem; align-items: center; color: rgba(255, 255, 255, 0.7); font-size: 0.95rem; font-weight: 300; text-decoration: none; transition: color 0.2s ease; }
+.site-footer-list a:hover { color: #fff; }
+.site-footer a:focus-visible { outline: 2px solid #ff8e23; outline-offset: 3px; }
+.site-footer-bottom { display: flex; flex-direction: column; gap: 0.9rem; padding-top: 1.5rem; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+@media (min-width: 768px) {
+  .site-footer-grid { grid-template-columns: 2fr 1fr 1fr; gap: 4rem; padding-top: 5rem; padding-bottom: 4rem; }
+  .site-footer-brand { grid-column: auto; }
+}
+
+/* Mobile menu: dark sheet that wipes down from the header, big tappable links. */
+.mobile-nav { position: fixed; inset: 0; z-index: 90; overflow-y: auto; background: #0a0a0a; color: #fff; }
+.mobile-nav::before { content: ''; position: absolute; inset: auto -20% -30% auto; width: 70vw; height: 70vw; border-radius: 50%; background: radial-gradient(circle, rgb(255 123 0 / 22%), transparent 65%); pointer-events: none; }
+.mobile-nav-inner { position: relative; display: flex; min-height: 100%; flex-direction: column; justify-content: space-between; gap: 2.5rem; padding-top: 7.5rem; padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
+.mobile-nav-links { margin: 0; padding: 0; list-style: none; }
+.mobile-nav-mask { overflow: hidden; border-bottom: 1px solid rgb(255 255 255 / 10%); }
+.mobile-nav-link { display: flex; align-items: center; justify-content: space-between; padding: 1.05rem 0; color: rgb(255 255 255 / 88%); font-size: clamp(2.1rem, 10vw, 3.4rem); line-height: 1; text-decoration: none; transition: color 0.2s ease; }
+.mobile-nav-link svg { color: rgb(255 255 255 / 30%); transition: color 0.2s ease, transform 0.3s ease; }
+.mobile-nav-link[aria-current='page'], .mobile-nav-link[aria-current='page'] svg { color: #ff7b00; }
+.mobile-nav-link:hover svg, .mobile-nav-link:focus-visible svg { color: #ff7b00; transform: translate(3px, -3px); }
+.mobile-nav-link:focus-visible { outline: 2px solid #ff8e23; outline-offset: 4px; }
+.mobile-nav-footer { display: grid; gap: 1.25rem; }
+.mobile-nav-contacts { display: flex; gap: 1.5rem; }
+.mobile-nav-contacts a { display: inline-flex; min-height: 44px; align-items: center; color: rgb(255 255 255 / 60%); font-size: 0.95rem; text-decoration: none; }
+.mobile-nav-contacts a:hover { color: #fff; }
+
+/* Signature effect: a soft light sweep crosses the orange call-to-action buttons every few seconds. */
+.btn-primary,
+.shop-button-primary {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.btn-primary::after,
+.shop-button-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 50%) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: cta-shine 5s cubic-bezier(0.4, 0, 0.2, 1) 1.5s infinite;
+  pointer-events: none;
+}
+
+@keyframes cta-shine {
+  0% { transform: translateX(-120%); }
+  28%, 100% { transform: translateX(120%); }
+}
+
+/* Store buttons get the same small press the site buttons already have. */
+.shop-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn-primary::after,
+  .shop-button-primary::after {
+    animation: none;
+    display: none;
+  }
+}

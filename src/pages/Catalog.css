@@ -677,18 +677,30 @@
     margin-top: 0;
   }
 
+  /* One swipeable row instead of four wrapped lines; the fade hints at more chips. */
   .catalog-filters {
-    gap: 0.05rem 0.18rem;
+    flex-wrap: nowrap;
+    gap: 0.2rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+
+  .catalog-filters::-webkit-scrollbar {
+    display: none;
   }
 
   .catalog-filter-chip {
-    padding: 0 0.31rem;
-    font-size: 0.78rem;
+    padding: 0 0.5rem;
+    font-size: 0.82rem;
+    scroll-snap-align: start;
   }
 
   .catalog-filter-indicator {
-    right: 0.31rem;
-    left: 0.31rem;
+    right: 0.5rem;
+    left: 0.5rem;
   }
 
   .catalog-results-header {

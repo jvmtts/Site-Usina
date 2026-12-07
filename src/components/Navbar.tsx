@@ -35,7 +35,7 @@ function NavCta({ transparent = false, compact = false, mobile = false }: NavCta
       style={{
         position: 'relative',
         display: mobile ? 'inline-flex' : undefined,
-        width: mobile ? 'min(15rem, 76vw)' : 'auto',
+        width: mobile ? '100%' : 'auto',
         minWidth: mobile ? undefined : compact ? '9.2rem' : '9.8rem',
         height: mobile ? '3.25rem' : compact ? '2.7rem' : '2.9rem',
         padding: mobile ? '0 1.35rem' : '0 1.15rem',
@@ -146,7 +146,8 @@ export default function Navbar({ revealed = true }: NavbarProps) {
   const isHero =
     location.pathname === '/' ||
     location.pathname === '/expedicoes'
-  const transparent = isHero && !scrolled
+  // The open menu is dark, so the header switches to its light-on-dark look over it.
+  const transparent = (isHero && !scrolled) || open
   const isLinkActive = (path: string) =>
     location.pathname === path ||
     (path !== '/' && location.pathname.startsWith(path + '/'))
@@ -206,7 +207,7 @@ export default function Navbar({ revealed = true }: NavbarProps) {
           background: transparent ? 'transparent' : 'rgba(255,255,255,0.97)',
           backdropFilter: transparent ? 'none' : 'blur(20px)',
           WebkitBackdropFilter: transparent ? 'none' : 'blur(20px)',
-          borderBottom: transparent ? 'none' : '1px solid #EBEBEB',
+          borderBottom: transparent ? '1px solid transparent' : '1px solid #EBEBEB',
           pointerEvents: revealed ? 'auto' : 'none',
           willChange: 'opacity, transform',
           transition: 'padding 0.35s ease, background 0.35s ease, border-color 0.35s ease',
@@ -226,10 +227,12 @@ export default function Navbar({ revealed = true }: NavbarProps) {
             style={{ flexShrink: 0, display: 'flex', alignItems: 'center' }}
           >
             <img
-              src="/images/Usina-Logo-Grande.png"
+              src="/images/Usina-Logo-Marca.png"
               alt="Usina do Jet"
               style={{
-                height: scrolled ? '3rem' : '4.5rem',
+                // The mark alone: the wide logo file has transparent sides that pushed the buttons off small screens.
+                // 3rem when scrolled keeps the header at 4.7rem + 1px, which the sticky catalog bars rely on.
+                height: scrolled ? '3rem' : 'clamp(3.1rem, 2.2rem + 2.6vw, 4.5rem)',
                 width: 'auto',
                 objectFit: 'contain',
                 filter: transparent ? 'brightness(0) invert(1)' : 'none',
@@ -331,61 +334,51 @@ export default function Navbar({ revealed = true }: NavbarProps) {
         {open && (
           <motion.div
             id="mobile-navigation"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            style={{
-              position: 'fixed',
-              inset: 0,
-              zIndex: 90,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '2rem',
-              background: '#fff',
-            }}
+            className="mobile-nav"
+            initial={reduceMotion ? { opacity: 0 } : { clipPath: 'inset(0 0 100% 0)' }}
+            animate={reduceMotion ? { opacity: 1 } : { clipPath: 'inset(0 0 0% 0)' }}
+            exit={reduceMotion ? { opacity: 0 } : { clipPath: 'inset(0 0 100% 0)' }}
+            transition={{ duration: reduceMotion ? 0.15 : 0.5, ease: [0.76, 0, 0.24, 1] }}
           >
-            {links.map((link, index) => (
-              <motion.div
-                key={link.path}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.06 }}
-              >
-                <Link
-                  to={link.path}
-                  aria-current={isLinkActive(link.path) ? "page" : undefined}
-                  onClick={() => setOpen(false)}
-                  className="display"
-                  style={{
-                    fontSize: 'clamp(2.5rem, 9vw, 5rem)',
-                    color: isLinkActive(link.path) ? '#FF7B00' : '#DEDEDE',
-                    textDecoration: 'none',
-                    transition: 'color 0.2s',
-                  }}
-                  onMouseEnter={(event) => {
-                    event.currentTarget.style.color = '#0A0A0A'
-                  }}
-                  onMouseLeave={(event) => {
-                    event.currentTarget.style.color =
-                      isLinkActive(link.path) ? '#FF7B00' : '#DEDEDE'
-                  }}
-                >
-                  {link.label.toUpperCase()}
-                </Link>
-              </motion.div>
-            ))}
+            <nav aria-label="Menu principal" className="wrap mobile-nav-inner">
+              <ul className="mobile-nav-links">
+                {links.map((link, index) => {
+                  const active = isLinkActive(link.path)
+                  return (
+                    <li key={link.path} className="mobile-nav-mask">
+                      <motion.div
+                        initial={reduceMotion ? false : { y: '110%' }}
+                        animate={{ y: 0 }}
+                        transition={{ duration: 0.6, delay: reduceMotion ? 0 : 0.18 + index * 0.06, ease: [0.16, 1, 0.3, 1] }}
+                      >
+                        <Link
+                          to={link.path}
+                          aria-current={active ? 'page' : undefined}
+                          onClick={() => setOpen(false)}
+                          className="display mobile-nav-link"
+                        >
+                          {link.label}
+                          <ArrowUpRight aria-hidden="true" size={26} strokeWidth={1.6} />
+                        </Link>
+                      </motion.div>
+                    </li>
+                  )
+                })}
+              </ul>
 
-            <motion.div
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.28 }}
-              style={{ marginTop: '1rem' }}
-            >
-              <NavCta mobile />
-            </motion.div>
+              <motion.div
+                className="mobile-nav-footer"
+                initial={reduceMotion ? false : { opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: reduceMotion ? 0 : 0.45 }}
+              >
+                <NavCta mobile transparent />
+                <div className="mobile-nav-contacts">
+                  <a href="https://instagram.com/usinadojet" target="_blank" rel="noreferrer">Instagram</a>
+                  <a href="https://wa.me/5511964467000" target="_blank" rel="noreferrer">WhatsApp</a>
+                </div>
+              </motion.div>
+            </nav>
           </motion.div>
         )}
       </AnimatePresence>

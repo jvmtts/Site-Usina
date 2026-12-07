@@ -1330,7 +1330,7 @@ export default function Home({
                 animate={heroContentVisible ? { opacity: 1, y: 0 } : { opacity: 0, y: 12 }}
                 transition={{ duration: reduceMotion ? 0 : 0.6, delay: reduceMotion ? 0 : 0.08 }}
               >
-                <span className="mono">Eventos e expedições pelo Brasil · Desde 2018</span>
+                <span className="mono">Usina do Jet · Desde 2018</span>
               </motion.div>
 
               <h1 id="home-title" className="display hero-title">

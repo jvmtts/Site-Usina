@@ -504,11 +504,14 @@
 @media (max-width: 1023px) {
   .shop-header-actions { gap: 0.25rem; margin-left: 0; }
   .shop-profile-toggle { min-width: 44px; }
+  .shop-cart-toggle { border-color: transparent; }
   .shop-profile-toggle span,
   .shop-profile-chevron { display: none; }
   .shop-profile-anchor { right: -5.4rem; }
 }
 @media (max-width: 740px) {
+  .shop-product-buttons .shop-button-primary { flex: 1 1 100%; justify-content: center; min-height: 52px; }
+  .shop-product-buttons .shop-button-outline { flex: 1 1 auto; justify-content: center; }
   .shop-cart-grid { grid-template-columns: minmax(0, 1fr); }
   .shop-cart-item { grid-template-columns: 68px minmax(0, 1fr); gap: 0.6rem 0.7rem; }
   .shop-cart-image { width: 68px; height: 68px; }
