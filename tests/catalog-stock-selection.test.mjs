@@ -115,3 +115,20 @@ test('vests without package measures use the standard vest box', async () => {
   assert.equal(vest.opcoesEstoque[0].embalagem.lengthCm, 50)
   assert.equal(other.embalagem, undefined)
 })
+
+test('reference photos and texts only fill what Conta Azul left empty', async () => {
+  const { withReferenceContent } = await import('../server/catalog/reference-content.mjs')
+  const product = withReferenceContent({
+    sku: 'CAUSAO1', nome: 'Calção', imagens: ['/a.webp'], fichaTecnica: { Marca: 'Outra', Altura: '10 cm' },
+    imagensPorCor: { Preto: ['/preto-da-equipe.webp'] },
+    opcoesEstoque: [{ color: 'Amarelo Limão' }, { color: 'Preto' }, { color: 'Azul Estampado' }],
+  })
+  assert.deepEqual(product.imagensPorCor.Preto, ['/preto-da-equipe.webp'])
+  assert.equal(product.imagensPorCor['Amarelo Limão'].length, 5)
+  assert.equal(product.fichaTecnica.Marca, 'Outra')
+  assert.equal(product.fichaTecnica.Tecido, 'Tactel')
+  assert.match(product.descricao, /tactel/)
+  assert.deepEqual(product.imagens, ['/a.webp'])
+  const untouched = { sku: 'OUTRO', nome: 'X', imagens: [] }
+  assert.equal(withReferenceContent(untouched), untouched)
+})

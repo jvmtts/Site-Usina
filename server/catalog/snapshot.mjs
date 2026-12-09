@@ -1,4 +1,5 @@
 import { ownPhotos } from './own-photos.mjs'
+import { withReferenceContent } from './reference-content.mjs'
 import { createHash } from 'node:crypto'
 import { identifier } from './conta-azul.mjs'
 import { groupHydroCitrus } from './hydro-citrus.mjs'
@@ -310,7 +311,7 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
     if (record.product) catalog.push(record.product)
     else hiddenIds.push(String(record.hidden))
   }
-  catalog = groupCatalogVariants(groupHydroCitrus(catalog, legacyById, normalized))
+  catalog = groupCatalogVariants(groupHydroCitrus(catalog, legacyById, normalized)).map(withReferenceContent)
   const manualOrder = new Map(manual.map((product, order) => [product.id, order]))
   catalog.sort((left, right) =>
     (manualOrder.get(left.id) ?? Infinity) - (manualOrder.get(right.id) ?? Infinity) ||
