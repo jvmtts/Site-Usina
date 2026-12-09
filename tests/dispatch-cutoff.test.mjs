@@ -25,3 +25,9 @@ test('national holidays count as weekends', () => {
   // Corpus Christi 2027 is Thursday May 27: Wednesday afternoon ships Friday.
   assert.match(dispatchMessage(new Date('2027-05-26T18:00:00Z')), /na sexta-feira/)
 })
+
+test('São Paulo state and city holidays count too', () => {
+  // 25/1/2027 (city) is a Monday: Friday afternoon ships Tuesday. 9/7/2027 (state) is a Friday.
+  assert.match(dispatchMessage(new Date('2027-01-22T18:00:00Z')), /na terça-feira/)
+  assert.match(dispatchMessage(new Date('2027-07-08T18:00:00Z')), /na segunda-feira/)
+})

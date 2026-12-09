@@ -1,9 +1,9 @@
 // Orders placed on a business day until noon (Brasília time) ship the same day; later ones ship the next business day.
 // Weekends and national holidays (plus Carnaval and Corpus Christi) are not business days.
-// shortcut: state and city holidays are not listed; add them to fixedHolidays if the team stops shipping on them.
+// Orders ship from São Paulo (capital), so its state (9/7) and city (25/1) holidays count too.
 const cutoffHour = 12
 const weekdayNames = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado']
-const fixedHolidays = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']
+const fixedHolidays = ['01-01', '01-25', '07-09', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25']
 const day = 86_400_000
 
 function brasiliaToday(now: Date) {
