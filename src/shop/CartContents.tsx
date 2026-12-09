@@ -9,6 +9,7 @@ import { CartShipping, useShipping } from './CartShipping'
 import { addressForDelivery, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft, reviewAboveCents } from './checkout'
 import type { ShippingDraft } from './checkout'
 import DispatchNotice from './DispatchNotice'
+import { company } from '../config/company'
 import { useShop } from './ShopProvider'
 import type { CartLine } from './types'
 
@@ -255,7 +256,23 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
                       a <Link to="/trocas-e-devolucoes">Política de trocas</Link>.
                     </p>
                   </>
-                ) : <p className="shop-summary-note">Pagamento online será disponibilizado em uma próxima etapa.</p>
+                ) : (
+                  // Without online payment the order still closes: the team gets the review on WhatsApp.
+                  <>
+                    <a className="shop-button shop-button-primary" target="_blank" rel="noopener noreferrer"
+                      href={company.whatsappUrl + '?text=' + encodeURIComponent(['Olá! Quero fechar este pedido pelo site:',
+                        ...buyable.map(line => `- ${line.quantity}x ${line.snapshot?.name ?? 'Produto'}` +
+                          (line.snapshot?.variant ? ` (${line.snapshot.variant})` : '')),
+                        `Subtotal: ${formatCatalogPrice(subtotal / 100)}`,
+                        ...(shipping.selected ? [`Frete ${shipping.selected.service}: ${formatCatalogPrice(shipping.selected.amountCents / 100)}`] : []),
+                        ...(address ? [`Entrega: CEP ${formatPostalCode(address.postalCode)}`] : []),
+                      ].join('\n'))}>
+                      Finalizar pelo WhatsApp
+                      <ArrowRight size={18} aria-hidden="true" />
+                    </a>
+                    <p className="shop-summary-note">Nossa equipe confirma o pedido e envia o pagamento por lá.</p>
+                  </>
+                )
               ) : eligible ? (
                 <Link className="shop-button shop-button-primary" to={onClose ? '/carrinho' : user ? reviewPath : loginPath} onClick={onClose}>
                   {onClose ? 'Ver carrinho e frete' : user ? 'Revisar pedido' : 'Entrar para finalizar'}
