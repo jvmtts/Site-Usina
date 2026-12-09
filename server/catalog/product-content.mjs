@@ -35,7 +35,7 @@ const productFamilies = [
     Antiembaçante: 'Sim', Espuma: 'Três camadas hipoalergênicas', Tira: '45 mm, com silicone interno',
     'Encaixe da lente': '9 pontos, compatível com Strata 2 e Racecraft 2', 'Pinos para tear-off': '3', Peso: 'Cerca de 140 g',
   }],
-  [/\bstrata 2\b.*\b(?:juvenil|mini|infantil)\b/, 'Óculos', 'Óculos Strata 2 em versão juvenil para pilotagem off-road. A versão infantil tem ajuste diferente da linha adulta.', { Marca: '100%', Modelo: 'Strata 2 Juvenil' }],
+  [/\bstrata 2\b.*\b(?:juvenil|mini|infantil)\b/, 'Óculos', 'Óculos 100% Strata 2 Juvenil para pilotagem off-road. A armação tem ajuste para pilotos jovens, com espuma facial de duas camadas que ajuda a absorver o suor. A tira de 40 mm com silicone firma os óculos no capacete, e a lente de policarbonato tem tratamento antiembaçante.', { Marca: '100%', Modelo: 'Strata 2 Juvenil' }],
   [/\bstrata 2\b/, 'Óculos', 'Óculos 100% Strata 2 para motocross, trilha e mountain bike. A espuma facial de duas camadas ajuda a absorver o suor, ' +
     'e a tira de 40 mm com silicone firma os óculos no capacete. A lente de policarbonato tem tratamento antiembaçante e encaixe de nove pontos. ' +
     'Confira se a variante escolhida tem lente transparente ou espelhada.', {

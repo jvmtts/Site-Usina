@@ -75,6 +75,22 @@ referenceContent['Óculos 100% Strata 2'] = {
   },
 }
 
+referenceContent['Óculos 100% Strata 2 Juvenil'] = {
+  imagesByColor: {
+    'Esp. Neon Yellow Neon Yellow Am Fluor': photos('oculos-strata2-juvenil-neon-yellow-espelhado', 1),
+    Black: photos('oculos-strata2-juvenil-black', 1),
+  },
+  specs: {
+    Ajuste: 'Juvenil',
+    Lente: 'Policarbonato com tratamento antiembaçante',
+    Espuma: 'Duas camadas',
+    Tira: '40 mm, com revestimento de silicone',
+    'Encaixe da lente': '9 pontos',
+    'Lente Neon Yellow': 'Espelhada rosa',
+    'Lente Black': 'Transparente',
+  },
+}
+
 // Photos from the Mercado Livre listings MLB5395483024 (2 m), MLB5467016801 (3 m) and MLB4445402395 (5 m).
 // Left out: photos stating another length, marketplace ads, and 5 m photos repeated from the 2 m listing.
 referenceContent['Kit Cabo Rebocador / Atracador'] = {
