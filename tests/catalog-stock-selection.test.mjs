@@ -142,3 +142,18 @@ test('the Camisa Lycra 703L ships in the calção box with the brand weight for 
   assert.equal(camisa.opcoesEstoque[1].embalagem.weightKg, 0.5)
   assert.equal(camisa.opcoesEstoque[2].embalagem.weightKg, 9)
 })
+
+test('Accuri 2 hides Spray and Vaulter and gets photos for each listed color', async () => {
+  const { withReferenceContent } = await import('../server/catalog/reference-content.mjs')
+  const accuri = withReferenceContent({
+    id: 'g', nome: 'Óculos 100% Accuri 2', sku: 'QUALQUER', preco: 429, imagens: [],
+    imagensPorCor: { Spray: ['/x.webp'] },
+    opcoesEstoque: ['Glow', 'Roy', 'Spray', 'Vaulter', 'Neon Yellow', 'Blue Reflex Blue Azul']
+      .map((color, index) => ({ id: String(index), label: color, color, price: color === 'Spray' ? 99 : 429 })),
+  })
+  assert.deepEqual(accuri.opcoesEstoque.map(option => option.color), ['Glow', 'Roy', 'Neon Yellow', 'Blue Reflex Blue Azul'])
+  assert.equal(accuri.preco, 429)
+  assert.deepEqual(Object.keys(accuri.imagensPorCor).sort(),
+    ['Blue Reflex Blue Azul', 'Glow', 'Neon Yellow', 'Neon Yellow Fluo Yellow Am Fluor', 'Roy', 'Superdome'])
+  assert.equal(accuri.imagensPorCor.Roy.length, 3)
+})

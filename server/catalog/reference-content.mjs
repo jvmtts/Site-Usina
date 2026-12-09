@@ -43,11 +43,38 @@ export const referenceContent = {
   },
 }
 
+// Keyed by name: the grouped Accuri 2 takes the SKU of whichever Conta Azul item leads the group.
+// Photos: 100percent.com.br (Neon Yellow, Glow, Roy), mxparts.com.br (Superdome), gringamx.com (Blue).
+const accuriYellow = photos('oculos-accuri2-neon-yellow', 1)
+referenceContent['Óculos 100% Accuri 2'] = {
+  imagesByColor: {
+    'Neon Yellow Fluo Yellow Am Fluor': accuriYellow,
+    'Neon Yellow': accuriYellow,
+    Glow: photos('oculos-accuri2-glow', 3),
+    Superdome: photos('oculos-accuri2-superdome', 3),
+    Roy: photos('oculos-accuri2-roy', 3),
+    'Blue Reflex Blue Azul': photos('oculos-accuri2-blue', 2),
+  },
+  // The team asked to take these two off the site; they stay in Conta Azul.
+  hiddenColors: ['Spray', 'Vaulter'],
+}
+
 const normalized = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase()
 
 export function withReferenceContent(product) {
-  const reference = referenceContent[String(product.sku ?? '').toUpperCase()]
+  const reference = referenceContent[String(product.sku ?? '').toUpperCase()] ?? referenceContent[product.nome]
   if (!reference) return product
+  const hidden = new Set((reference.hiddenColors ?? []).map(normalized))
+  if (hidden.size) {
+    const options = (product.opcoesEstoque ?? []).filter(option => !hidden.has(normalized(option.color)))
+    const priced = options.filter(option => option.price !== null)
+    product = {
+      ...product, opcoesEstoque: options,
+      ...(priced.length && { preco: Math.min(...priced.map(option => option.price)) }),
+      imagensPorCor: Object.fromEntries(Object.entries(product.imagensPorCor ?? {})
+        .filter(([color]) => !hidden.has(normalized(color)))),
+    }
+  }
   const byColor = { ...product.imagensPorCor }
   const colors = new Map((product.opcoesEstoque ?? []).filter(option => option.color)
     .map(option => [normalized(option.color), option.color]))

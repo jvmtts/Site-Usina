@@ -27,7 +27,14 @@ const productFamilies = [
   [/\bcolete\b.*\binfantil\b.*\bpro ?life\b|\bcolete\b.*\bpro ?life\b.*\binfantil\b/, 'Coletes', 'Colete infantil Prolife para atividades na água. Confira a estampa e a faixa de peso indicada na etiqueta do modelo.', { Marca: 'Prolife' }],
   [/\bcalca slim 1 0 mm neo\b/, 'Roupas', 'Calça Johnn Brava da linha Neo, com corte slim e neoprene de 1 mm. Confira os tamanhos disponíveis na ficha.', { Marca: 'Johnn Brava', Modelo: 'Slim Neo', Espessura: '1 mm', Material: 'Neoprene' }],
   [/\bponcho atoalhado\b/, 'Roupas', 'Poncho atoalhado para se secar e facilitar a troca de roupa depois de sair da água.', { Marca: 'Johnn Brava' }],
-  [/\baccuri 2\b/, 'Óculos', 'Óculos da linha Accuri 2 da 100% para pilotagem off-road. A espuma facial de três camadas ajuda a absorver o suor durante o uso.', { Marca: '100%', Modelo: 'Accuri 2' }],
+  // Description and specs from the Accuri 2 pages of mxparts.com.br and gringamx.com.
+  [/\baccuri 2\b/, 'Óculos', 'Óculos 100% Accuri 2 com amplo campo de visão e bom encaixe no rosto e no capacete. ' +
+    'A armação é de uretano flexível e resistente a torções. A lente de policarbonato tem proteção UV-A, UV-B e UV-C e tratamento antiembaçante. ' +
+    'Três camadas de espuma hipoalergênica absorvem o suor, e a tira larga tem silicone por dentro para firmar no capacete.', {
+    Marca: '100%', Modelo: 'Accuri 2', Armação: 'Uretano flexível', Lente: 'Policarbonato com proteção UV-A, UV-B e UV-C',
+    Antiembaçante: 'Sim', Espuma: 'Três camadas hipoalergênicas', Tira: '45 mm, com silicone interno',
+    'Encaixe da lente': '9 pontos, compatível com Strata 2 e Racecraft 2', 'Pinos para tear-off': '3', Peso: 'Cerca de 140 g',
+  }],
   [/\bstrata 2\b.*\b(?:juvenil|mini|infantil)\b/, 'Óculos', 'Óculos Strata 2 em versão juvenil para pilotagem off-road. A versão infantil tem ajuste diferente da linha adulta.', { Marca: '100%', Modelo: 'Strata 2 Juvenil' }],
   [/\bstrata 2\b/, 'Óculos', 'Óculos da linha Strata 2 da 100% para motocross e mountain bike. A armação usa espuma facial e uma tira ajustável para encaixe no capacete.', { Marca: '100%', Modelo: 'Strata 2' }],
   [/\bstrata\b/, 'Óculos', 'Óculos da linha Strata da 100% para pilotagem off-road. Confira a versão e a cor da lente na ficha do produto.', { Marca: '100%', Modelo: 'Strata' }],
