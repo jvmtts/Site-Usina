@@ -1,6 +1,6 @@
 // Photos and texts taken from the brand or marketplace pages the team pointed to, by Conta Azul SKU.
 // They only fill gaps: anything Conta Azul already sends (photos, description, a spec) is kept as is.
-// Sources: johnnbrava.com.br (calção) and useprolife.com/products/camisa-lycra-703l (camisa).
+// Sources: johnnbrava.com.br (calção), useprolife.com/products/camisa-lycra-703l (camisa), Mercado Livre (coletes).
 const folder = '/images/produtos/referencias/'
 const photos = (prefix, total) => Array.from({ length: total }, (_, index) => folder + prefix + '-' + (index + 1) + '.webp')
 
@@ -16,6 +16,20 @@ export const referenceContent = {
     },
     description: calcaoText,
     specs: { Marca: 'Johnn Brava', Tecido: 'Tactel', Bolsos: 'Laterais' },
+  },
+  // Mercado Livre listings MLBU3936294072 (Rally dos Mares) and MLBU4153849432 (Skyline).
+  COLET3: {
+    imagesByColor: {
+      'Rally Bússola': photos('colet3-rally-bussola', 3),
+      'Rally Fitas': photos('colet3-rally-fitas', 1),
+      Skyline: photos('colet3-skyline', 8),
+    },
+    specs: {
+      'Homologação Marinha': '211.001/2020',
+      Impermeável: 'Sim',
+      Enchimento: 'Camadas de polietileno',
+      Flutuabilidade: 'De acordo com o tamanho',
+    },
   },
   CAMIS1: {
     imagesByColor: { 'VERDE OCEANO': photos('camis1-oceano', 5) },
