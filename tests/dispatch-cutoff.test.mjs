@@ -11,6 +11,17 @@ test('weekday orders until noon in Brasília ship the same day', () => {
 test('Friday afternoon and weekends ship on Monday', () => {
   assert.match(dispatchMessage(new Date('2026-12-11T18:00:00Z')), /segunda-feira/)
   assert.match(dispatchMessage(new Date('2026-12-12T13:00:00Z')), /segunda-feira/)
-  assert.match(dispatchMessage(new Date('2026-12-14T02:00:00Z')), /segunda-feira/)
+  assert.match(dispatchMessage(new Date('2026-12-14T02:00:00Z')), /amanhã/)
   assert.match(dispatchMessage(new Date('2026-12-14T12:00:00Z')), /despachamos hoje/)
+})
+
+test('national holidays count as weekends', () => {
+  // Christmas 2026 is a Friday: Thursday afternoon ships on Monday.
+  assert.match(dispatchMessage(new Date('2026-12-24T18:00:00Z')), /na segunda-feira/)
+  assert.match(dispatchMessage(new Date('2026-12-25T13:00:00Z')), /na segunda-feira/)
+  // Carnaval 2027 is Feb 8-9 and Good Friday is Mar 26 (Easter Mar 28).
+  assert.match(dispatchMessage(new Date('2027-02-05T18:00:00Z')), /na quarta-feira/)
+  assert.match(dispatchMessage(new Date('2027-03-26T12:00:00Z')), /na segunda-feira/)
+  // Corpus Christi 2027 is Thursday May 27: Wednesday afternoon ships Friday.
+  assert.match(dispatchMessage(new Date('2027-05-26T18:00:00Z')), /na sexta-feira/)
 })
