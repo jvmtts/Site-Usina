@@ -75,13 +75,15 @@ export function withShippingReferences(products) {
   return products.map(product => {
     const specs = technicalSpecs.get(String(product.id))
     const item = specs ? { ...product, fichaTecnica: { ...specs, ...product.fichaTecnica } } : product
+    // Every vest ships in the same box, so one without measures in Conta Azul uses the standard vest package.
+    const standard = /colete/i.test(String(product.categoria)) ? colete() : undefined
     return item.opcoesEstoque?.length
-      ? { ...item, opcoesEstoque: item.opcoesEstoque.map(withParcel) }
-      : withParcel(item)
+      ? { ...item, opcoesEstoque: item.opcoesEstoque.map(option => withParcel(option, standard)) }
+      : withParcel(item, standard)
   })
 }
 
-function withParcel(item) {
-  const embalagem = parcels.get(String(item.id))
+function withParcel(item, standard) {
+  const embalagem = parcels.get(String(item.id)) ?? standard
   return item.embalagem || !embalagem ? item : { ...item, embalagem }
 }

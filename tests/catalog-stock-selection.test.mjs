@@ -102,3 +102,16 @@ test('groups color and print variants that Conta Azul keeps apart', async () => 
   assert.deepEqual(byName('Colete Infantil').opcoesEstoque.map(option => option.color), ['Dino', undefined])
   assert.deepEqual(byName('Sunga Neo').opcoesEstoque.map(option => option.color), [undefined, undefined])
 })
+
+test('vests without package measures use the standard vest box', async () => {
+  const { withShippingReferences } = await import('../server/catalog/shipping-references.mjs')
+  const [vest, other] = withShippingReferences([
+    { id: 'v', nome: 'Colete', categoria: 'Coletes', opcoesEstoque: [
+      { id: 'a', label: 'Deepline / M' },
+      { id: 'b', label: 'Ice / EG2', embalagem: { weightKg: 1.5, lengthCm: 50, widthCm: 40, heightCm: 11 } }] },
+    { id: 'o', nome: 'Boné', categoria: 'Acessórios' },
+  ])
+  assert.deepEqual(vest.opcoesEstoque.map(option => option.embalagem.weightKg), [1, 1.5])
+  assert.equal(vest.opcoesEstoque[0].embalagem.lengthCm, 50)
+  assert.equal(other.embalagem, undefined)
+})
