@@ -1,13 +1,13 @@
 import { useState, useEffect, useMemo, useRef, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { Link, Routes, Route, useNavigate, useParams } from 'react-router-dom'
+import { Link, Routes, Route, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, ArrowUp, BadgePercent, ChevronLeft, ChevronRight, ExternalLink, ImageOff, Search, X, ZoomIn } from 'lucide-react'
-import type { Produto } from '@/data/produtos'
 import { useCatalog } from '@/catalog/catalogContext'
 import { formatCatalogPrice } from '@/catalog/formatCatalogPrice'
-import { resolveStockGallery, resolveStockSelection, type StockChoice } from '@/catalog/stockSelection'
+import { colorListings, resolveStockGallery, resolveStockSelection, sameColor, type CatalogListing, type StockChoice } from '@/catalog/stockSelection'
 import { catalogPriceCents } from '@/shop/cart'
 import ProductShopActions from '@/shop/ProductShopActions'
+import DispatchNotice from '@/shop/DispatchNotice'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import './Catalog.css'
 
@@ -72,15 +72,16 @@ function ScrollToTopButton() {
   )
 }
 
-function CardProduto({ produto, priority }: { produto: Produto; priority: boolean }) {
+function CardProduto({ listing, priority }: { listing: CatalogListing; priority: boolean }) {
+  const produto = listing.product
   const [primaryFailed, setPrimaryFailed] = useState(false)
   const [showAlternative, setShowAlternative] = useState(false)
   const [alternativeReady, setAlternativeReady] = useState(false)
   const category = Array.isArray(produto.categoria) ? produto.categoria[0] : produto.categoria
-  const images = (produto.imagens.length ? produto.imagens : Object.values(produto.imagensPorCor ?? {})[0] ?? [])
-    .filter(src => src && !src.includes('via.placeholder.com'))
-  const [primary, alternative] = images
-  const price = formatCatalogPrice(produto.preco)
+  const [primary, alternative] = listing.images
+  const price = formatCatalogPrice(listing.price)
+  const domId = listing.key.replace(/[^a-zA-Z0-9_-]+/g, '-')
+  const href = '/catalogo/produto/' + produto.id + (listing.color ? '?cor=' + encodeURIComponent(listing.color) : '')
 
   const rememberScroll = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.button !== 0 || event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return
@@ -91,12 +92,13 @@ function CardProduto({ produto, priority }: { produto: Produto; priority: boolea
   return (
     <Link
       className="catalog-product-card"
-      to={'/catalogo/produto/' + produto.id}
+      to={href}
       onClick={rememberScroll}
       onPointerEnter={event => {
         if (event.pointerType === 'mouse' && alternative) setShowAlternative(true)
       }}
-      aria-labelledby={'catalog-product-title-' + produto.id + ' catalog-product-price-' + produto.id}
+      aria-labelledby={'catalog-product-title-' + domId +
+        (listing.colorCount > 1 ? ' catalog-product-colors-' + domId : '') + ' catalog-product-price-' + domId}
     >
       <div className="catalog-product-media">
         {primary && !primaryFailed ? (
@@ -117,9 +119,15 @@ function CardProduto({ produto, priority }: { produto: Produto; priority: boolea
         <span className="catalog-product-category">{category}</span>
       </div>
       <div className="catalog-product-info">
-        <h3 id={'catalog-product-title-' + produto.id}>{produto.nome}</h3>
+        <h3 id={'catalog-product-title-' + domId}>{produto.nome}</h3>
+        {listing.colorCount > 1 && (
+          <p id={'catalog-product-colors-' + domId} className="catalog-product-colors">
+            {listing.color && <><strong>{listing.color}</strong> · </>}
+            {listing.colorCount} cores
+          </p>
+        )}
         <div className="catalog-product-footer">
-          <p id={'catalog-product-price-' + produto.id} className="catalog-product-price">{price}</p>
+          <p id={'catalog-product-price-' + domId} className="catalog-product-price">{price}</p>
           <span className="catalog-card-cta" aria-hidden="true">Ver detalhes</span>
         </div>
       </div>
@@ -197,10 +205,12 @@ function Vitrine() {
   const activeCategory = categorias.includes(categoria) ? categoria : 'Todos'
   const filtrados = useMemo(() => {
     const terms = normalizeSearch(busca).split(/\s+/).filter(Boolean)
-    return products.filter(product => {
-      if (product.disponivel === false) return false
+    return products.filter(product => product.disponivel !== false).flatMap(colorListings).filter(listing => {
+      const { product } = listing
       const categories = [product.categoria].flat()
-      const variations = product.opcoesEstoque?.map(option => option.label) ?? []
+      // A color card only answers to its own color, so "colete ice" finds the Ice card.
+      const variations = listing.color ? [listing.color]
+        : product.opcoesEstoque?.map(option => option.label) ?? []
       const searchable = normalizeSearch([product.nome, product.fichaTecnica?.Marca, ...categories, ...variations].join(' '))
       return (activeCategory === 'Todos' || categories.includes(activeCategory)) &&
         terms.every(term => searchable.includes(term))
@@ -349,14 +359,14 @@ function Vitrine() {
         {mostrar.length ? (
           <div className="catalog-grid">
             <AnimatePresence initial={false} mode="popLayout">
-              {mostrar.map((product, index) => (
-                <motion.article key={product.id} layout={reduceMotion ? false : 'position'}
+              {mostrar.map((listing, index) => (
+                <motion.article key={listing.key} layout={reduceMotion ? false : 'position'}
                   initial={reduceMotion ? false : { opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={reduceMotion ? undefined : { opacity: 0 }}
                   transition={{ duration: reduceMotion ? 0 : 0.22, ease: catalogEase }}
                 >
-                  <CardProduto produto={product} priority={index < 3} />
+                  <CardProduto listing={listing} priority={index < 3} />
                 </motion.article>
               ))}
             </AnimatePresence>
@@ -435,11 +445,24 @@ function DetalheProduto() {
   const [stockChoice, setStockChoice] = useState<(StockChoice & { productId?: string })>()
   const currentStockChoice = stockChoice?.productId === id ? stockChoice : undefined
   const stockOptions = produto?.opcoesEstoque ?? []
-  const stock = resolveStockSelection(stockOptions, produto?.preco ?? null, currentStockChoice)
+  // ?cor= comes from a color card in the catalog (or a shared link) and opens the page on that color.
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedColor = searchParams.get('cor')
+  const requestedStockColor = currentStockChoice ? undefined
+    : stockOptions.find(option => option.availableQuantity !== 0 && sameColor(option.color, requestedColor))?.color
+  const stock = resolveStockSelection(stockOptions, produto?.preco ?? null,
+    currentStockChoice ?? (requestedStockColor ? { color: requestedStockColor, size: '' } : undefined))
   const chosenOption = stock ? stock.option : (
     stockOptions.find(option => option.id === optionId) ??
+    (optionId ? undefined : stockOptions.find(option => sameColor(option.color, requestedColor))) ??
     stockOptions.find(option => option.price === produto?.preco) ?? stockOptions[0]
   )
+  const selectedColor = stock?.color ?? chosenOption?.color
+  useEffect(() => {
+    // Keep the address on the color being viewed, so copying the link shares that color.
+    if (!selectedColor || sameColor(selectedColor, searchParams.get('cor'))) return
+    setSearchParams(params => { params.set('cor', selectedColor); return params }, { replace: true })
+  }, [searchParams, selectedColor, setSearchParams])
   const shippingPackage = chosenOption ? chosenOption.embalagem : produto?.embalagem
   const chooseStock = (choice: StockChoice) => setStockChoice({ ...choice, productId: id })
   const [imgAtiva, setImgAtiva]       = useState(0)
@@ -540,6 +563,10 @@ function DetalheProduto() {
   if (chosenOption) variaveisTexto = ' — ' + chosenOption.label
   const selectedPrice = chosenOption ? chosenOption.price : produto.preco
   const needsSize = Boolean(stock && !stock.option)
+  // Before a size is picked, still show what this color costs (the lowest size price).
+  const colorPrices = stock ? stockOptions.filter(option => option.color === stock.color)
+    .map(option => option.price).filter((price): price is number => typeof price === 'number') : []
+  const colorPrice = colorPrices.length ? Math.min(...colorPrices) : null
   const consultPrice = selectedPrice === null
   const purchaseTitle = consultPrice ? 'Consulte o preço pelo WhatsApp' :
     stock ? 'Compre pelo WhatsApp.' : 'Escolha onde comprar.'
@@ -704,10 +731,12 @@ function DetalheProduto() {
               )}
 
               <p className="catalog-detail-price" aria-live="polite" aria-atomic="true">
-                {!needsSize && (
+                {!needsSize ? (
                   <span key={formattedPrice} className={consultPrice ? 'catalog-price-value is-consultation' : 'catalog-price-value'}>
                     {formattedPrice}
                   </span>
+                ) : colorPrice !== null && (
+                  <span className="catalog-price-value">{formatCatalogPrice(colorPrice)}</span>
                 )}
               </p>
 
@@ -740,12 +769,18 @@ function DetalheProduto() {
                 </div>
               )}
 
+              {needsSize && !consultPrice && (
+                <p className="catalog-size-hint" role="status">Escolha um tamanho para comprar.</p>
+              )}
+
               <ProductShopActions
                 key={String(produto.id) + '/' + (chosenOption?.id ?? '')}
                 product={produto}
                 optionId={chosenOption?.id ?? null}
                 canAdd={status === 'ready' && !needsSize && catalogPriceCents(selectedPrice) !== null}
               />
+
+              {!consultPrice && <DispatchNotice />}
 
               {/* Products with a price are bought on the site; WhatsApp stays for questions and for price on request. */}
               {consultPrice ? (

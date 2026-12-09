@@ -8,6 +8,7 @@ import { cleanCpf, cleanPhone, formatCpf, formatPhone } from './cpf.mjs'
 import { CartShipping, useShipping } from './CartShipping'
 import { addressForDelivery, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft, reviewAboveCents } from './checkout'
 import type { ShippingDraft } from './checkout'
+import DispatchNotice from './DispatchNotice'
 import { useShop } from './ShopProvider'
 import type { CartLine } from './types'
 
@@ -220,6 +221,7 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
                 {!onClose && <div><dt>Frete</dt><dd>{freight === undefined ? 'A calcular' : formatCatalogPrice(freight / 100)}</dd></div>}
                 {freight !== undefined && <div className="shop-cart-total"><dt>Total estimado</dt><dd>{formatCatalogPrice((subtotal + freight) / 100)}</dd></div>}
               </dl>
+              {eligible && <DispatchNotice />}
               {review ? (
                 canPay ? (
                   <>

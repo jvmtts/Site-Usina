@@ -42,3 +42,45 @@ export function resolveStockGallery(product: Pick<Produto, 'imagens' | 'imagensP
   const knownVariantPhotos = new Set(galleries.flatMap(([, images]) => images))
   return product.imagens.filter(src => hasPhoto(src) && !knownVariantPhotos.has(src))
 }
+
+export const sameColor = (a?: string | null, b?: string | null) =>
+  Boolean(a && b && normalizeColor(a) === normalizeColor(b))
+
+export type CatalogListing = {
+  key: string
+  product: Produto
+  color?: string
+  images: string[]
+  price: Produto['preco']
+  colorCount: number
+}
+
+/*
+ * One catalog card per color, so shoppers see every color instead of only the first photo.
+ * A color gets its own card only when it has its own photos; colors without photos are still
+ * reachable on the product page. Products with fewer than two photographed colors keep one card.
+ */
+export function colorListings(product: Produto): CatalogListing[] {
+  const generic = product.imagens.length ? product.imagens : Object.values(product.imagensPorCor ?? {})[0] ?? []
+  const single = (colorCount: number): CatalogListing[] =>
+    [{ key: String(product.id), product, images: generic.filter(hasPhoto), price: product.preco, colorCount }]
+  const options = (product.opcoesEstoque ?? []).filter(option => option.color?.trim() && option.availableQuantity !== 0)
+  const colors: string[] = []
+  for (const option of options) {
+    if (!colors.some(color => sameColor(color, option.color))) colors.push(option.color!)
+  }
+  if (colors.length < 2) return single(colors.length)
+
+  const photographed = colors.flatMap(color => {
+    const ofColor = options.filter(option => sameColor(option.color, color))
+    const own = ofColor.flatMap(option => option.images ?? []).filter(hasPhoto)
+    const byColor = Object.entries(product.imagensPorCor ?? {})
+      .flatMap(([name, images]) => sameColor(name, color) ? images : []).filter(hasPhoto)
+    const images = [...new Set([...own, ...byColor])]
+    if (!images.length) return []
+    const prices = ofColor.map(option => option.price).filter((price): price is number => typeof price === 'number')
+    return [{ key: product.id + '|' + normalizeColor(color), product, color, images,
+      price: prices.length ? Math.min(...prices) : null, colorCount: colors.length }]
+  })
+  return photographed.length >= 2 ? photographed : single(colors.length)
+}

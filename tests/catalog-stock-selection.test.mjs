@@ -58,3 +58,28 @@ test('chooses color photos across spelling punctuation and excludes other colors
   assert.deepEqual(resolveStockGallery(product, 'Grafite'), ['general.webp'])
   assert.deepEqual(resolveStockGallery({ ...product, imagens: ['ice.webp'] }, 'Grafite'), [])
 })
+
+test('splits a product into one listing per photographed color', async () => {
+  const { colorListings } = await import('../src/catalog/stockSelection.ts')
+  const product = {
+    id: 'colete', nome: 'Colete', categoria: 'Coletes', preco: 529, imagens: [],
+    imagensPorCor: { Ice: ['/ice.jpg'], 'Sand Blue': ['/sand.jpg'] },
+    opcoesEstoque: [
+      { id: 'ice-m', label: 'Ice / M', price: 529, color: 'Ice', size: 'M' },
+      { id: 'sand-g', label: 'Sand Blue / G', price: 499, color: 'Sand Blue', size: 'G' },
+      { id: 'sand-m', label: 'Sand Blue / M', price: 529, color: 'Sand Blue', size: 'M' },
+      { id: 'rally-p', label: 'Rally / P', price: 529, color: 'Rally Fitas', size: 'P' },
+      { id: 'gone-p', label: 'Purple / P', price: 529, color: 'Purple', size: 'P', availableQuantity: 0, images: ['/purple.jpg'] },
+    ],
+  }
+  const listings = colorListings(product)
+  assert.deepEqual(listings.map(listing => [listing.color, listing.images, listing.price, listing.colorCount]), [
+    ['Ice', ['/ice.jpg'], 529, 3],
+    ['Sand Blue', ['/sand.jpg'], 499, 3],
+  ])
+  assert.notEqual(listings[0].key, listings[1].key)
+
+  const unphotographed = { ...product, imagens: ['/geral.jpg'], imagensPorCor: undefined }
+  assert.deepEqual(colorListings(unphotographed).map(listing => [listing.color, listing.images, listing.colorCount]),
+    [[undefined, ['/geral.jpg'], 3]])
+})

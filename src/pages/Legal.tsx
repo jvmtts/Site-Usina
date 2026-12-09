@@ -42,7 +42,8 @@ const legalDocs: Doc[] = [
 
         <h2>Envio e prazo</h2>
         <p>
-          Postamos o pedido nos Correios em até {company.dispatchDays} dias úteis depois da aprovação do pagamento. O prazo
+          Pedidos com pagamento aprovado até 12h (horário de Brasília) em dias úteis são despachados no mesmo dia. Em
+          qualquer caso, postamos o pedido nos Correios em até {company.dispatchDays} dias úteis depois da aprovação do pagamento. O prazo
           de entrega do PAC ou SEDEX, mostrado no carrinho, começa a contar a partir da postagem. O código de rastreio
           aparece em Meus pedidos assim que o pacote é postado.
         </p>
