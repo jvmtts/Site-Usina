@@ -71,16 +71,19 @@ export function colorListings(product: Produto): CatalogListing[] {
   }
   if (colors.length < 2) return single(colors.length)
 
-  const photographed = colors.flatMap(color => {
+  // Every color gets its own card; a color without its own photo shows the product's general photos, after the photographed ones.
+  const photographed = (color: string) => options.some(option => sameColor(option.color, color) && option.images?.some(hasPhoto))
+    || Object.entries(product.imagensPorCor ?? {}).some(([name, images]) => sameColor(name, color) && images.some(hasPhoto))
+  colors.sort((a, b) => Number(photographed(b)) - Number(photographed(a)))
+  return colors.map(color => {
     const ofColor = options.filter(option => sameColor(option.color, color))
     const own = ofColor.flatMap(option => option.images ?? []).filter(hasPhoto)
     const byColor = Object.entries(product.imagensPorCor ?? {})
       .flatMap(([name, images]) => sameColor(name, color) ? images : []).filter(hasPhoto)
     const images = [...new Set([...own, ...byColor])]
-    if (!images.length) return []
     const prices = ofColor.map(option => option.price).filter((price): price is number => typeof price === 'number')
-    return [{ key: product.id + '|' + normalizeColor(color), product, color, images,
-      price: prices.length ? Math.min(...prices) : null, colorCount: colors.length }]
+    return { key: product.id + '|' + normalizeColor(color), product, color,
+      images: images.length ? images : generic.filter(hasPhoto),
+      price: prices.length ? Math.min(...prices) : null, colorCount: colors.length }
   })
-  return photographed.length >= 2 ? photographed : single(colors.length)
 }

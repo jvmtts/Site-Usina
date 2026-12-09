@@ -49,7 +49,7 @@ function variantFamily(product) {
     option: dimensions(helmet[2]),
   }
 
-  const eyewear = source.match(/^(?:(?:[oó]culos\s+)?100%\s+|[oó]culos\s+)?(strata\s+2|accuri\s+2|erba|hakan|renshaw|slent|speedcraft)(?:(?:\s*[-–]\s*|\s+)(.+))?$/i)
+  const eyewear = source.match(/^(?:(?:[oó]culos\s+)?100%\s+(?:watercraft\s+)?|[oó]culos\s+)?(strata\s+2|accuri\s+2|erba|hakan|renshaw|slent|speedcraft)(?:(?:\s*[-–]\s*|\s+)(.+))?$/i)
   if (eyewear && (/strata\s+2/i.test(eyewear[1]) || /100%/i.test(source))) {
     const suffix = eyewear[2] ?? ''
     const youth = /\b(?:juvenil|infantil|mini)\b/i.test(suffix)
@@ -65,8 +65,13 @@ function variantFamily(product) {
     name: 'Sapatilha Water Pro Furadinho', category: 'Roupas',
     option: dimensions(shoe.slice(1).filter(Boolean).join(' '), Boolean(shoe[2])),
   }
-  const track = source.match(/^track (grafite|pink|preto)$/i)
+  const track = source.match(/^(?:t[eê]nis\s+)?track (grafite|pink|preto)$/i)
   if (track) return { name: 'Track', option: dimensions(track[1], false) }
+  const elastic = source.match(/^cabo de atraca[cç][aã]o el[aá]stico\s*[-–]?\s*(.+)$/i)
+  if (elastic) {
+    const color = titleCase(elastic[1]).replace(/ E /g, ' e ')
+    return { name: 'Cabo de Atracação Elástico', option: { label: color, color } }
+  }
   const cable = source.match(/^(kit cabo rebocador\s*\/\s*atracador)(?:\s+(\d+\s+metros?))?$/i)
   if (cable) return {
     name: 'Kit Cabo Rebocador / Atracador',
@@ -172,7 +177,18 @@ export function groupCatalogVariants(catalog) {
     const alias = familyId(key)
     if (!family || product.id === alias || product.aliases?.includes(alias)) return product
     return { ...product, aliases: [...(product.aliases ?? []), alias] }
-  }).map(applyMattosPrice)
+  }).map(applyMattosPrice).map(nameColors)
+}
+
+// Options named only by a color or print ("Dino", "Maupiti") take it as their color, so the catalog shows one card each.
+const sizeOnly = new RegExp('^(?:' + letterSize + '|[uú]nico|padr[aã]o)$', 'i')
+function nameColors(product) {
+  const named = option => !option.color && !option.size && !/\d/.test(option.label) && !sizeOnly.test(option.label.trim())
+  if (!product.opcoesEstoque?.some(named)) return product
+  return {
+    ...product,
+    opcoesEstoque: product.opcoesEstoque.map(option => named(option) ? { ...option, color: option.label.trim() } : option),
+  }
 }
 
 function applyMattosPrice(product) {
