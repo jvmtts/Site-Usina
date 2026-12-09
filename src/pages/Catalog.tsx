@@ -512,7 +512,9 @@ function DetalheProduto() {
     }
   }, [corAtual, id]) // eslint-disable-line
 
-  const variantImages = corAtual ? produto?.imagensPorCor?.[corAtual] : undefined
+  // Color-only Conta Azul options keep their photos in imagensPorCor, under the option's own color.
+  const variantColor = corAtual || chosenOption?.color
+  const variantImages = variantColor ? produto?.imagensPorCor?.[variantColor] : undefined
   const optionPhotographs = new Set(stockOptions.flatMap(option => option.images ?? []))
   const genericImages = (produto?.imagens ?? []).filter(src => !optionPhotographs.has(src))
   const fallbackImages = stock && produto ? resolveStockGallery({ ...produto, imagens: genericImages }, stock.color) :
