@@ -72,10 +72,10 @@ function variantFamily(product) {
     const color = titleCase(elastic[1]).replace(/ E /g, ' e ')
     return { name: 'Cabo de Atracação Elástico', option: { label: color, color } }
   }
-  const cable = source.match(/^(kit cabo rebocador\s*\/\s*atracador)(?:\s+(\d+\s+metros?))?$/i)
+  const cable = source.match(/^(kit cabo rebocador\s*\/\s*atracador)(?:\s+(\d+\s+metros?))?(?:\s*[-–]\s*[aâ]ncora alfa)?$/i)
   if (cable) return {
     name: 'Kit Cabo Rebocador / Atracador',
-    option: { label: cable[2] ? titleCase(cable[2]) : 'Padrão' },
+    option: { label: cable[2] ? titleCase(cable[2]) : 'Padrão' }, renameOption: titleCase,
   }
 
   if (!apparel.test(source)) return

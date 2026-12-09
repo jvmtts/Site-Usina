@@ -44,7 +44,13 @@ const productFamilies = [
   [/\bcapacetes?\b.*\bwraaap\b/, 'Equipamentos', 'Capacete off-road Airoh WRAAAP. A identificação do item indica o acabamento e a medida cadastrada.', { Marca: 'Airoh', Modelo: 'WRAAAP' }],
   [/\bbolsa (?:estanque|estaque)\b/, 'Acessórios', 'Bolsa estanque para organizar e transportar pertences nos passeios de jet ski. Confira a capacidade e as medidas indicadas para a versão selecionada.'],
   [/\bsapatilha water pro\b/, 'Roupas', 'Sapatilha para atividades aquáticas da linha Water Pro. Confira a cor e o tamanho na ficha.', { Modelo: 'Water Pro' }],
-  [/\bkit cabo rebocador\b/, 'Acessórios', 'Kit de cabo para reboque ou atracação. Confira o comprimento indicado no nome do produto ou nas opções disponíveis.'],
+  // From the Mercado Livre listings of the 2 m, 3 m and 5 m kits; only what the listings agree on.
+  [/\bkit cabo rebocador\b/, 'Acessórios', 'Kit para rebocar e atracar jet ski, com cabo trançado de 8 mm, boia flutuante e dois mosquetões de engate rápido. ' +
+    'A boia mantém o cabo na superfície, o que evita que ele afunde ou se enrosque na turbina. Vem montado e pronto para usar. ' +
+    'Escolha o comprimento: 2, 3 ou 5 metros.', {
+    Marca: 'Âncora Alfa', Cabo: 'Trançado, 8 mm de diâmetro', Material: 'Náilon', Boia: 'Flutuante, 110 × 60 mm',
+    Mosquetões: '2, de engate rápido (110 × 45 mm)', Comprimentos: '2, 3 ou 5 m', Uso: 'Reboque, atracação e resgate de jet ski',
+  }],
   [/\bsuporte\b.*\b(?:camera insta|insta ?360)\b/, 'Acessórios', 'Suporte para câmera de ação Insta360 para uso em jet ski. Confirme o encaixe com a câmera e a moto aquática antes da compra.'],
   [/\bsuporte\b.*\b(?:copo|porta copo)\b/, 'Acessórios', 'Suporte para copo de jet ski. Confira a indicação de casco e de lado de instalação quando constar na identificação da peça.'],
   [/\bcapa sea doo nylon\b/, 'Acessórios', 'Capa de nylon para proteger o jet ski quando estiver fora de uso. Os modelos e o ano cadastrados constam no nome da peça.', { Material: 'Nylon' }],

@@ -59,6 +59,16 @@ referenceContent['Óculos 100% Accuri 2'] = {
   hiddenColors: ['Spray', 'Vaulter'],
 }
 
+// Photos from the Mercado Livre listings MLB5395483024 (2 m), MLB5467016801 (3 m) and MLB4445402395 (5 m).
+// Left out: photos stating another length, marketplace ads, and 5 m photos repeated from the 2 m listing.
+referenceContent['Kit Cabo Rebocador / Atracador'] = {
+  imagesByOption: {
+    '2 Metros': photos('kit-cabo-2m', 8),
+    '3 Metros': photos('kit-cabo-3m', 2),
+    '5 Metros': photos('kit-cabo-5m', 6),
+  },
+}
+
 const normalized = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase()
 
 export function withReferenceContent(product) {
@@ -74,6 +84,13 @@ export function withReferenceContent(product) {
       imagensPorCor: Object.fromEntries(Object.entries(product.imagensPorCor ?? {})
         .filter(([color]) => !hidden.has(normalized(color)))),
     }
+  }
+  if (reference.imagesByOption) {
+    const byOption = new Map(Object.entries(reference.imagesByOption).map(([label, images]) => [normalized(label), images]))
+    const options = (product.opcoesEstoque ?? []).map(option => option.images?.length || !byOption.has(normalized(option.label))
+      ? option : { ...option, images: byOption.get(normalized(option.label)) })
+    product = { ...product, opcoesEstoque: options,
+      imagens: product.imagens?.length ? product.imagens : options.find(option => option.images?.length)?.images ?? [] }
   }
   const byColor = { ...product.imagensPorCor }
   const colors = new Map((product.opcoesEstoque ?? []).filter(option => option.color)

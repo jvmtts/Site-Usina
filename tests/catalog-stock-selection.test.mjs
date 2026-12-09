@@ -157,3 +157,17 @@ test('Accuri 2 hides Spray and Vaulter and gets photos for each listed color', a
     ['Blue Reflex Blue Azul', 'Glow', 'Neon Yellow', 'Neon Yellow Fluo Yellow Am Fluor', 'Roy', 'Superdome'])
   assert.equal(accuri.imagensPorCor.Roy.length, 3)
 })
+
+test('Kit Cabo groups the 2, 3 and 5 m items and gives each length its own photos', async () => {
+  const { groupCatalogVariants } = await import('../server/catalog/variant-families.mjs')
+  const { withReferenceContent } = await import('../server/catalog/reference-content.mjs')
+  const [kit] = groupCatalogVariants([
+    { id: 'a', nome: 'Kit Cabo Rebocador/ Atracador - Âncora Alfa', categoria: 'Acessórios', preco: 189.99, imagens: [],
+      opcoesEstoque: [{ id: 'a2', label: '2 METROS', price: 189.99 }, { id: 'a3', label: '3 METROS', price: 189.99 }] },
+    { id: 'b', nome: 'Kit Cabo Rebocador/ Atracador 5 METROS', categoria: 'Acessórios', preco: 189, imagens: [] },
+  ]).map(withReferenceContent)
+  assert.equal(kit.nome, 'Kit Cabo Rebocador / Atracador')
+  assert.deepEqual(kit.opcoesEstoque.map(option => [option.label, option.price, option.images.length]),
+    [['2 Metros', 189.99, 8], ['3 Metros', 189.99, 2], ['5 Metros', 189, 6]])
+  assert.equal(kit.imagens[0], '/images/produtos/referencias/kit-cabo-2m-1.webp')
+})
