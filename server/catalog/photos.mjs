@@ -177,7 +177,8 @@ export function catalogPhotoCache(store, previous, deadline, { fetcher = fetch, 
       const value = photo?.url_imagem
       if (typeof value !== 'string' || !value.trim()) {
         stats.missingUrl++
-        return fail(product, photo, 'foto sem endereço na API')
+        return fail(product, photo, 'foto sem endereço na API (campos: ' +
+          Object.entries(photo ?? {}).map(([key, field]) => key + '=' + String(field).slice(0, 40)).join(', ').slice(0, 300) + ')')
       }
 
       const url = value.length <= 8192 && URL.canParse(value) ? new URL(value) : null
