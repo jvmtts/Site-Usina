@@ -39,8 +39,13 @@ function imageType(bytes) {
 
 async function readImage(response) {
   const declared = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase()
-  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > photoLimit ||
-      (declared && !allowedTypes.has(declared) && declared !== 'application/octet-stream')) {
+  // Storage often labels uploads as a generic binary (or the wrong image type); the bytes decide what the photo is.
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new Error('HTTP ' + response.status)
+  }
+  const generic = !declared || allowedTypes.has(declared) || /^(?:application|binary)\/octet-stream$/.test(declared)
+  if (!response.ok || !response.body || Number(response.headers.get('content-length')) > photoLimit || !generic) {
     await response.body?.cancel()
     return null
   }
@@ -60,7 +65,7 @@ async function readImage(response) {
   }
   const bytes = Buffer.concat(chunks, size)
   const type = imageType(bytes)
-  return type && (!allowedTypes.has(declared) || type === declared) ? { bytes, type } : null
+  return type ? { bytes, type } : null
 }
 
 export function catalogPhotoCache(store, previous, deadline, { fetcher = fetch, now = Date.now } = {}) {
@@ -70,6 +75,12 @@ export function catalogPhotoCache(store, previous, deadline, { fetcher = fetch, 
   const stored = new Set()
   const origins = new Set()
   const stats = { candidates: 0, missingUrl: 0, blockedOrigin: 0, failed: 0, reused: 0, downloaded: 0 }
+  // Which product lost which photo and why, so the admin page can show it instead of a bare count.
+  const failures = []
+  const fail = (product, photo, reason) => {
+    if (failures.length < 80) failures.push({ name: String(product?.nome ?? '').slice(0, 120), photo: String(photo?.nome ?? '').slice(0, 80), reason })
+    return null
+  }
   let totalBytes = 0
 
   function trackOrigin(url) {
@@ -111,7 +122,8 @@ export function catalogPhotoCache(store, previous, deadline, { fetcher = fetch, 
     return endpoint + record.id
   }
 
-  async function load(photo, url, source, version) {
+  async function load(photo, url, source, version, product) {
+    let reason = 'sem tempo na coleta'
     const previousPhoto = previous?.sources?.[source]
     const usable = photoId.test(previousPhoto?.id ?? '') &&
       Number.isSafeInteger(previousPhoto.size) && previousPhoto.size > 0 && previousPhoto.size <= photoLimit &&
@@ -124,12 +136,15 @@ export function catalogPhotoCache(store, previous, deadline, { fetcher = fetch, 
     }
 
     const timeout = Math.min(requestTimeout, deadline - now() - storageReserve)
-    if (timeout > 0 && !(Number(photo.tamanho) > photoLimit)) {
+    if (Number(photo.tamanho) > photoLimit) reason = 'maior que 4 MB'
+    else if (timeout > 0) {
+      reason = 'arquivo recusado (não é JPG, PNG, WEBP, GIF ou AVIF, ou passa de 4 MB)'
       try {
         const image = await download(url, AbortSignal.timeout(timeout))
         if (image) {
           const id = hash(image.bytes)
           const size = image.bytes.byteLength
+          reason = 'limite de fotos do catálogo atingido'
           if (fits(id, size)) {
             const expiresAt = now() + assetLifetime * 1000
             await store.setTemporary(assetKey(id), { type: image.type, data: image.bytes.toString('base64') }, assetLifetime)
@@ -141,12 +156,18 @@ export function catalogPhotoCache(store, previous, deadline, { fetcher = fetch, 
             }
           }
         }
-      } catch { /* An unavailable image does not interrupt stock synchronization. */ }
+      } catch (error) {
+        // An unavailable image does not interrupt stock synchronization.
+        reason = 'download falhou (' + String(error?.message ?? error).slice(0, 80) + ')'
+      }
     }
 
     const path = usable ? link(source, previousPhoto) : null
     if (path) stats.reused++
-    else stats.failed++
+    else {
+      stats.failed++
+      fail(product, photo, reason)
+    }
     return path
   }
 
@@ -156,26 +177,26 @@ export function catalogPhotoCache(store, previous, deadline, { fetcher = fetch, 
       const value = photo?.url_imagem
       if (typeof value !== 'string' || !value.trim()) {
         stats.missingUrl++
-        return null
+        return fail(product, photo, 'foto sem endereço na API')
       }
 
       const url = value.length <= 8192 && URL.canParse(value) ? new URL(value) : null
       trackOrigin(url)
       if (!url || !permitted(url)) {
         stats.blockedOrigin++
-        return null
+        return fail(product, photo, 'endereço da foto fora do Conta Azul' + (url ? ' (' + url.hostname + ')' : ''))
       }
 
       const version = String(product?.versao ?? product?.ultima_atualizacao ?? '').slice(0, 64)
       const source = hash(JSON.stringify([
         url.origin, url.pathname, product?.id, photo.id, photo.nome, photo.tamanho,
       ]))
-      if (!pending.has(source)) pending.set(source, load(photo, url, source, version))
+      if (!pending.has(source)) pending.set(source, load(photo, url, source, version, product))
       return pending.get(source)
     },
 
     diagnostics() {
-      return { ...stats, origins: [...origins].sort() }
+      return { ...stats, origins: [...origins].sort(), failures }
     },
 
     publication(snapshot) {

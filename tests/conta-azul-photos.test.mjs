@@ -165,3 +165,15 @@ test('a photo used only by an in-stock option remains available from the image e
   const response = await publicCatalogPhoto(store, id, timestamp)
   assert.equal(response?.headers.get('content-type'), 'image/png')
 })
+
+test('photos labelled with the wrong image type are kept, and each refused photo says why', async () => {
+  const cache = catalogPhotoCache(memoryStore(), null, timestamp + 60_000, {
+    now: () => timestamp,
+    fetcher: url => String(url).includes('missing')
+      ? new Response('denied', { status: 403 })
+      : new Response(png, { headers: { 'Content-Type': 'image/jpeg' } }),
+  })
+  assert.match(await cache.cache(photo, product), /^\/api\/catalogo-imagem\?id=/)
+  assert.equal(await cache.cache({ ...photo, id: 'other', url_imagem: photo.url_imagem.replace('colete', 'missing') }, product), null)
+  assert.deepEqual(cache.diagnostics().failures, [{ name: 'Colete de teste', photo: 'colete.png', reason: 'download falhou (HTTP 403)' }])
+})
