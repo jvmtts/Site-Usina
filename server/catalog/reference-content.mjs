@@ -32,7 +32,8 @@ export const referenceContent = {
     },
   },
   CAMIS1: {
-    imagesByColor: { 'VERDE OCEANO': photos('camis1-oceano', 5) },
+    // VERDE COM PRETO is not on the brand page; the team's own photo of it stays its gallery.
+    imagesByColor: { 'VERDE OCEANO': photos('camis1-oceano', 5), 'VERDE COM PRETO': ['/images/produtos/conta-azul/camis1-2.webp'] },
     specs: {
       Composição: '100% Lycra de alto desempenho (84% poliamida e 16% elastano)',
       'Proteção solar': 'UV50+',
