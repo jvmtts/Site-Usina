@@ -78,9 +78,16 @@ export function withShippingReferences(products) {
     // Every vest ships in the same box, so one without measures in Conta Azul uses the standard vest package.
     const standard = /colete/i.test(String(product.categoria)) ? colete() : undefined
     return item.opcoesEstoque?.length
-      ? { ...item, opcoesEstoque: item.opcoesEstoque.map(option => withParcel(option, standard)) }
+      ? { ...item, opcoesEstoque: item.opcoesEstoque.map(option => withParcel(option, standard ?? garment(product, option))) }
       : withParcel(item, standard)
   })
+}
+
+// Camisa Lycra 703L: same box as the Calção John Brava (approved by the team); weight per size from useprolife.com.
+const lycraWeightKg = { P: 0.32, M: 0.35, G: 0.37, GG: 0.4, EGG: 0.5 }
+function garment(product, option) {
+  const weightKg = String(product.sku).toUpperCase() === 'CAMIS1' && lycraWeightKg[String(option.size ?? '').toUpperCase()]
+  return weightKg ? { weightKg, lengthCm: 30, widthCm: 25, heightCm: 10 } : undefined
 }
 
 function withParcel(item, standard) {

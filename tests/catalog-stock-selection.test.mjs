@@ -132,3 +132,13 @@ test('reference photos and texts only fill what Conta Azul left empty', async ()
   const untouched = { sku: 'OUTRO', nome: 'X', imagens: [] }
   assert.equal(withReferenceContent(untouched), untouched)
 })
+
+test('the Camisa Lycra 703L ships in the calção box with the brand weight for its size', async () => {
+  const { withShippingReferences } = await import('../server/catalog/shipping-references.mjs')
+  const [camisa] = withShippingReferences([{ id: 'camisa', sku: 'CAMIS1', categoria: 'Roupas', opcoesEstoque: [
+    { id: 'p', size: 'P' }, { id: 'egg', size: 'EGG' }, { id: 'pronta', size: 'M', embalagem: { weightKg: 9 } },
+  ] }])
+  assert.deepEqual(camisa.opcoesEstoque[0].embalagem, { weightKg: 0.32, lengthCm: 30, widthCm: 25, heightCm: 10 })
+  assert.equal(camisa.opcoesEstoque[1].embalagem.weightKg, 0.5)
+  assert.equal(camisa.opcoesEstoque[2].embalagem.weightKg, 9)
+})
