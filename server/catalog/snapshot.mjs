@@ -1,3 +1,4 @@
+import { ownPhotos } from './own-photos.mjs'
 import { createHash } from 'node:crypto'
 import { identifier } from './conta-azul.mjs'
 import { groupHydroCitrus } from './hydro-citrus.mjs'
@@ -265,7 +266,8 @@ export async function buildSnapshot({ client, manual, previousBindings = {}, con
     const localImages = (local?.imagens ?? supplemental.images ?? [])
       .filter(src => typeof src === 'string' && !src.includes('via.placeholder.com'))
     const erpImages = await cachedImagesFor(detail)
-    const images = erpImages.length ? erpImages : localImages.length ? localImages :
+    const copied = ownPhotos[sku.toUpperCase()] ?? []
+    const images = erpImages.length ? erpImages : copied.length ? copied : localImages.length ? localImages :
       options.find(option => option.images?.length)?.images ?? []
     const erpByColor = new Map()
     for (const option of options) {

@@ -366,3 +366,17 @@ test('aplica a ficha de referência apenas ao SKU correspondente e respeita o Co
   const [updated] = withShippingReferences([{ ...original, opcoesEstoque: [{ id: optionId, embalagem: ownPackage }] }])
   assert.deepEqual(updated.opcoesEstoque[0].embalagem, ownPackage)
 })
+
+test('a variation product whose Conta Azul photos have no link uses the photos copied for its SKU', async () => {
+  const parent = item(94, 'Blusa Lycra Preta UV John Brava', { codigo: 'LYCRA1' })
+  const child = item(95, 'Blusa Lycra G1')
+  const snapshot = await buildSnapshot({ manual: [], client: clientFor([parent, child], new Map([
+    [parent.id, detail(parent, 0, 0, { formato: 'VARIACAO', imagens: [{ id: 'sem-link', nome: 'foto.png' }],
+      variacao: { produtos: [{ id: child.id, opcoes: [{ descricao: 'G1' }] }] } })],
+    [child.id, detail(child, 1, 329)],
+  ])), imageFor: async photo => photo.url_imagem ? '/api/catalogo-imagem/' + photo.id : null })
+  assert.deepEqual(snapshot.catalog[0].imagens, [
+    '/images/produtos/conta-azul/lycra1-1.webp', '/images/produtos/conta-azul/lycra1-2.webp', '/images/produtos/conta-azul/lycra1-3.webp',
+  ])
+  assert.ok(!snapshot.report.withoutPhoto.some(row => row.sku === 'LYCRA1'))
+})
