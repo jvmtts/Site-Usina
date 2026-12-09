@@ -166,6 +166,7 @@ export function groupCatalogVariants(catalog) {
   const groups = new Map()
   for (const product of catalog) {
     const family = variantFamily(product)
+    if (family?.name === 'Óculos 100% Strata 2' && family.option.label === 'Padrão' && !product.opcoesEstoque?.length) continue
     const key = normalize(family?.name ?? product.nome)
     const members = groups.get(key) ?? []
     members.push({ product, family })

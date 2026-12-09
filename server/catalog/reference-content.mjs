@@ -59,6 +59,22 @@ referenceContent['Óculos 100% Accuri 2'] = {
   hiddenColors: ['Spray', 'Vaulter'],
 }
 
+referenceContent['Óculos 100% Strata 2'] = {
+  imagesByColor: {
+    'Espelhado Solar Eclipse': photos('oculos-strata2-solar-mirror', 1),
+    Blue: photos('oculos-strata2-blue', 3),
+    'Neon Orange': photos('oculos-strata2-orange', 3),
+    Pink: photos('oculos-strata2-pink', 1),
+    White: photos('oculos-strata2-white-clear', 6),
+    'Solar Eclipse': photos('oculos-strata2-solar-clear', 1),
+    'Espelhado White': photos('oculos-strata2-white-mirror', 1),
+    Grey: photos('oculos-strata2-grey', 1),
+    'Neon Green': photos('oculos-strata2-green', 1),
+    'Amarelo Neon': photos('oculos-strata2-yellow', 1),
+    Maupiti: photos('oculos-strata2-maupiti', 1),
+  },
+}
+
 // Photos from the Mercado Livre listings MLB5395483024 (2 m), MLB5467016801 (3 m) and MLB4445402395 (5 m).
 // Left out: photos stating another length, marketplace ads, and 5 m photos repeated from the 2 m listing.
 referenceContent['Kit Cabo Rebocador / Atracador'] = {

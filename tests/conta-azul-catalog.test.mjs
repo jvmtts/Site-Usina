@@ -135,6 +135,41 @@ test('groups separate registrations by model and exposes only real available opt
   assert.equal(withOwnPrice.catalog[0].opcoesEstoque.find(option => option.size === '48').price, 269)
 })
 
+test('publishes only named adult Strata 2 options with the right lens photos and existing prices', async () => {
+  const rows = [
+    item(121, 'Óculos 100% Strata 2', { codigo: 'OCULO8' }),
+    item(122, 'Óculos 100% Strata 2 Solar Eclipse'),
+    item(123, 'Óculos 100% Strata 2 Espelhado Solar Eclipse'),
+    item(124, 'Óculos 100% Strata 2 White'),
+    item(125, 'Óculos 100% Strata 2 Espelhado White'),
+    item(126, 'Óculos 100% Strata 2 Blue'),
+    item(127, 'Óculos 100% Strata 2 Juvenil Black'),
+  ]
+  const prices = [199, 0, 339, 329, 336, 0, 299]
+  const details = new Map(rows.map((row, index) => [row.id, detail(row, 1, prices[index])]))
+  details.set(rows[5].id, detail(rows[5], 1, 0, { imagens: [{ id: 'blue-own' }] }))
+
+  const { catalog } = await buildSnapshot({
+    client: clientFor(rows, details), manual: [], imageFor: async photo => '/photos/' + photo.id,
+  })
+  const adult = catalog.find(product => product.nome === 'Óculos 100% Strata 2')
+  assert.deepEqual(adult.opcoesEstoque.map(option => [option.label, option.price]), [
+    ['Solar Eclipse', null], ['Espelhado Solar Eclipse', 339], ['White', 329], ['Espelhado White', 336], ['Blue', null],
+  ])
+  assert.equal(adult.preco, 329)
+  assert.equal(adult.aliases.length, 5)
+  assert.equal(adult.fichaTecnica.Tira, '40 mm, com revestimento de silicone')
+  const gallery = adult.imagensPorCor
+  assert.match(gallery['Solar Eclipse'][0], /strata2-solar-clear-1\.webp$/)
+  assert.match(gallery['Espelhado Solar Eclipse'][0], /strata2-solar-mirror-1\.webp$/)
+  assert.match(gallery.White[0], /strata2-white-clear-1\.webp$/)
+  assert.match(gallery['Espelhado White'][0], /strata2-white-mirror-1\.webp$/)
+  assert.deepEqual(gallery.Blue, ['/photos/blue-own'])
+  const youth = catalog.find(product => /Strata 2 Juvenil/.test(product.fichaTecnica?.Modelo))
+  assert.equal(youth.fichaTecnica.Tira, undefined)
+  assert.equal(youth.imagensPorCor, undefined)
+})
+
 test('recognizes ERP color and size attributes on native product variations', async () => {
   const parent = item(90, 'Camisa')
   const child = item(91, 'Camisa azul G')

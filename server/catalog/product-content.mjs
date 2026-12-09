@@ -36,7 +36,15 @@ const productFamilies = [
     'Encaixe da lente': '9 pontos, compatível com Strata 2 e Racecraft 2', 'Pinos para tear-off': '3', Peso: 'Cerca de 140 g',
   }],
   [/\bstrata 2\b.*\b(?:juvenil|mini|infantil)\b/, 'Óculos', 'Óculos Strata 2 em versão juvenil para pilotagem off-road. A versão infantil tem ajuste diferente da linha adulta.', { Marca: '100%', Modelo: 'Strata 2 Juvenil' }],
-  [/\bstrata 2\b/, 'Óculos', 'Óculos da linha Strata 2 da 100% para motocross e mountain bike. A armação usa espuma facial e uma tira ajustável para encaixe no capacete.', { Marca: '100%', Modelo: 'Strata 2' }],
+  [/\bstrata 2\b/, 'Óculos', 'Óculos 100% Strata 2 para motocross, trilha e mountain bike. A espuma facial de duas camadas ajuda a absorver o suor, ' +
+    'e a tira de 40 mm com silicone firma os óculos no capacete. A lente de policarbonato tem tratamento antiembaçante e encaixe de nove pontos. ' +
+    'Confira se a variante escolhida tem lente transparente ou espelhada.', {
+    Marca: '100%', Modelo: 'Strata 2', Lente: 'Policarbonato com tratamento antiembaçante',
+    Espuma: 'Duas camadas', Tira: '40 mm, com revestimento de silicone', 'Encaixe da lente': '9 pontos',
+    'Compatibilidade de lentes e tear-offs': 'Strata 2, Accuri 2 e Racecraft 2',
+    'Lentes transparentes': 'Blue, Neon Orange, Pink, White, Solar Eclipse, Grey, Neon Green e Amarelo Neon',
+    'Lentes espelhadas': 'Espelhado Solar Eclipse (dourada), Espelhado White (prateada) e Maupiti (prateada)',
+  }],
   [/\bstrata\b/, 'Óculos', 'Óculos da linha Strata da 100% para pilotagem off-road. Confira a versão e a cor da lente na ficha do produto.', { Marca: '100%', Modelo: 'Strata' }],
   [/\b(speedcraft|racetrap)\b/, 'Óculos', 'Óculos esportivos da 100% para ciclismo. Confira a cor e a configuração da lente na identificação do item.', { Marca: '100%' }],
   [/\boculos\b.*\b(erba|hakan|renshaw|slent)\b/, 'Óculos', 'Óculos da linha 100%. Veja o nome completo da versão para confirmar o acabamento da armação e a lente.', { Marca: '100%' }],
