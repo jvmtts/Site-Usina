@@ -139,7 +139,10 @@ export async function registerSale(order, env, tokenFor = contaAzulToken) {
   if (!Number.isSafeInteger(numero)) throw new Error('O Conta Azul não devolveu o próximo número de venda.')
   const date = today()
   const total = order.total_cents / 100
+  const free = order.payment_method === 'cupom'
   const pix = order.payment_method === 'pix'
+  // API docs (createvenda): composicao_de_valor accepts desconto {tipo: 'VALOR', valor} in reais, up to items + freight.
+  const discount = (items.reduce((sum, item) => sum + (item.discountCents ?? 0), 0) + (order.freight_discount_cents ?? 0)) / 100
   const sale = await request(token, 'POST', '/v1/venda', {
     id_cliente: clientId,
     numero,
@@ -150,14 +153,17 @@ export async function registerSale(order, env, tokenFor = contaAzulToken) {
       id: item.erpId, quantidade: item.quantity, valor: item.unitCents / 100,
       descricao: (item.option ? item.name + ' - ' + item.option : item.name) + (item.sku ? ' (SKU ' + item.sku + ')' : ''),
     })),
-    composicao_de_valor: { frete: (order.freight_cents ?? 0) / 100 },
+    composicao_de_valor: {
+      frete: (order.freight_cents ?? 0) / 100,
+      ...(discount > 0 && { desconto: { tipo: 'VALOR', valor: discount } }),
+    },
     condicao_pagamento: {
       opcao_condicao_pagamento: 'À vista',
-      tipo_pagamento: pix ? 'PIX_PAGAMENTO_INSTANTANEO' : 'CARTAO_CREDITO',
-      parcelas: [{ data_vencimento: date, valor: total, descricao: 'Mercado Pago ' + (order.payment_id ?? '') }],
+      tipo_pagamento: free ? 'OUTRO' : pix ? 'PIX_PAGAMENTO_INSTANTANEO' : 'CARTAO_CREDITO',
+      parcelas: [{ data_vencimento: date, valor: total, descricao: free ? 'Cupom' : 'Mercado Pago ' + (order.payment_id ?? '') }],
     },
-    observacoes: 'Pedido do Site da Usina ' + order.reference + ' · Mercado Pago ' + (order.payment_id ?? '') +
-      ' · Envio ' + (order.shipping_service ?? ''),
+    observacoes: 'Pedido do Site da Usina ' + order.reference + (free ? '' : ' · Mercado Pago ' + (order.payment_id ?? '')) +
+      (order.coupon_code ? ' · Cupom ' + order.coupon_code : '') + ' · Envio ' + (order.shipping_service ?? ''),
   })
   if (!sale?.id) throw new Error('O Conta Azul não devolveu o id da venda.')
   return { id: sale.id, numero: sale.numero ?? numero }

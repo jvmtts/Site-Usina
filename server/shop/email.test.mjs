@@ -24,6 +24,13 @@ test('e-mail de aprovação leva ao pagamento e escapa o que o cliente digitou',
   assert.equal(composeEmail({ ...order, kind: 'outro' }, env), null)
 })
 
+test('e-mail mostra a linha do cupom', () => {
+  const html = composeEmail({ ...order, coupon_code: 'SORTEIO-NATAL', discount_cents: 1000, freight_discount_cents: 0 }, env).html
+  assert.match(html, /Cupom SORTEIO-NATAL/)
+  assert.match(html, /−R\$\s10,00/)
+  assert.doesNotMatch(composeEmail(order, env).html, /Cupom/)
+})
+
 test('envia a fila uma vez por pedido e tipo, e marca falha para tentar de novo', async t => {
   const done = []
   const sent = []

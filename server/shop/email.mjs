@@ -28,12 +28,15 @@ function summary(order) {
     `white-space:nowrap">${money(item.unitCents * item.quantity)}</td></tr>`).join('')
   const freight = order.freight_cents == null ? '' : `<tr><td style="padding:8px 0">Frete ${escape(order.shipping_service ?? '')}</td>` +
     `<td style="padding:8px 0;text-align:right">${money(order.freight_cents)}</td></tr>`
+  const off = (order.discount_cents ?? 0) + (order.freight_discount_cents ?? 0)
+  const coupon = order.coupon_code && off > 0 ? `<tr><td style="padding:8px 0">Cupom ${escape(order.coupon_code)}</td>` +
+    `<td style="padding:8px 0;text-align:right;white-space:nowrap">−${money(off)}</td></tr>` : ''
   const address = order.shipping_address
   const place = address ? `<p style="margin:18px 0 0;color:#555;font-size:14px;line-height:1.5"><strong>Entrega:</strong> ` +
     `${escape(address.recipient)} · ${escape(address.street)}, ${escape(address.number)}` +
     `${address.complement ? ' · ' + escape(address.complement) : ''} · ${escape(address.district)} · ` +
     `${escape(address.city)}/${escape(address.state)}</p>` : ''
-  return `<table style="width:100%;border-collapse:collapse;font-size:14px">${rows}${freight}<tr><td style="padding:10px 0;` +
+  return `<table style="width:100%;border-collapse:collapse;font-size:14px">${rows}${freight}${coupon}<tr><td style="padding:10px 0;` +
     `font-weight:700">Total</td><td style="padding:10px 0;text-align:right;font-weight:700">${money(order.total_cents)}</td></tr>` +
     `</table>${place}`
 }
