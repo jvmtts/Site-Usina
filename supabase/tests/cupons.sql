@@ -25,7 +25,7 @@ declare
   order2 uuid := gen_random_uuid();
   order3 uuid := gen_random_uuid();
   order4 uuid := gen_random_uuid();
-  stock jsonb := '[{"erpId": "TESTE-CUPOM-ERP", "quantity": 1, "available": 99}]';
+  stock jsonb := '[{"erp_id": "TESTE-CUPOM-ERP", "quantity": 1, "available": 99}]';
   -- Produto de R$ 100,00 com 10% de desconto e frete de R$ 20,00: total R$ 110,00.
   details jsonb := '{"customerName": "Teste Cupom", "customerEmail": "cupom-a@teste.invalid", "customerCpf": "11111111111",
     "shippingAddress": {}, "shippingService": "PAC", "freightCents": 2000,
