@@ -238,13 +238,29 @@ begin
   select p_order, s.erp_id, s.quantity, now() + case when p_review then interval '3 days' else interval '35 minutes' end
   from jsonb_to_recordset(p_stock) as s(erp_id text, quantity integer);
   -- A retry of an order that was already cancelled must not hold a use again. The customer's held use on another
-  -- unpaid order moves here (if that order is paid anyway, shop_settle_order brings the use back and flags it).
+  -- unpaid order moves here and that order is cancelled as housekeeping would (if it is paid anyway,
+  -- shop_settle_order brings the use back and flags it).
   if chosen.id is not null and exists (
     select 1 from public.shop_orders o where o.id = p_order and o.status in ('pending', 'review')
   ) then
-    delete from shop_private.coupon_uses u using public.shop_orders o
-    where u.coupon_id = chosen.id and u.user_id = auth.uid() and u.state = 'held' and u.order_id <> p_order
-      and o.id = u.order_id and o.status in ('pending', 'review');
+    -- Order rows first, then uses: the same lock order as shop_settle_order.
+    perform 1 from public.shop_orders o
+    where o.status in ('pending', 'review') and o.id <> p_order and o.id in (
+      select u.order_id from shop_private.coupon_uses u
+      where u.coupon_id = chosen.id and u.user_id = auth.uid() and u.state = 'held')
+    order by o.id
+    for update;
+    with moved as (
+      delete from shop_private.coupon_uses u using public.shop_orders o
+      where u.coupon_id = chosen.id and u.user_id = auth.uid() and u.state = 'held' and u.order_id <> p_order
+        and o.id = u.order_id and o.status in ('pending', 'review')
+      returning u.order_id
+    ), closed as (
+      update public.shop_orders o set status = 'cancelled'
+      from moved where o.id = moved.order_id and o.status in ('pending', 'review')
+      returning o.id
+    )
+    delete from shop_private.stock_reservations r using closed where r.order_id = closed.id;
     insert into shop_private.coupon_uses (order_id, coupon_id, user_id, cpf, state)
     values (p_order, chosen.id, auth.uid(), p_details->>'customerCpf', 'held')
     on conflict (order_id) do nothing;

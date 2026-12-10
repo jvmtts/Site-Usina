@@ -55,6 +55,8 @@ begin
   perform public.shop_create_order(order3, 11000, checkout, details, stock, false, 'TESTE-UM');
   assert not exists (select 1 from shop_private.coupon_uses u where u.order_id = order1), 'uso não saiu do pedido 1';
   assert (select u.state from shop_private.coupon_uses u where u.order_id = order3) = 'held', 'uso não foi para o pedido 3';
+  assert (select o.status from public.shop_orders o where o.id = order1) = 'cancelled', 'pedido 1 não foi cancelado com a troca';
+  assert not exists (select 1 from shop_private.stock_reservations r where r.order_id = order1), 'reserva do pedido 1 ficou';
 
   -- Cliente B: o único uso está preso no pedido 3.
   perform set_config('request.jwt.claims', jsonb_build_object('sub', user_b, 'email', 'cupom-b@teste.invalid', 'role', 'authenticated')::text, true);
