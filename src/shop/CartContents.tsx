@@ -86,7 +86,8 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
     postalCode: shipping.selected ? postalCode : null, service: shipping.selected?.service ?? null,
   })
   const coupon = couponOn && couponCode && couponCheck?.key === couponKey(couponCode) ? couponCheck : undefined
-  const pendingCoupon = couponOn && couponCode && !coupon ? JSON.stringify([couponKey(couponCode), couponRequest(couponCode)]) : ''
+  // Winner coupons are bound to a CPF, so the preview waits for a valid one.
+  const pendingCoupon = couponOn && couponCode && cpfDigits && !coupon ?JSON.stringify([couponKey(couponCode), couponRequest(couponCode)]) : ''
   useEffect(() => {
     if (!pendingCoupon) return
     const [key, request] = JSON.parse(pendingCoupon)
@@ -271,7 +272,9 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
               {!onClose && eligible && (!review || address) && (
                 <CartShipping postalCode={postalCode} editable={!review} onPostalCode={setEstimateCep} shipping={shipping} />
               )}
-              {couponOn ? (
+              {couponOn && !review && !cpfDigits ? (
+                <p className="shop-coupon">Tem cupom? Aplique na revisão do pedido.</p>
+              ) : couponOn ? (
                 <CouponField key={couponCode} code={couponCode} result={applied} busy={couponBusy} error={couponError || coupon?.error || ''}
                   onApply={code => void changeCoupon(code)} onRemove={() => void changeCoupon(null)}
                   onRetry={coupon?.error && !coupon.refused ? () => setCouponCheck(undefined) : undefined} />

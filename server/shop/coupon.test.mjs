@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applyCoupon, mercadoPagoItems, normalizeCode } from './coupon.mjs'
+import { readAction } from './validation.mjs'
 
 test('carrinho 10% reparte pelas linhas e a sobra vai para a mais cara', () => {
   const lines = [{ key: 'a', productId: 'a', name: 'A', quantity: 1, unitCents: 10_001 }, { key: 'b', productId: 'b', name: 'B', quantity: 2, unitCents: 3_333 }]
@@ -46,4 +47,26 @@ test('normalizeCode', () => {
   assert.equal(normalizeCode('a_b'), null)
   assert.equal(normalizeCode('a'.repeat(31)), null)
   assert.equal(normalizeCode('a'.repeat(30)), 'A'.repeat(30))
+})
+test('sobra de centavos não passa do valor da linha e o Mercado Pago fecha o total', () => {
+  const lines = ['a', 'b', 'c'].map(key => ({ key, productId: key, name: key, quantity: 1, unitCents: 1_667 }))
+  const r = applyCoupon({ kind: 'cart', valueType: 'fixed', value: 5_000, productIds: [], includesShipping: false }, lines, 0)
+  assert.equal(Object.values(r.lineDiscounts).reduce((a, b) => a + b, 0), 5_000)
+  assert.ok(Object.values(r.lineDiscounts).every(c => c <= 1_667))
+  const items = mercadoPagoItems(lines.map(l => ({ title: l.key, quantity: 1, unitCents: 1_667, discountCents: r.lineDiscounts[l.key] ?? 0 })), { title: 'Frete', cents: 0 })
+  assert.equal(items.reduce((t, i) => t + Math.round(Number(i.unit_price) * 100) * i.quantity, 0), 1)
+})
+test('cupom de 100% zera todas as linhas', () => {
+  const lines = ['a', 'b', 'c'].map(key => ({ key, productId: key, name: key, quantity: 1, unitCents: 1_667 }))
+  const r = applyCoupon({ kind: 'cart', valueType: 'percent', value: 100, productIds: [], includesShipping: false }, lines, 0)
+  assert.deepEqual(r.lineDiscounts, { a: 1_667, b: 1_667, c: 1_667 })
+})
+test('checkout sem discount (bundle antigo) vale 0; inválido segue recusado', async () => {
+  const id = '11111111-1111-4111-8111-111111111111'
+  const base = { action: 'checkout', accountId: id, orderId: id, addressId: id, service: 'PAC', subtotal: 1000, freight: 500, postalCode: '02378120',
+    cpf: '529.982.247-25', phone: '(11) 96446-7000', lines: [{ productId: '7', optionId: null, quantity: 1 }] }
+  const read = body => readAction(new Request('http://x.test/api/loja', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }))
+  assert.equal((await read(base)).discount, 0)
+  await assert.rejects(read({ ...base, discount: -1 }))
+  await assert.rejects(read({ ...base, discount: 1.5 }))
 })

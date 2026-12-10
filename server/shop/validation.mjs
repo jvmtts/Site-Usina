@@ -155,7 +155,8 @@ export async function readAction(request) {
     case 'simulatePayment':
     case 'checkout': {
       // freight is the full freight; discount is the coupon's whole discount (products and freight) the browser expects.
-      const { lines, service, subtotal, freight, discount, postalCode } = payload
+      const { lines, service, subtotal, freight, postalCode } = payload
+      const discount = payload.discount ?? 0 // old browser bundles omit it
       if (!Array.isArray(lines) || !lines.length || lines.length > 40 ||
         !['PAC', 'SEDEX'].includes(service) ||
         !Number.isSafeInteger(subtotal) || subtotal <= 0 ||

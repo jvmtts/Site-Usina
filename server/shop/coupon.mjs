@@ -8,13 +8,15 @@ export function normalizeCode(text) {
 const amountOff = (coupon, base) =>
   Math.min(base, coupon.valueType === 'percent' ? Math.round(base * coupon.value / 100) : coupon.value)
 
-// Splits `total` across lines in proportion to their value (floor); the leftover goes to the priciest line.
+// Splits `total` across lines in proportion to their value (floor); leftover cents go one at a time
+// to the priciest lines that still have room, so no share ever exceeds its line.
 function spread(lines, total) {
   const values = lines.map(l => l.unitCents * l.quantity)
   const base = values.reduce((a, b) => a + b, 0)
   const parts = values.map(v => Math.floor(total * v / base))
-  const top = values.indexOf(Math.max(...values))
-  parts[top] += total - parts.reduce((a, b) => a + b, 0)
+  const order = values.map((_, i) => i).sort((a, b) => values[b] - values[a] || a - b)
+  let left = total - parts.reduce((a, b) => a + b, 0)
+  while (left > 0) for (const i of order) if (left > 0 && parts[i] < values[i]) { parts[i]++; left-- }
   return Object.fromEntries(lines.map((l, i) => [l.key, parts[i]]).filter(([, cents]) => cents > 0))
 }
 
