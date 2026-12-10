@@ -21,9 +21,10 @@ o cupom precisa ser fácil de usar no carrinho e impossível de abusar.
   3. **Frete grátis.**
 - Desconto em porcentagem ou valor fixo (R$) nos tipos Carrinho e Produtos.
 - Cada cupom tem um código que a equipe escolhe (`SORTEIO-NATAL`), um nome interno e um limite total de usos.
-- Cupom **preso ao ganhador**: a equipe informa o e-mail que o ganhador usa no site; o cupom só funciona na conta
-  logada com esse e-mail. *(Decidido: só e-mail. A conta não guarda CPF — ele é digitado a cada compra —, então
-  prender a CPF deixaria quem souber o CPF usar o cupom de qualquer conta.)*
+- Cupom **preso ao ganhador**: a equipe informa o e-mail e o CPF do ganhador. O cupom só funciona na conta logada
+  com esse e-mail **e** quando o CPF digitado na compra é o do ganhador. *(Decidido com a equipe: os dois juntos.
+  Só CPF seria fraco, porque a conta não guarda CPF e qualquer conta poderia digitá-lo; o e-mail exige a senha do
+  ganhador.)* Mensagem de recusa única para os dois casos: "Este cupom é de outra pessoa".
 - Cupom sem ganhador: cada cliente (conta e CPF) usa no máximo uma vez, além do limite total.
 - Validade opcional (início e fim).
 - O cliente aplica o cupom no carrinho e na revisão do pedido; o total é recalculado na hora e o cupom pode ser
@@ -79,7 +80,7 @@ Tabela `shop_private.coupons`:
 - `value_type`: `percent` | `fixed` e `value` (porcentagem 1–100 ou centavos); nulos em `shipping`,
 - `product_ids` (ids do catálogo público; vale para todas as variações do produto) — só em `products`,
 - `includes_shipping` — só em `products`,
-- `max_uses` (nulo = sem limite), `bound_email` (ganhador; nulo = cupom aberto),
+- `max_uses` (nulo = sem limite), `bound_email` e `bound_cpf` (ganhador; os dois juntos, ou os dois nulos = cupom aberto),
 - `starts_at`, `ends_at` (nulos = sem data), `active`, `created_at`, `created_by` (usuário do Portal).
 
 Tabela `shop_private.coupon_uses`: `coupon_id`, `order_id`, `user_id`, `cpf`, `state` (`held` | `used`).
@@ -150,11 +151,11 @@ Nova página no menu do Portal, ao lado de Pedidos da loja, só para administrad
 
 - **Lista em cards**, um por cupom: código grande, nome, tipo com ícone (carrinho, etiqueta, caminhão), valor
   ("10% no carrinho", "100% + frete em Colete Hydro Citrus", "Frete grátis"), selo de situação (Ativo, Agendado,
-  Expirado, Esgotado, Desativado), barra de usos "3 de 10", ganhador (e-mail mascarado) e validade.
+  Expirado, Esgotado, Desativado), barra de usos "3 de 10", ganhador (e-mail e CPF mascarados) e validade.
   Filtros por situação e busca por código ou nome.
 - **Criar cupom:** painel em etapas curtas: (1) tipo, com três cartões grandes para escolher; (2) desconto
   (porcentagem ou R$) e, no tipo Produtos, seletor de produtos com busca e foto, vindo do catálogo publicado,
-  e a opção "inclui o frete"; (3) quem usa: aberto (limite total) ou preso ao ganhador (e-mail);
+  e a opção "inclui o frete"; (3) quem usa: aberto (limite total) ou preso ao ganhador (e-mail e CPF, ambos obrigatórios);
   (4) validade. Pré-visualização ao vivo do card enquanto preenche. Botão "Gerar código" sugere um código
   aleatório legível (ex.: `SORTEIO-7KX2`).
 - **Desativar/reativar** em vez de excluir quando já houve uso (o histórico do pedido continua apontando para o
