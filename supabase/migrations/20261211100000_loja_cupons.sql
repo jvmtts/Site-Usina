@@ -241,6 +241,7 @@ begin
   -- from Meus pedidos once the team approves it.
   if p_review then
     perform shop_private.clear_bought_lines(auth.uid(), p_details->'items');
+    delete from public.shop_cart_coupon where user_id = auth.uid();
   end if;
   return saved_reference;
 end;
@@ -267,6 +268,7 @@ begin
   update shop_private.coupon_uses set state = 'used' where order_id = p_order;
   update shop_private.stock_reservations set expires_at = null where order_id = p_order;
   perform shop_private.clear_bought_lines(saved.user_id, saved.items);
+  delete from public.shop_cart_coupon where user_id = saved.user_id;
   return 'paid';
 end;
 $$;
@@ -317,6 +319,7 @@ begin
   update public.shop_orders set status = p_status, payment_id = p_payment_id where id = p_order;
   if p_status = 'paid' then
     perform shop_private.clear_bought_lines(saved.user_id, saved.items);
+    delete from public.shop_cart_coupon where user_id = saved.user_id;
     -- A late approval has no hold left; the Conta Azul sale still lowers the stock.
     update shop_private.stock_reservations set expires_at = null where order_id = p_order;
     update shop_private.coupon_uses set state = 'used' where order_id = p_order;
@@ -364,14 +367,53 @@ begin
   )
   delete from shop_private.stock_reservations r using stale where r.order_id = stale.id;
 
+  -- Free orders never reach Mercado Pago; one still missing its Conta Azul sale comes back as 'CUPOM:<order id>'.
   return query
-    select o.payment_id from public.shop_orders o
+    (select o.payment_id from public.shop_orders o
     where o.payment_id like 'ORD%' and o.reference like 'US-%' and o.created_at > now() - interval '9 days'
       and (o.status = 'pending' or (o.status <> 'cancelled' and o.erp_sale_id is null))
     order by o.created_at
-    limit 20;
+    limit 20)
+    union all
+    (select 'CUPOM:' || o.id from public.shop_orders o
+    where o.payment_id = 'CUPOM' and o.reference like 'US-%' and o.created_at > now() - interval '9 days'
+      and o.status <> 'cancelled' and o.erp_sale_id is null
+    order by o.created_at
+    limit 20);
 end;
 $$;
+
+-- E-mails show the coupon line.
+drop function public.shop_email_batch(text);
+create function public.shop_email_batch(p_token text)
+returns table (
+  id bigint, kind text, reference text, customer_name text, customer_email text, total_cents integer,
+  freight_cents integer, shipping_service text, shipping_address jsonb, items jsonb, tracking_code text,
+  coupon_code text, discount_cents integer, freight_discount_cents integer
+)
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform shop_private.check_checkout_token(p_token);
+  return query
+    with picked as (
+      select e.id from shop_private.email_outbox e
+      where e.sent_at is null and e.attempts < 5 and e.created_at > now() - interval '3 days'
+        and (e.claimed_at is null or e.claimed_at < now() - interval '10 minutes')
+      order by e.created_at
+      limit 20
+      for update skip locked
+    ), claimed as (
+      update shop_private.email_outbox e set claimed_at = now() from picked where e.id = picked.id
+      returning e.id, e.kind, e.order_id
+    )
+    select c.id, c.kind, o.reference, o.customer_name, o.customer_email, o.total_cents, o.freight_cents,
+      o.shipping_service, o.shipping_address, o.items, o.tracking_code,
+      o.coupon_code, o.discount_cents, o.freight_discount_cents
+    from claimed c join public.shop_orders o on o.id = c.order_id;
+end;
+$$;
+revoke all on function public.shop_email_batch(text) from public, anon, authenticated;
+grant execute on function public.shop_email_batch(text) to anon;
 
 -- The Portal also shows the coupon of each order.
 drop function public.shop_portal_orders(text, text, text, timestamptz, uuid);

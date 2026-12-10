@@ -113,7 +113,13 @@ begin
     details || '{"couponCode": "GANHADOR-TESTE", "discountCents": 10000, "freightDiscountCents": 2000,
       "items": [{"productId": "teste-cupom", "optionId": "", "quantity": 1, "unitCents": 10000, "discountCents": 10000}]}',
     stock, false, 'GANHADOR-TESTE');
+  insert into public.shop_cart_coupon (user_id, code) values (user_a, 'GANHADOR-TESTE');
   outcome := public.shop_confirm_free_order(checkout, order4);
+  assert not exists (select 1 from public.shop_cart_coupon k where k.user_id = user_a), 'cupom do carrinho ficou';
+  assert exists (select 1 from public.shop_checkout_housekeeping(checkout) h where h.payment_id = 'CUPOM:' || order4),
+    'pedido grátis sem venda não volta na conferência agendada';
+  assert (select e.coupon_code from public.shop_email_batch(checkout) e where e.reference = 'US-' || upper(left(replace(order4::text, '-', ''), 10)))
+    = 'GANHADOR-TESTE', 'e-mail sem o cupom';
   assert outcome = 'paid', outcome;
   assert (select o.payment_id from public.shop_orders o where o.id = order4) = 'CUPOM', 'pedido grátis sem CUPOM';
   assert (select u.state from shop_private.coupon_uses u where u.order_id = order4) = 'used', 'uso do pedido grátis não virou used';
