@@ -20,6 +20,41 @@ function parcelFor(data, name) {
   return { weightKg, lengthCm, widthCm, heightCm }
 }
 
+// Boxes the team ships carts in: { lengthCm, widthCm, heightCm, weightKg (empty box) }.
+// shortcut: no real boxes yet, so every cart box is estimated; add the team's boxes here when they send the sizes.
+export const shippingBoxes = []
+const volumeOf = parcel => parcel.lengthCm * parcel.widthCm * parcel.heightCm
+const sortedSides = parcel => [parcel.lengthCm, parcel.widthCm, parcel.heightCm].sort((left, right) => right - left)
+const grams = kg => Math.round(kg * 1000) / 1000
+
+// One parcel for a group of units: the smallest real box that holds them, else a box stacked on the
+// footprint of the largest unit. Undefined when the group breaks the Correios limits.
+function boxFor(units, boxes) {
+  if (units.length === 1) return units[0]
+  const weightKg = units.reduce((total, unit) => total + unit.weightKg, 0)
+  const volume = Math.round(units.reduce((total, unit) => total + volumeOf(unit), 0) * 1.1) // room to pack
+  const largest = [0, 1, 2].map(side => Math.max(...units.map(unit => sortedSides(unit)[side])))
+  const real = boxes.map(box => ({ ...box, sides: sortedSides(box) }))
+    .filter(box => box.sides.every((side, index) => side >= largest[index]) && volumeOf(box) >= volume &&
+      weightKg + (box.weightKg ?? 0) <= 30)
+    .sort((left, right) => volumeOf(left) - volumeOf(right))[0]
+  const [lengthCm, widthCm, heightCm] = real?.sides ??
+    sortedSides({ lengthCm: largest[0], widthCm: largest[1], heightCm: Math.max(largest[2], Math.ceil(volume / (largest[0] * largest[1]))) })
+  const parcel = { weightKg: grams(weightKg + (real?.weightKg ?? 0)), lengthCm, widthCm, heightCm }
+  return parcel.weightKg <= 30 && lengthCm <= 100 && lengthCm + widthCm + heightCm <= 200 ? parcel : undefined
+}
+
+// A cart ships together: pack its units into as few parcels as fit, largest units first.
+export function packCart(units, boxes = shippingBoxes) {
+  const groups = []
+  for (const unit of [...units].sort((left, right) => volumeOf(right) - volumeOf(left))) {
+    const group = groups.find(members => boxFor([...members, unit], boxes))
+    if (group) group.push(unit)
+    else groups.push([unit])
+  }
+  return groups.map(members => boxFor(members, boxes))
+}
+
 export async function handleShipping(request, env = process.env, quote = quoteCorreios,
   loadCatalog = () => publicCatalog(storage(env))) {
   try {
@@ -52,8 +87,7 @@ export async function handleShipping(request, env = process.env, quote = quoteCo
     const catalog = await loadCatalog()
     if (!catalog) throw new ShopError(503, 'O catálogo está temporariamente indisponível. Tente novamente.')
     const overrides = JSON.parse(env.LOJA_FRETE_EMBALAGENS || '{}')
-    const parcels = new Map()
-    let volumes = 0
+    const units = []
     let reference = false
     for (const line of lines) {
       const { product, option, inStock, availableQuantity } = resolveCartItem(catalog.products, line.productId, line.optionId)
@@ -65,10 +99,16 @@ export async function handleShipping(request, env = process.env, quote = quoteCo
       const label = option ? product.nome + ' (' + option.label + ')' : product.nome
       const parcel = parcelFor(data, label)
       reference ||= Boolean(data.reference)
+      for (let unit = 0; unit < line.quantity; unit++) units.push(parcel)
+    }
+    if (units.length > 200) throw new ShopError(422, 'Para esta quantidade de itens, fale com a Usina para combinar o frete.')
+    const packed = packCart(units)
+    const volumes = packed.length
+    // Identical boxes are quoted once and multiplied.
+    const parcels = new Map()
+    for (const parcel of packed) {
       const key = JSON.stringify(parcel)
-      const quantity = (parcels.get(key)?.quantity ?? 0) + line.quantity
-      parcels.set(key, { parcel, quantity })
-      volumes += line.quantity
+      parcels.set(key, { parcel, quantity: (parcels.get(key)?.quantity ?? 0) + 1 })
     }
     if (parcels.size > 6) throw new ShopError(422, 'O frete está indisponível para esta combinação de volumes.')
 

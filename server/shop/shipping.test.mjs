@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { parseCorreios } from './correios.mjs'
-import { handleShipping } from './shipping.mjs'
+import { handleShipping, packCart } from './shipping.mjs'
 
 const origin = 'http://localhost:5179'
 const key = 'colete/ice'
@@ -20,7 +20,7 @@ function request(lines = [line], postalCode = '02378-120', requestOrigin = origi
   })
 }
 
-test('cota PAC e SEDEX e soma volumes sem duplicar a consulta', async () => {
+test('duas unidades vão numa caixa só e são cotadas uma vez', async () => {
   const calls = []
   const response = await handleShipping(request([{ ...line, quantity: 2 }]), env, async (cep, parcel) => {
     calls.push({ cep, parcel })
@@ -30,13 +30,13 @@ test('cota PAC e SEDEX e soma volumes sem duplicar a consulta', async () => {
     ]
   }, loadCatalog)
   assert.equal(response.status, 200)
-  assert.deepEqual(calls, [{ cep: '02378120', parcel: box }])
+  assert.deepEqual(calls, [{ cep: '02378120', parcel: { weightKg: 2, lengthCm: 35, widthCm: 33, heightCm: 25 } }])
   assert.deepEqual(await response.json(), {
     postalCode: '02378120',
-    volumes: 2,
+    volumes: 1,
     options: [
-      { service: 'PAC', amountCents: 5160, businessDays: 5 },
-      { service: 'SEDEX', amountCents: 5520, businessDays: 1 },
+      { service: 'PAC', amountCents: 2580, businessDays: 5 },
+      { service: 'SEDEX', amountCents: 2760, businessDays: 1 },
     ],
   })
 })
@@ -83,9 +83,24 @@ test('usa o peso bruto e as medidas da variação escolhida no catálogo', async
     line, { productId: 'coleto-antigo', optionId: 'ice-eg', quantity: 1 },
   ]), {}, carrier, catalog)
   assert.equal(response.status, 200)
-  assert.deepEqual(calls, [{ cep: '02378120', parcel: box }, { cep: '02378120', parcel: large }])
-  assert.equal((await response.json()).options[0].amountCents, 5160)
+  // Both vests ship in one box on the footprint of the larger one.
+  assert.deepEqual(calls, [{ cep: '02378120', parcel: { weightKg: 2.6, lengthCm: 50, widthCm: 40, heightCm: 24 } }])
+  assert.equal((await response.json()).options[0].amountCents, 2580)
   const missing = await handleShipping(request([{ ...line, optionId: 'ice-m' }]), {}, carrier, catalog)
   assert.equal(missing.status, 422)
-  assert.equal(calls.length, 2)
+  assert.equal(calls.length, 1)
+})
+
+test('o carrinho usa a menor caixa real que comporta tudo e divide acima do limite dos Correios', () => {
+  const shirt = { weightKg: 0.35, lengthCm: 30, widthCm: 25, heightCm: 10 }
+  const boxes = [
+    { lengthCm: 60, widthCm: 40, heightCm: 40, weightKg: 0.8 },
+    { lengthCm: 40, widthCm: 30, heightCm: 30, weightKg: 0.4 },
+  ]
+  assert.deepEqual(packCart([shirt, shirt, shirt], boxes), [{ weightKg: 1.45, lengthCm: 40, widthCm: 30, heightCm: 30 }])
+  assert.deepEqual(packCart([shirt]), [shirt])
+  const heavy = { weightKg: 12, lengthCm: 40, widthCm: 30, heightCm: 20 }
+  const packed = packCart([heavy, heavy, heavy])
+  assert.equal(packed.length, 2)
+  assert.ok(packed.every(parcel => parcel.weightKg <= 30 && parcel.lengthCm + parcel.widthCm + parcel.heightCm <= 200))
 })

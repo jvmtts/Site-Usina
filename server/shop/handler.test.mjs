@@ -258,7 +258,7 @@ test('only the configured tester can save a simulated order with server-confirme
   assert.equal((await account.json()).canSimulatePayment, undefined)
   const payload = {
     action: 'simulatePayment', accountId: subject, addressId, orderId, service: 'SEDEX',
-    subtotal: 18000, freight: 2200, postalCode: '02378120', cpf: '529.982.247-25', phone: '(11) 96446-7000',
+    subtotal: 18000, freight: 1100, postalCode: '02378120', cpf: '529.982.247-25', phone: '(11) 96446-7000',
     lines: [{ productId: '7', optionId: null, quantity: 2 }],
   }
   const submit = (data = payload, settings = env, headers = { Cookie }) => handleShop(new Request(origin + '/api/loja', {
@@ -282,9 +282,9 @@ test('only the configured tester can save a simulated order with server-confirme
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), { ok: true, reference })
   assert.deepEqual(writes, [{
-    p_order: orderId, p_total: 20200, p_token: secret,
+    p_order: orderId, p_total: 19100, p_token: secret,
     p_details: {
-      customerName: 'Ana Souza', customerEmail: email, customerCpf: '52998224725', shippingService: 'SEDEX', freightCents: 2200,
+      customerName: 'Ana Souza', customerEmail: email, customerCpf: '52998224725', shippingService: 'SEDEX', freightCents: 1100,
       shippingAddress: {
         recipient: 'Ana Souza', postalCode: '02378120', street: 'Rua Guapeu', number: '39', complement: '',
         district: 'Jardim', city: 'São Paulo', state: 'SP', phone: '11964467000',
