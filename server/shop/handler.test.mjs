@@ -108,7 +108,7 @@ test('secure cookie sessions authorize database requests and expose only account
   assert.deepEqual(await response.json(), {
     enabled: true, cpf: null, phone: null, user: { id: subject, email }, cart: [{ productId: '7', optionId: null, quantity: 2, snapshot }],
     favorites: [], couponCode: null, addresses: [], orders: [
-      { id: 'pedido-1', reference: 'US-1', status: 'shipped', createdAt: '2026-11-01T10:00:00Z', total: 13990, trackingCode: null, approvedAt: null },
+      { id: 'pedido-1', reference: 'US-1', status: 'shipped', createdAt: '2026-11-01T10:00:00Z', total: 13990, trackingCode: null, approvedAt: null, couponCode: null, discount: 0 },
     ],
   })
 

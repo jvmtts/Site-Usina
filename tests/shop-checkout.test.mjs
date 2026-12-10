@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addressForDelivery, reusableShipping } from '../src/shop/checkout.ts'
+import { addressForDelivery, cartTotals, reusableShipping } from '../src/shop/checkout.ts'
 import { correiosObjectCode } from '../src/shop/order-tracking.ts'
 
 const quoted = {
@@ -32,4 +32,13 @@ test('envia para os Correios apenas códigos de objeto no formato aceito', () =>
   assert.equal(correiosObjectCode(' aa 123 456 785 br '), 'AA123456785BR')
   assert.equal(correiosObjectCode('cpf ou observação'), null)
   assert.equal(correiosObjectCode(undefined), null)
+})
+
+test('total do carrinho desconta o cupom e a análise usa o total já com desconto', () => {
+  const half = { code: 'METADE', discountCents: 200_000, productsDiscountCents: 200_000, freightDiscountCents: 0 }
+  assert.deepEqual(cartTotals({ subtotal: 400_000, freight: 2000 }), { discount: 0, total: 402_000, needsReview: true })
+  assert.deepEqual(cartTotals({ subtotal: 400_000, freight: 2000, coupon: half }), { discount: 200_000, total: 202_000, needsReview: false })
+  assert.deepEqual(cartTotals({ subtotal: 9000, freight: undefined, coupon: null }), { discount: 0, total: 9000, needsReview: false })
+  const free = { code: 'TUDO', discountCents: 11_000, productsDiscountCents: 9000, freightDiscountCents: 2000 }
+  assert.deepEqual(cartTotals({ subtotal: 9000, freight: 2000, coupon: free }), { discount: 11_000, total: 0, needsReview: false })
 })

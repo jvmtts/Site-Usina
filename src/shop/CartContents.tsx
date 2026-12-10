@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ArrowRight, ImageOff, MapPin, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
 import { useCatalog } from '../catalog/catalogContext'
@@ -6,8 +6,9 @@ import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { describeCartLine, quantityLimit, stockQuantityLabel } from './cart'
 import { cleanCpf, cleanPhone, formatCpf, formatPhone } from './cpf.mjs'
 import { CartShipping, useShipping } from './CartShipping'
-import { addressForDelivery, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft, reviewAboveCents } from './checkout'
-import type { ShippingDraft } from './checkout'
+import { addressForDelivery, cartTotals, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft } from './checkout'
+import type { CouponPreview, ShippingDraft } from './checkout'
+import { CouponField } from './CouponField'
 import DispatchNotice from './DispatchNotice'
 import { company } from '../config/company'
 import { useShop } from './ShopProvider'
@@ -38,7 +39,8 @@ function CartImage({ image, soldOut }: { image?: string; soldOut: boolean }) {
 export function CartContents({ review = false, onClose, only }: { review?: boolean; onClose?: () => void; only?: string }) {
   const { reviewPath, loginPath, addressesPath } = checkoutPaths(only)
   const { products, status } = useCatalog()
-  const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses, action, canPay, cpf: savedCpf, phone: savedPhone } = useShop()
+  const { lines, ready, user, syncingCart, accountError, retryAccount, setLine, addresses, action, canPay, cpf: savedCpf, phone: savedPhone,
+    couponCode = null } = useShop()
   const [cpf, setCpf] = useState<string>()
   const cpfValue = cpf ?? formatCpf(savedCpf)
   const cpfDigits = cleanCpf(cpfValue)
@@ -72,14 +74,58 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
   }, [])
   const shipping = useShipping(postalCode, buyableLines, eligible && !onClose && ready, cartKey, draft, rememberShipping)
   const freight = shipping.selected?.amountCents
-  const needsReview = freight !== undefined && subtotal + freight > reviewAboveCents
 
-  const canCheckout = eligible && user && address && shipping.selected && cpfDigits && phoneDigits
+  // The coupon preview belongs to one cart, CPF and chosen shipping; any change asks the server again.
+  const [couponCheck, setCouponCheck] = useState<{ key: string; result?: CouponPreview; error?: string }>()
+  const [couponBusy, setCouponBusy] = useState(false)
+  const [couponError, setCouponError] = useState('')
+  const couponOn = Boolean(user && eligible && !onClose && (!review || address))
+  const couponKey = (code: string) => JSON.stringify([code, cartKey, cpfDigits, shipping.selected ? [postalCode, shipping.selected.service, freight] : null])
+  const couponRequest = (code: string | null) => ({
+    action: 'coupon', accountId: user?.id, code, cpf: cpfDigits, lines: buyableLines,
+    postalCode: shipping.selected ? postalCode : null, service: shipping.selected?.service ?? null,
+  })
+  const coupon = couponOn && couponCode && couponCheck?.key === couponKey(couponCode) ? couponCheck : undefined
+  const pendingCoupon = couponOn && couponCode && !coupon ? JSON.stringify([couponKey(couponCode), couponRequest(couponCode)]) : ''
+  useEffect(() => {
+    if (!pendingCoupon) return
+    const [key, request] = JSON.parse(pendingCoupon)
+    let live = true
+    const timer = window.setTimeout(() => {
+      action(request).then(
+        result => { if (live) setCouponCheck({ key, result: result as CouponPreview }) },
+        failure => { if (live) setCouponCheck({ key, error: failure instanceof Error ? failure.message : 'Não foi possível conferir o cupom.' }) },
+      )
+    }, 300)
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+    }
+  }, [pendingCoupon, action])
+
+  async function changeCoupon(code: string | null) {
+    setCouponBusy(true)
+    setCouponError('')
+    try {
+      const result = await action(couponRequest(code))
+      if (result.code) setCouponCheck({ key: couponKey(result.code), result: result as CouponPreview })
+    } catch (failure) {
+      setCouponError(failure instanceof Error ? failure.message : 'Não foi possível aplicar o cupom.')
+    } finally {
+      setCouponBusy(false)
+    }
+  }
+
+  const applied = coupon?.result
+  const { discount, total, needsReview } = cartTotals({ subtotal, freight, coupon: applied })
+  const free = freight !== undefined && total === 0
+
+  const canCheckout = eligible && user && address && shipping.selected && cpfDigits && phoneDigits && (!couponCode || coupon) && !couponBusy
 
   async function checkout() {
     if (!canCheckout || simulationInFlight.current) return
     const { service, amountCents } = shipping.selected!
-    const key = JSON.stringify([user!.id, address!.id, postalCode, cartKey, subtotal, service, amountCents, cpfDigits, phoneDigits])
+    const key = JSON.stringify([user!.id, address!.id, postalCode, cartKey, subtotal, service, amountCents, cpfDigits, phoneDigits, applied?.code, discount])
     simulationInFlight.current = true
     setSimulating(true)
     setError('')
@@ -91,10 +137,15 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
       const result = await action({
         action: 'checkout', accountId: user!.id, addressId: address!.id, orderId: simulation.current.orderId,
         lines: buyableLines, postalCode, subtotal, service, freight: amountCents, cpf: cpfDigits, phone: phoneDigits,
+        discount, couponCode: applied?.code ?? null,
       })
       if (!result.reference) throw new Error('Não foi possível confirmar o pedido. Tente novamente.')
       if (result.review) {
         navigate('/conta/pedidos', { state: { reviewReference: result.reference } })
+        return
+      }
+      if (result.paid) {
+        navigate('/conta/pedidos', { state: { confirmedReference: result.reference } })
         return
       }
       if (!result.redirectTo?.startsWith('https://')) throw new Error('Não foi possível abrir o pagamento. Tente novamente.')
@@ -217,10 +268,21 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
               {!onClose && eligible && (!review || address) && (
                 <CartShipping postalCode={postalCode} editable={!review} onPostalCode={setEstimateCep} shipping={shipping} />
               )}
+              {!onClose && eligible && (user ? (
+                <CouponField key={couponCode} code={couponCode} result={applied} busy={couponBusy} error={couponError || coupon?.error || ''}
+                  onApply={code => void changeCoupon(code)} onRemove={() => void changeCoupon(null)} />
+              ) : <p className="shop-coupon"><Link className="shop-coupon-login" to={loginPath}>Entre para usar um cupom</Link></p>)}
               <dl>
                 <div><dt>Subtotal</dt><dd>{eligible ? formatCatalogPrice(subtotal / 100) : '—'}</dd></div>
                 {!onClose && <div><dt>Frete</dt><dd>{freight === undefined ? 'A calcular' : formatCatalogPrice(freight / 100)}</dd></div>}
-                {freight !== undefined && <div className="shop-cart-total"><dt>Total estimado</dt><dd>{formatCatalogPrice((subtotal + freight) / 100)}</dd></div>}
+                {applied && (applied.productsDiscountCents > 0 || !applied.freightDiscountCents) && (
+                  <div className="shop-cart-discount"><dt>Cupom {applied.code}</dt>
+                    <dd>{applied.productsDiscountCents > 0 ? '−' + formatCatalogPrice(applied.productsDiscountCents / 100) : 'Frete grátis'}</dd></div>
+                )}
+                {applied && applied.freightDiscountCents > 0 && (
+                  <div className="shop-cart-discount"><dt>Frete grátis</dt><dd>−{formatCatalogPrice(applied.freightDiscountCents / 100)}</dd></div>
+                )}
+                {freight !== undefined && <div className="shop-cart-total"><dt>Total estimado</dt><dd>{formatCatalogPrice(total / 100)}</dd></div>}
               </dl>
               {eligible && <DispatchNotice />}
               {review ? (
@@ -240,19 +302,21 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
                     </label>
                     <button className="shop-button shop-button-primary" type="button" aria-describedby="shop-simulation-note"
                       disabled={!canCheckout || simulating} onClick={() => void checkout()}>
-                      {simulating ? (needsReview ? 'Enviando pedido…' : 'Abrindo pagamento…')
-                        : needsReview ? 'Enviar pedido para análise' : 'Pagar com Mercado Pago'}
+                      {simulating ? (needsReview ? 'Enviando pedido…' : free ? 'Confirmando pedido…' : 'Abrindo pagamento…')
+                        : needsReview ? 'Enviar pedido para análise' : free ? 'Confirmar pedido' : 'Pagar com Mercado Pago'}
                       <ArrowRight size={18} aria-hidden="true" />
                     </button>
                     <p id="shop-simulation-note" className="shop-summary-note" role="status">
                       {!address ? 'Escolha um endereço de entrega.' : !shipping.selected ? 'Selecione o frete para continuar.'
                         : !cpfDigits ? (cpfValue.length === 14 ? 'Confira o CPF: os números não conferem.' : 'Informe o CPF para emitir a nota fiscal.')
                           : !phoneDigits ? (phoneValue.length >= 14 ? 'Confira o celular: use o DDD e o número.' : 'Informe um celular para falarmos sobre a entrega.')
+                          : couponCode && !coupon ? 'Conferindo o cupom…'
                           : needsReview ? 'Pedidos acima de R$ 3.000 passam por uma conferência da nossa equipe. Entramos em contato e, depois da aprovação, você paga em Meus pedidos.'
+                            : free ? 'O cupom cobre o valor total: o pedido é confirmado sem pagamento.'
                             : 'Pix ou cartão em até 3x sem juros, no ambiente seguro do Mercado Pago.'}
                     </p>
                     <p className="shop-summary-note shop-summary-terms">
-                      Ao {needsReview ? 'enviar o pedido' : 'pagar'}, você concorda com os <Link to="/termos-de-compra">Termos de compra</Link> e
+                      Ao {needsReview ? 'enviar o pedido' : free ? 'confirmar o pedido' : 'pagar'}, você concorda com os <Link to="/termos-de-compra">Termos de compra</Link> e
                       a <Link to="/trocas-e-devolucoes">Política de trocas</Link>.
                     </p>
                   </>
@@ -265,6 +329,7 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
                           (line.snapshot?.variant ? ` (${line.snapshot.variant})` : '')),
                         `Subtotal: ${formatCatalogPrice(subtotal / 100)}`,
                         ...(shipping.selected ? [`Frete ${shipping.selected.service}: ${formatCatalogPrice(shipping.selected.amountCents / 100)}`] : []),
+                        ...(applied ? [`Cupom ${applied.code}: −${formatCatalogPrice(discount / 100)}`] : []),
                         ...(address ? [`Entrega: CEP ${formatPostalCode(address.postalCode)}`] : []),
                       ].join('\n'))}>
                       Finalizar pelo WhatsApp

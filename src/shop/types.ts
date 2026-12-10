@@ -34,6 +34,9 @@ export type Order = {
   trackingCode?: string | null
   // Set when the team approved an order that was in review: the customer can pay it.
   approvedAt?: string | null
+  couponCode?: string | null
+  // Whole coupon discount (products and freight), in cents.
+  discount?: number
 }
 
 export type ShopAccount = {
@@ -42,6 +45,8 @@ export type ShopAccount = {
   canPay?: boolean
   cpf?: string | null
   phone?: string | null
+  // Coupon kept with the account's cart (shop_cart_coupon).
+  couponCode?: string | null
   user: Customer | null
   cart: CartLine[]
   favorites: string[]

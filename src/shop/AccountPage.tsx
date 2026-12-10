@@ -424,6 +424,7 @@ function Orders() {
   const { state } = useLocation()
   const reviewOrder = orders.find(order => order.reference === state?.reviewReference && order.status === 'review')
   const testOrder = orders.find(order => order.reference === state?.simulatedReference && order.reference.startsWith('TESTE-'))
+  const confirmedOrder = orders.find(order => order.reference === state?.confirmedReference)
 
   useEffect(() => { void retryAccount() }, [retryAccount])
 
@@ -439,6 +440,7 @@ function Orders() {
   return (
     <>
       {testOrder && <AccountFeedback error="" message={'Pedido ' + testOrder.reference + ' criado. Nenhuma cobrança foi realizada.'} />}
+      {confirmedOrder && <AccountFeedback error="" message={'Pedido confirmado: ' + confirmedOrder.reference + '. O cupom cobriu o valor total.'} />}
       {reviewOrder && <AccountFeedback error="" message={'Pedido ' + reviewOrder.reference + ' enviado para análise. Nenhuma cobrança foi feita ainda.'} />}
       <div className="account-order-toolbar">
         <button className="account-text-action" type="button" disabled={pending} onClick={() => void run(retryAccount)}>
@@ -457,6 +459,8 @@ function Orders() {
               </div>
               <div className="account-order-summary">
                 <strong>{currency.format(order.total / 100)}</strong>
+                {order.couponCode && <small className="account-order-coupon">Cupom {order.couponCode}
+                  {order.discount ? ' · −' + currency.format(order.discount / 100) : ''}</small>}
                 <span data-status={order.status === 'pending' && order.approvedAt ? 'approved' : order.status}>
                   {order.status === 'pending' && order.approvedAt ? 'Aprovado · aguardando pagamento' : orderStatus[order.status] ?? 'Status em atualização'}
                 </span>

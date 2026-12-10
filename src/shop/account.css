@@ -679,6 +679,12 @@
   text-align: right;
 }
 
+.account-order-coupon {
+  color: #2f6b45;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
 .account-order-summary span {
   padding: .14rem .48rem;
   border-radius: 3px;

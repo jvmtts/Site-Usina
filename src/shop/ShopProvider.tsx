@@ -3,9 +3,11 @@ import { cartStorageKey, describeCartLine, lineKey, readCart, stockQuantityLabel
 import { useCatalog } from '../catalog/catalogContext'
 import { saveErpThumbnail } from './cart-photo'
 import { saveShippingDraft } from './checkout'
+import type { CouponPreview } from './checkout'
 import type { CartLine, ShopAccount } from './types'
 
-type ActionResult = { ok: true; needsConfirmation?: boolean; redirectTo?: string; reference?: string; review?: boolean }
+type ActionResult = { ok: true; needsConfirmation?: boolean; redirectTo?: string; reference?: string; review?: boolean; paid?: boolean }
+  & Partial<Omit<CouponPreview, 'code'>> & { code?: string | null }
 type Action = Record<string, unknown>
 
 type ShopState = ShopAccount & {
@@ -137,10 +139,18 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', onStorage)
   }, [retryAccount])
 
-  const action = (data: Action) => enqueue(async () => {
+  // Stable, so the cart can re-check the coupon from an effect.
+  const action = useCallback((data: Action) => enqueue(async () => {
     const result = await api<ActionResult>(accountChanges.has(String(data.action))
       ? { ...data, accountId: current.current.account.user?.id } : data)
     if (data.action === 'google') return result
+    if (data.action === 'coupon') {
+      // The server saved (or removed) the code; nothing else in the account changed.
+      const next = { ...current.current.account, couponCode: result.code ?? null }
+      current.current.account = next
+      setAccount(next)
+      return result
+    }
     if (data.action === 'login' || data.action === 'logout' || data.action === 'confirm' ||
       (data.action === 'signup' && !result.needsConfirmation)) {
       try { window.localStorage.setItem(accountEventKey, window.crypto.randomUUID()) } catch {}
@@ -158,7 +168,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       }
     }
     return result
-  })
+  }), [enqueue, refresh])
 
   async function changeLine(line: CartLine) {
     const state = current.current

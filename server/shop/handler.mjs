@@ -111,7 +111,7 @@ async function accountSnapshot(client, user) {
     client.from('shop_favorites').select('product_id').order('created_at', { ascending: false }),
     client.from('shop_addresses').select('id,label,recipient,postal_code,street,number,complement,district,city,state,is_default')
       .order('is_default', { ascending: false }).order('created_at'),
-    client.from('shop_orders').select('id,reference,status,created_at,total_cents,tracking_code,customer_cpf,approved_at,phone:shipping_address->>phone')
+    client.from('shop_orders').select('id,reference,status,created_at,total_cents,tracking_code,customer_cpf,approved_at,coupon_code,discount_cents,freight_discount_cents,phone:shipping_address->>phone')
       .order('created_at', { ascending: false }).limit(100),
     client.from('shop_cart_coupon').select('code').maybeSingle(),
   ])
@@ -129,8 +129,10 @@ async function accountSnapshot(client, user) {
     // Not rows(): a failed read only drops the saved coupon, the account still loads.
     couponCode: coupon.data?.code ?? null,
     addresses: rows(addresses).map(({ postal_code, is_default, ...address }) => ({ ...address, postalCode: postal_code, isDefault: is_default })),
-    orders: orderRows.map(({ total_cents, created_at, tracking_code, approved_at, customer_cpf: _cpf, phone: _phone, ...order }) => ({
+    orders: orderRows.map(({ total_cents, created_at, tracking_code, approved_at, coupon_code, discount_cents, freight_discount_cents,
+      customer_cpf: _cpf, phone: _phone, ...order }) => ({
       ...order, createdAt: created_at, total: total_cents, trackingCode: tracking_code, approvedAt: approved_at ?? null,
+      couponCode: coupon_code ?? null, discount: (discount_cents ?? 0) + (freight_discount_cents ?? 0),
     })),
   }
 }

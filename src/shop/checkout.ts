@@ -14,6 +14,16 @@ export const quoteLifetime = 5 * 60_000
 // Same limit as server/shop/checkout.mjs: above it the order waits for the team before payment.
 export const reviewAboveCents = 300_000
 
+// Answer of the 'coupon' action; with a chosen shipping, discountCents already includes the freight discount.
+export type CouponPreview = { code: string; discountCents: number; productsDiscountCents: number; freightDiscountCents: number }
+
+// Same rule as server/shop/checkout.mjs: the review threshold looks at the total after the discount.
+export function cartTotals({ subtotal, freight, coupon }: { subtotal: number; freight?: number; coupon?: CouponPreview | null }) {
+  const discount = coupon?.discountCents ?? 0
+  const total = subtotal + (freight ?? 0) - discount
+  return { discount, total, needsReview: freight !== undefined && total > reviewAboveCents }
+}
+
 export function postalDigits(value: string) {
   return value.replace(/\D/g, '')
 }
