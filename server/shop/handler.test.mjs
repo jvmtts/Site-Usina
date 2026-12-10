@@ -107,7 +107,7 @@ test('secure cookie sessions authorize database requests and expose only account
   assert.equal(response.status, 200)
   assert.deepEqual(await response.json(), {
     enabled: true, cpf: null, phone: null, user: { id: subject, email }, cart: [{ productId: '7', optionId: null, quantity: 2, snapshot }],
-    favorites: [], addresses: [], orders: [
+    favorites: [], couponCode: null, addresses: [], orders: [
       { id: 'pedido-1', reference: 'US-1', status: 'shipped', createdAt: '2026-11-01T10:00:00Z', total: 13990, trackingCode: null, approvedAt: null },
     ],
   })
@@ -124,7 +124,7 @@ test('secure cookie sessions authorize database requests and expose only account
   ] }, { Cookie }, fixtures)
   assert.equal(merged.status, 200)
   const dbCalls = received.filter(call => call.pathname.startsWith('/rest/v1/'))
-  assert.equal(dbCalls.length, 5)
+  assert.equal(dbCalls.length, 6)
   assert.ok(dbCalls.every(call => call.authorization === 'Bearer ' + token))
   assert.deepEqual(JSON.parse(dbCalls.find(call => call.pathname.endsWith('shop_merge_cart')).body), {
     lines: [
@@ -258,7 +258,7 @@ test('only the configured tester can save a simulated order with server-confirme
   assert.equal((await account.json()).canSimulatePayment, undefined)
   const payload = {
     action: 'simulatePayment', accountId: subject, addressId, orderId, service: 'SEDEX',
-    subtotal: 18000, freight: 1100, postalCode: '02378120', cpf: '529.982.247-25', phone: '(11) 96446-7000',
+    subtotal: 18000, freight: 1100, discount: 0, couponCode: null, postalCode: '02378120', cpf: '529.982.247-25', phone: '(11) 96446-7000',
     lines: [{ productId: '7', optionId: null, quantity: 2 }],
   }
   const submit = (data = payload, settings = env, headers = { Cookie }) => handleShop(new Request(origin + '/api/loja', {
@@ -285,13 +285,87 @@ test('only the configured tester can save a simulated order with server-confirme
     p_order: orderId, p_total: 19100, p_token: secret,
     p_details: {
       customerName: 'Ana Souza', customerEmail: email, customerCpf: '52998224725', shippingService: 'SEDEX', freightCents: 1100,
+      couponCode: null, discountCents: 0, freightDiscountCents: 0,
       shippingAddress: {
         recipient: 'Ana Souza', postalCode: '02378120', street: 'Rua Guapeu', number: '39', complement: '',
         district: 'Jardim', city: 'São Paulo', state: 'SP', phone: '11964467000',
       },
-      items: [{ productId: '7', optionId: null, name: 'Colete', option: null, sku: null, quantity: 2, unitCents: 9000 }],
+      items: [{ productId: '7', optionId: null, name: 'Colete', option: null, sku: null, quantity: 2, unitCents: 9000, discountCents: 0 }],
     },
   }])
   assert.deepEqual(await (await submit()).json(), { ok: true, reference })
   assert.equal(writes.length, 1)
+})
+
+test('cupom sem login responde "Entre na sua conta para usar um cupom."', async () => {
+  const response = await post({ action: 'coupon', accountId: subject, code: 'DEZ', cpf: null, lines: [{ productId: '7', optionId: null, quantity: 1 }], postalCode: null, service: null })
+  assert.equal(response.status, 401)
+  assert.deepEqual(await response.json(), { error: 'Entre na sua conta para usar um cupom.' })
+})
+
+test('prévia do cupom calcula o desconto com os preços do servidor e guarda o código com o carrinho', async t => {
+  const user = { id: subject, email: 'cliente@example.test', aud: 'authenticated' }
+  const token = [
+    Buffer.from('{}').toString('base64url'),
+    Buffer.from(JSON.stringify({ sub: subject, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url'),
+    'fixture',
+  ].join('.')
+  const parcel = { weightKg: 0.6, lengthCm: 25, widthCm: 20, heightCm: 10 }
+  const catalog = async () => ({ products: [
+    { id: '7', nome: 'Colete', preco: 90, disponivel: true, availableQuantity: 2, embalagem: parcel },
+    { id: '8', nome: 'Boné', preco: 40, disponivel: true, availableQuantity: 1, embalagem: parcel },
+  ] })
+  const quote = async () => [{ service: 'PAC', amountCents: 2500, businessDays: 5 }]
+  let coupon = { code: 'COLETE', kind: 'products', valueType: 'percent', value: 50, productIds: ['7'], productNames: ['Colete'], includesShipping: true }
+  const writes = []
+  const lookups = []
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const request = new Request(input, init)
+    const { pathname } = new URL(request.url)
+    if (pathname === '/auth/v1/token') return Response.json({ access_token: token, refresh_token: 'fixture', token_type: 'bearer', expires_in: 3600, user })
+    if (pathname === '/auth/v1/user') return Response.json(user)
+    if (pathname === '/rest/v1/rpc/shop_find_coupon') {
+      lookups.push(await request.json())
+      return Response.json(coupon)
+    }
+    if (pathname === '/rest/v1/shop_cart_coupon') {
+      writes.push({ method: request.method, body: request.method === 'POST' ? await request.json() : null })
+      return new Response(null, { status: 201 })
+    }
+    return Response.json([])
+  })
+  const login = await post({ action: 'login', email: user.email, password: 'Senha segura!' })
+  const Cookie = login.headers.getSetCookie().map(cookie => cookie.split(';')[0]).join('; ')
+  const preview = data => handleShop(new Request(origin + '/api/loja', {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json', Cookie },
+    body: JSON.stringify({ action: 'coupon', accountId: subject, cpf: '529.982.247-25', postalCode: '02378120', service: 'PAC', ...data }),
+  }), config, catalog, quote)
+  const lines = [{ productId: '7', optionId: null, quantity: 2 }, { productId: '8', optionId: null, quantity: 1 }]
+
+  const applied = await preview({ code: ' colete ', lines })
+  assert.equal(applied.status, 200)
+  assert.deepEqual(await applied.json(), {
+    code: 'COLETE', discountCents: 7000, productsDiscountCents: 4500, freightDiscountCents: 2500, lineDiscounts: { '7/': 4500 },
+  })
+  assert.deepEqual(lookups[0], { p_code: 'COLETE', p_cpf: '52998224725' })
+  assert.equal(writes[0].method, 'POST')
+  assert.equal(writes[0].body.code, 'COLETE')
+  assert.equal(writes[0].body.user_id, subject)
+
+  const noShipping = await preview({ code: 'COLETE', lines, postalCode: null, service: null })
+  assert.equal((await noShipping.json()).freightDiscountCents, 0)
+
+  const refused = await preview({ code: 'COLETE', lines: [lines[1]] })
+  assert.equal(refused.status, 422)
+  assert.deepEqual(await refused.json(), { error: 'Este cupom vale para: Colete.' })
+
+  coupon = null
+  const unknown = await preview({ code: 'NADA', lines })
+  assert.equal(unknown.status, 422)
+  assert.deepEqual(await unknown.json(), { error: 'Cupom não encontrado.' })
+
+  writes.length = 0
+  const removed = await preview({ code: null, lines })
+  assert.deepEqual(await removed.json(), { code: null })
+  assert.deepEqual(writes, [{ method: 'DELETE', body: null }])
 })

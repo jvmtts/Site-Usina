@@ -1,7 +1,7 @@
 import { isIP } from 'node:net'
 import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@supabase/ssr'
 import { readAction, ShopError } from './validation.mjs'
-import { canSimulatePayment, simulatePayment } from './simulation.mjs'
+import { canSimulatePayment, previewCoupon, simulatePayment } from './simulation.mjs'
 import { canPay, payApprovedOrder, reconcilePending, startCheckout } from './checkout.mjs'
 import { validCartSnapshot } from '../../src/shop/cart-availability.mjs'
 
@@ -106,13 +106,14 @@ function rows(result) {
 
 async function accountSnapshot(client, user) {
   if (!user) return emptyAccount
-  const [cart, favors, addresses, orders] = await Promise.all([
+  const [cart, favors, addresses, orders, coupon] = await Promise.all([
     client.from('shop_cart').select('product_id,option_id,quantity,saved_item').order('created_at'),
     client.from('shop_favorites').select('product_id').order('created_at', { ascending: false }),
     client.from('shop_addresses').select('id,label,recipient,postal_code,street,number,complement,district,city,state,is_default')
       .order('is_default', { ascending: false }).order('created_at'),
     client.from('shop_orders').select('id,reference,status,created_at,total_cents,tracking_code,customer_cpf,approved_at,phone:shipping_address->>phone')
       .order('created_at', { ascending: false }).limit(100),
+    client.from('shop_cart_coupon').select('code').maybeSingle(),
   ])
   const orderRows = rows(orders)
   return {
@@ -125,6 +126,8 @@ async function accountSnapshot(client, user) {
       return { productId: product_id, optionId: option_id || null, quantity, ...(snapshot && { snapshot }) }
     }),
     favorites: rows(favors).map(({ product_id }) => product_id),
+    // Not rows(): a failed read only drops the saved coupon, the account still loads.
+    couponCode: coupon.data?.code ?? null,
     addresses: rows(addresses).map(({ postal_code, is_default, ...address }) => ({ ...address, postalCode: postal_code, isDefault: is_default })),
     orders: orderRows.map(({ total_cents, created_at, tracking_code, approved_at, customer_cpf: _cpf, phone: _phone, ...order }) => ({
       ...order, createdAt: created_at, total: total_cents, trackingCode: tracking_code, approvedAt: approved_at ?? null,
@@ -303,7 +306,7 @@ export async function handleShop(request, env = process.env, loadCatalog, quote)
       return json({ ok: true })
     }
     const user = await signedUser(client)
-    if (!user) throw new ShopError(401, 'Entre na sua conta para continuar.')
+    if (!user) throw new ShopError(401, command.action === 'coupon' ? 'Entre na sua conta para usar um cupom.' : 'Entre na sua conta para continuar.')
     if (command.accountId !== user.id) {
       throw new ShopError(409, 'A conta mudou em outra aba. Atualize a página e tente novamente.')
     }
@@ -314,6 +317,17 @@ export async function handleShop(request, env = process.env, loadCatalog, quote)
     }
     if (command.action === 'checkout') return json(await startCheckout(client, command, location, env, loadCatalog, quote, user))
     if (command.action === 'payOrder') return json(await payApprovedOrder(client, command, location, env, user))
+    if (command.action === 'coupon') {
+      // The chosen code is kept with the account's cart, so it survives the review page and a reload.
+      const saved = client.from('shop_cart_coupon')
+      if (!command.code) {
+        rows(await saved.delete().eq('user_id', user.id))
+        return json({ code: null })
+      }
+      const preview = await previewCoupon(client, command, location, env, loadCatalog, quote)
+      rows(await saved.upsert({ user_id: user.id, code: preview.code, updated_at: new Date().toISOString() }))
+      return json(preview)
+    }
     return json(await changeAccount(client, user.id, command))
   } catch (error) {
     if (error instanceof ShopError) {

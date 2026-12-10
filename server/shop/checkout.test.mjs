@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHmac } from 'node:crypto'
 import { test } from 'node:test'
-import { canPay, handleMercadoPagoWebhook, payApprovedOrder, reconcileAll, reconcilePending, registerPaid, syncPayment, validSignature } from './checkout.mjs'
+import { canPay, handleMercadoPagoWebhook, payApprovedOrder, reconcileAll, reconcilePending, registerPaid, startCheckout, syncPayment, validSignature } from './checkout.mjs'
 
 const env = {
   MERCADO_PAGO_ACCESS_TOKEN: 'APP_USR-1234567890123456-abcdefabcdef',
@@ -197,4 +197,125 @@ test('pedido aprovado na análise abre o pagamento com os valores guardados; sem
   assert.equal(result.redirectTo, 'https://www.mercadopago.com.br/checkout/x')
   assert.equal(sent[0].total_amount, '7000.00')
   assert.deepEqual(sent[0].config.payment_method, { not_allowed_types: ['ticket'], max_installments: 3 })
+})
+
+const addressId = '781b56d2-c6a8-450b-8615-7de23f2cfe6c'
+const tester = { id: '558d77fe-5740-44ee-8b1e-d55152dd354e', email: env.LOJA_PEDIDO_TESTE_EMAIL, email_confirmed_at: '2026-12-01' }
+const parcel = { weightKg: 0.6, lengthCm: 25, widthCm: 20, heightCm: 10 }
+const tenPercent = { code: 'DEZ', kind: 'cart', valueType: 'percent', value: 10, productIds: [], productNames: [], includesShipping: false }
+
+// Runs startCheckout against a fake Supabase client: `rpc` answers the database functions by name.
+async function checkout(t, { preco, quantity, coupon, discount, rpc = {} }) {
+  const calls = []
+  const sent = []
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = String(input)
+    if (url === 'https://api.mercadopago.com/v1/orders') {
+      sent.push(JSON.parse(init.body))
+      return Response.json({ id: mpOrder, checkout_url: 'https://www.mercadopago.com.br/checkout/x' })
+    }
+    if (url.endsWith('/rest/v1/rpc/shop_attach_payment')) return new Response(null, { status: 204 })
+    if (url.endsWith('/rest/v1/rpc/shop_claim_erp')) { calls.push({ name: 'shop_claim_erp', args: JSON.parse(init.body) }); return Response.json(null) }
+    throw new Error('consulta inesperada ' + url)
+  })
+  const address = { recipient: 'Ana Souza', postal_code: '02378120', street: 'Rua A', number: '1', complement: '', district: 'B', city: 'São Paulo', state: 'SP' }
+  const query = data => {
+    const chain = { select: () => chain, eq: () => chain, limit: async () => ({ data, error: null }), maybeSingle: async () => ({ data, error: null }) }
+    return chain
+  }
+  const client = {
+    from: table => query(table === 'shop_cart' ? [{ product_id: '7', option_id: '', quantity }] : address),
+    rpc: async (name, args) => {
+      calls.push({ name, args })
+      if (rpc[name]) return rpc[name](args)
+      return { data: name === 'shop_find_coupon' ? coupon : 'US-ABC', error: null }
+    },
+  }
+  const catalog = async () => ({ products: [{ id: '7', nome: 'Colete', preco, disponivel: true, availableQuantity: 10, embalagem: parcel }], erpIds: { 7: 'erp-7' } })
+  const quote = async () => [{ service: 'SEDEX', amountCents: 1100, businessDays: 1 }]
+  const subtotal = Math.round(preco * 100) * quantity
+  const command = {
+    orderId, addressId, lines: [{ product_id: '7', option_id: '', quantity }], service: 'SEDEX', subtotal, freight: 1100,
+    discount, postalCode: '02378120', cpf: '52998224725', phone: '11964467000', couponCode: coupon?.code ?? null,
+  }
+  const stockFor = async lines => lines.map(line => ({ ...line, available: 10 }))
+  const result = startCheckout(client, command, new URL('https://loja.example/api/loja'), env, catalog, quote, tester, stockFor)
+  return { result, calls, sent }
+}
+
+test('aplica cupom de 10% e o checkout cobra o total com desconto', async t => {
+  const { result, calls, sent } = await checkout(t, { preco: 33.33, quantity: 3, coupon: tenPercent, discount: 1000 })
+  assert.equal((await result).redirectTo, 'https://www.mercadopago.com.br/checkout/x')
+  const order = calls.find(call => call.name === 'shop_create_order').args
+  assert.equal(order.p_total, 10_099)
+  assert.equal(order.p_coupon, 'DEZ')
+  assert.equal(order.p_details.couponCode, 'DEZ')
+  assert.equal(order.p_details.discountCents, 1000)
+  assert.equal(order.p_details.freightDiscountCents, 0)
+  assert.equal(order.p_details.items[0].discountCents, 1000)
+  assert.equal(order.p_details.freightCents, 1100)
+  assert.equal(sent[0].total_amount, '100.99')
+  // 9.999 - 1.000 over 3 units does not divide evenly: 1 unit at 29,99 and 2 at 30,00, plus the freight.
+  assert.deepEqual(sent[0].items, [
+    { title: 'Colete', quantity: 1, unit_price: '29.99' },
+    { title: 'Colete', quantity: 2, unit_price: '30.00' },
+    { title: 'Frete SEDEX', quantity: 1, unit_price: '11.00' },
+  ])
+  const sum = sent[0].items.reduce((total, item) => total + Math.round(Number(item.unit_price) * 100) * item.quantity, 0)
+  assert.equal(sum, 10_099)
+})
+
+test('pedido de R$ 4.000 com cupom de 50% vai direto ao pagamento', async t => {
+  const half = { ...tenPercent, code: 'METADE', value: 50 }
+  const { result, calls, sent } = await checkout(t, { preco: 4000, quantity: 1, coupon: half, discount: 200_000 })
+  assert.ok((await result).redirectTo)
+  const order = calls.find(call => call.name === 'shop_create_order').args
+  assert.equal(order.p_review, false)
+  assert.equal(order.p_total, 201_100)
+  assert.equal(sent[0].total_amount, '2011.00')
+})
+
+test('pedido que zera com cupom não chama o Mercado Pago', async t => {
+  const free = { ...tenPercent, code: 'TUDO', value: 100, includesShipping: true }
+  const { result, calls, sent } = await checkout(t, {
+    preco: 99.99, quantity: 1, coupon: free, discount: 11_099,
+    rpc: { shop_confirm_free_order: () => ({ data: 'paid', error: null }) },
+  })
+  assert.deepEqual(await result, { ok: true, reference: 'US-ABC', paid: true })
+  assert.equal(sent.length, 0)
+  assert.equal(calls.find(call => call.name === 'shop_create_order').args.p_total, 0)
+  assert.deepEqual(calls.find(call => call.name === 'shop_confirm_free_order').args, { p_token: env.LOJA_CHECKOUT_TOKEN, p_order: orderId })
+  assert.equal(calls.find(call => call.name === 'shop_claim_erp').args.p_order, orderId)
+})
+
+test('desconto diferente do recalculado dá 409', async t => {
+  const { result, calls } = await checkout(t, { preco: 33.33, quantity: 3, coupon: tenPercent, discount: 999 })
+  await assert.rejects(result, { status: 409 })
+  assert.equal(calls.some(call => call.name === 'shop_create_order'), false)
+  const plain = await checkout(t, { preco: 33.33, quantity: 3, coupon: null, discount: 1000 })
+  await assert.rejects(plain.result, { status: 409 })
+})
+
+test('cupom recusado pelo banco no checkout devolve a mensagem', async t => {
+  const refused = { shop_create_order: () => ({ data: null, error: { code: 'PT422', message: 'Você já usou este cupom.' } }) }
+  const used = await checkout(t, { preco: 33.33, quantity: 3, coupon: tenPercent, discount: 1000, rpc: refused })
+  await assert.rejects(used.result, { status: 422, message: 'Você já usou este cupom.' })
+  const missing = await checkout(t, { preco: 33.33, quantity: 3, coupon: tenPercent, discount: 1000,
+    rpc: { shop_find_coupon: () => ({ data: null, error: null }) } })
+  await assert.rejects(missing.result, { status: 422, message: 'Cupom não encontrado.' })
+  const guessing = await checkout(t, { preco: 33.33, quantity: 3, coupon: tenPercent, discount: 1000,
+    rpc: { shop_find_coupon: () => ({ data: null, error: { code: 'PT429', message: 'x' } }) } })
+  await assert.rejects(guessing.result, { status: 429, message: 'Muitas tentativas. Tente de novo em alguns minutos.' })
+})
+
+test('conferência agendada registra no Conta Azul o pedido pago com cupom', async t => {
+  const claimed = []
+  t.mock.method(globalThis, 'fetch', async (input, init) => {
+    const url = String(input)
+    if (url.endsWith('/rest/v1/rpc/shop_checkout_housekeeping')) return Response.json([{ payment_id: 'CUPOM:' + orderId }])
+    if (url.endsWith('/rest/v1/rpc/shop_claim_erp')) { claimed.push(JSON.parse(init.body).p_order); return Response.json(null) }
+    throw new Error('consulta inesperada ' + url)
+  })
+  assert.equal(await reconcileAll(env), 1)
+  assert.deepEqual(claimed, [orderId])
 })

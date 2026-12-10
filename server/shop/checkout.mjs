@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { liveStock, refreshCatalogAfterSale, registerSale } from './erp.mjs'
-import { canSimulatePayment, prepareOrder } from './simulation.mjs'
+import { mercadoPagoItems } from './coupon.mjs'
+import { canSimulatePayment, couponFailure, prepareOrder } from './simulation.mjs'
 import { sendQueuedEmailsLater } from './email.mjs'
 import { store } from './store.mjs'
 import { ShopError } from './validation.mjs'
@@ -53,14 +54,29 @@ export async function startCheckout(client, command, location, env, loadCatalog,
   const { data: reference, error } = await client.rpc('shop_create_order', {
     p_order: command.orderId, p_total: total, p_token: env.LOJA_CHECKOUT_TOKEN, p_details: details, p_review: review,
     p_stock: stock.map(line => ({ erp_id: line.erpId, quantity: line.quantity, available: line.available })),
+    // Sent only with a coupon, so orders without one keep working before the coupon migration is applied.
+    ...(details.couponCode && { p_coupon: details.couponCode }),
   })
   if (error?.code === 'PT409') {
     throw new ShopError(409, 'Um item do carrinho acabou de esgotar. Atualize o carrinho para ver o que ainda está disponível.')
   }
+  couponFailure(error)
   if (error || typeof reference !== 'string') throw unavailable()
   if (review) {
     sendQueuedEmailsLater(env)
     return { ok: true, reference, review: true }
+  }
+  if (total === 0) {
+    // The coupon covered everything: no Mercado Pago, the order is paid right away.
+    const { data: status, error: confirmError } = await client.rpc('shop_confirm_free_order', {
+      p_token: env.LOJA_CHECKOUT_TOKEN, p_order: command.orderId,
+    })
+    if (confirmError || status !== 'paid') throw unavailable()
+    sendQueuedEmailsLater(env)
+    // A failure here is retried by the scheduled reconciliation (housekeeping returns CUPOM:<order>).
+    await registerPaid(command.orderId, 'cupom', env)
+      .catch(failure => console.error('Venda não registrada no Conta Azul', { orderId: command.orderId, error: String(failure) }))
+    return { ok: true, reference, paid: true }
   }
   const redirectTo = await openCheckout(command.orderId, reference, total, details, location, env, command.orderId + '-' + total)
   return { ok: true, reference, redirectTo }
@@ -70,7 +86,7 @@ export async function startCheckout(client, command, location, env, loadCatalog,
 export async function payApprovedOrder(client, command, location, env, user) {
   if (!canPay(user, env)) throw new ShopError(403, 'O pagamento online ainda não está disponível.')
   const { data: order, error } = await client.from('shop_orders')
-    .select('id,reference,status,approved_at,total_cents,customer_name,customer_email,customer_cpf,shipping_service,freight_cents,items')
+    .select('id,reference,status,approved_at,total_cents,customer_name,customer_email,customer_cpf,shipping_service,freight_cents,freight_discount_cents,items')
     .eq('id', command.orderId).maybeSingle()
   if (error) throw unavailable()
   if (!order || order.status !== 'pending' || !order.approved_at || !Array.isArray(order.items) || !order.customer_cpf) {
@@ -78,7 +94,8 @@ export async function payApprovedOrder(client, command, location, env, user) {
   }
   const details = {
     customerName: order.customer_name ?? '', customerEmail: order.customer_email, customerCpf: order.customer_cpf,
-    shippingService: order.shipping_service, freightCents: order.freight_cents, items: order.items,
+    shippingService: order.shipping_service, freightCents: order.freight_cents,
+    freightDiscountCents: order.freight_discount_cents ?? 0, items: order.items,
   }
   // A double click within 10 minutes reopens the same Mercado Pago checkout; later clicks get a fresh one.
   const slot = Math.floor(Date.now() / 600_000)
@@ -101,13 +118,13 @@ async function openCheckout(orderId, reference, total, details, location, env, i
       total_amount: money(total),
       // Matches the 35-minute stock hold, so nobody pays for a unit that was already released.
       expiration_time: 'PT30M',
-      items: [
-        ...details.items.map(item => ({
-          title: item.option ? item.name + ' - ' + item.option : item.name,
-          quantity: item.quantity, unit_price: money(item.unitCents),
-        })),
-        { title: 'Frete ' + details.shippingService, quantity: 1, unit_price: money(details.freightCents) },
-      ],
+      // Unit prices already discounted; lines and freight that end at R$ 0 are left out.
+      items: mercadoPagoItems(details.items.map(item => ({
+        title: item.option ? item.name + ' - ' + item.option : item.name,
+        quantity: item.quantity, unitCents: item.unitCents, discountCents: item.discountCents ?? 0,
+      })), {
+        title: 'Frete ' + details.shippingService, cents: details.freightCents - (details.freightDiscountCents ?? 0),
+      }),
       payer: {
         email: details.customerEmail, first_name: firstName || undefined, last_name: lastName.join(' ') || undefined,
         identification: { type: 'CPF', number: details.customerCpf },
@@ -186,6 +203,13 @@ export async function reconcileAll(env = process.env, saleFor) {
   const rows = await response.json()
   let checked = 0
   for (const { payment_id: mpId } of rows) {
+    // Paid free orders (coupon) still missing their Conta Azul sale.
+    const free = /^CUPOM:([0-9a-f-]{36})$/.exec(mpId ?? '')
+    if (free) {
+      await registerPaid(free[1], 'cupom', env, saleFor).catch(error => console.error('Conferência agendada falhou', { orderId: free[1], error: String(error) }))
+      checked++
+      continue
+    }
     if (!mpOrderId.test(mpId ?? '')) continue
     await syncPayment(mpId, env, saleFor).catch(error => console.error('Conferência agendada falhou', { mpId, error: String(error) }))
     checked++

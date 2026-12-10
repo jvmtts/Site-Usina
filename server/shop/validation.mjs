@@ -1,5 +1,6 @@
 import { cleanCpf, cleanPhone } from '../../src/shop/cpf.mjs'
 import { validCartSnapshot } from '../../src/shop/cart-availability.mjs'
+import { normalizeCode } from './coupon.mjs'
 
 export class ShopError extends Error {
   constructor(status, message) {
@@ -58,6 +59,13 @@ function cartLine(value, minimum, remember = false) {
     quantity: value.quantity,
     ...(snapshot && { saved_item: snapshot }),
   }
+}
+
+function couponCode(value) {
+  if (value == null) return null
+  const code = typeof value === 'string' ? normalizeCode(value) : null
+  if (!code) throw new ShopError(422, 'Cupom não encontrado.')
+  return code
 }
 
 function addressFields(value) {
@@ -146,11 +154,13 @@ export async function readAction(request) {
       return { action, accountId: uuid(payload.accountId), address: addressFields(payload.address) }
     case 'simulatePayment':
     case 'checkout': {
-      const { lines, service, subtotal, freight, postalCode } = payload
+      // freight is the full freight; discount is the coupon's whole discount (products and freight) the browser expects.
+      const { lines, service, subtotal, freight, discount, postalCode } = payload
       if (!Array.isArray(lines) || !lines.length || lines.length > 40 ||
         !['PAC', 'SEDEX'].includes(service) ||
         !Number.isSafeInteger(subtotal) || subtotal <= 0 ||
         !Number.isSafeInteger(freight) || freight <= 0 || subtotal + freight > 2_147_483_647 ||
+        !Number.isSafeInteger(discount) || discount < 0 || discount > subtotal + freight ||
         typeof postalCode !== 'string' || !/^\d{8}$/.test(postalCode)) throw invalid()
       const cpf = cleanCpf(payload.cpf)
       if (!cpf) throw new ShopError(400, 'Confira o CPF informado.')
@@ -158,7 +168,22 @@ export async function readAction(request) {
       if (!phone) throw new ShopError(400, 'Confira o celular informado, com DDD.')
       return {
         action, accountId: uuid(payload.accountId), orderId: uuid(payload.orderId), addressId: uuid(payload.addressId),
-        lines: lines.map(line => cartLine(line, 1)), service, subtotal, freight, postalCode, cpf, phone,
+        lines: lines.map(line => cartLine(line, 1)), service, subtotal, freight, discount, postalCode, cpf, phone,
+        couponCode: couponCode(payload.couponCode),
+      }
+    }
+    case 'coupon': {
+      // postalCode and service come together, or both null while no shipping is chosen.
+      const { lines, postalCode = null, service = null } = payload
+      if (!Array.isArray(lines) || !lines.length || lines.length > 40 ||
+        !(service === null || ['PAC', 'SEDEX'].includes(service)) ||
+        !(postalCode === null || (typeof postalCode === 'string' && /^\d{8}$/.test(postalCode))) ||
+        (service === null) !== (postalCode === null)) throw invalid()
+      const cpf = payload.cpf == null ? null : cleanCpf(payload.cpf)
+      if (payload.cpf != null && !cpf) throw new ShopError(400, 'Confira o CPF informado.')
+      return {
+        action, accountId: uuid(payload.accountId), code: couponCode(payload.code), cpf,
+        lines: lines.map(line => cartLine(line, 1)), postalCode, service,
       }
     }
     case 'payOrder':
