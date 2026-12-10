@@ -50,16 +50,13 @@ begin
   assert (select o.coupon_code || '/' || o.discount_cents || '/' || o.freight_discount_cents from public.shop_orders o where o.id = order1)
     = 'TESTE-UM/1000/0', 'pedido 1 sem as colunas do cupom';
 
-  -- Cliente A de novo: já usou.
-  begin
-    perform public.shop_create_order(order3, 11000, checkout, details, stock, false, 'TESTE-UM');
-    raise exception 'pedido 3 deveria ser recusado';
-  exception when sqlstate 'PT422' then
-    get stacked diagnostics refusal = message_text;
-    assert refusal = 'Você já usou este cupom.', refusal;
-  end;
+  -- Cliente A largou o Mercado Pago e volta: o próprio uso em aberto não barra e passa para o pedido novo.
+  assert public.shop_find_coupon('TESTE-UM', '11111111111')->>'code' = 'TESTE-UM', 'uso em aberto do próprio cliente barrou';
+  perform public.shop_create_order(order3, 11000, checkout, details, stock, false, 'TESTE-UM');
+  assert not exists (select 1 from shop_private.coupon_uses u where u.order_id = order1), 'uso não saiu do pedido 1';
+  assert (select u.state from shop_private.coupon_uses u where u.order_id = order3) = 'held', 'uso não foi para o pedido 3';
 
-  -- Cliente B: o único uso está preso no pedido 1.
+  -- Cliente B: o único uso está preso no pedido 3.
   perform set_config('request.jwt.claims', jsonb_build_object('sub', user_b, 'email', 'cupom-b@teste.invalid', 'role', 'authenticated')::text, true);
   begin
     perform public.shop_create_order(order2, 11000, checkout, details || '{"customerCpf": "22222222222"}', stock, false, 'TESTE-UM');
@@ -69,11 +66,17 @@ begin
     assert refusal = 'Este cupom esgotou.', refusal;
   end;
 
-  -- O pedido 1 nunca chegou ao Mercado Pago: a conferência agendada cancela e solta o uso.
-  update public.shop_orders set created_at = now() - interval '2 hours' where id = order1;
+  -- Os pedidos 1 e 3 nunca chegaram ao Mercado Pago: a conferência agendada cancela e solta o uso.
+  update public.shop_orders set created_at = now() - interval '2 hours' where id in (order1, order3);
   perform * from public.shop_checkout_housekeeping(checkout);
-  assert (select o.status from public.shop_orders o where o.id = order1) = 'cancelled', 'pedido 1 não foi cancelado';
-  assert not exists (select 1 from shop_private.coupon_uses u where u.order_id = order1), 'uso do pedido 1 não foi solto';
+  assert (select o.status from public.shop_orders o where o.id = order3) = 'cancelled', 'pedido 3 não foi cancelado';
+  assert not exists (select 1 from shop_private.coupon_uses u where u.order_id in (order1, order3)), 'uso do pedido 3 não foi solto';
+
+  -- O servidor repete a criação do pedido 3 já cancelado (ainda como A): nenhum uso volta a ficar preso.
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', user_a, 'email', 'cupom-a@teste.invalid', 'role', 'authenticated')::text, true);
+  perform public.shop_create_order(order3, 11000, checkout, details, stock, false, 'TESTE-UM');
+  assert not exists (select 1 from shop_private.coupon_uses u where u.order_id = order3), 'repetição prendeu uso em pedido cancelado';
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', user_b, 'email', 'cupom-b@teste.invalid', 'role', 'authenticated')::text, true);
 
   -- Agora B consegue.
   perform public.shop_create_order(order2, 11000, checkout, details || '{"customerCpf": "22222222222"}', stock, false, 'TESTE-UM');
@@ -85,6 +88,16 @@ begin
   assert (select u.state from shop_private.coupon_uses u where u.order_id = order1) = 'used', 'uso do pedido 1 não voltou';
   assert (select o.coupon_over_limit from public.shop_orders o where o.id = order1), 'pedido 1 sem coupon_over_limit';
   assert not (select o.coupon_over_limit from public.shop_orders o where o.id = order2), 'pedido 2 com coupon_over_limit';
+
+  -- Pago, o uso de A conta: A não usa de novo.
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', user_a, 'email', 'cupom-a@teste.invalid', 'role', 'authenticated')::text, true);
+  begin
+    perform public.shop_create_order(gen_random_uuid(), 11000, checkout, details, stock, false, 'TESTE-UM');
+    raise exception 'A deveria ser recusado depois de pagar';
+  exception when sqlstate 'PT422' then
+    get stacked diagnostics refusal = message_text;
+    assert refusal = 'Você já usou este cupom.', refusal;
+  end;
 
   -- Cupom usado não pode ser excluído.
   begin

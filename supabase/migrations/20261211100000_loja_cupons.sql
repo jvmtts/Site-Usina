@@ -72,8 +72,9 @@ alter table public.shop_orders
   add column freight_discount_cents integer not null default 0 check (freight_discount_cents >= 0),
   add column coupon_over_limit boolean not null default false;
 
--- Every refusal rule for one coupon. Returns null when the code does not exist or is off; p_order is left out of the
--- counts so a retried order does not refuse itself.
+-- Every refusal rule for one coupon. Returns null when the code does not exist or is off. Left out of the counts:
+-- p_order (a retried order does not refuse itself) and the caller's own held uses on unpaid orders (a customer who
+-- left Mercado Pago can start again; shop_create_order moves that use to the new order).
 create function shop_private.usable_coupon(p_code text, p_user uuid, p_email text, p_cpf text, p_order uuid)
 returns shop_private.coupons
 language plpgsql stable set search_path = '' as $$
@@ -100,11 +101,15 @@ begin
   if chosen.bound_email is null and exists (
     select 1 from shop_private.coupon_uses u
     where u.coupon_id = chosen.id and u.order_id is distinct from p_order and (u.user_id = p_user or u.cpf = digits_cpf)
+      and not (u.state = 'held' and u.user_id = p_user and exists (
+        select 1 from public.shop_orders o where o.id = u.order_id and o.status in ('pending', 'review')))
   ) then
     raise sqlstate 'PT422' using message = 'Você já usou este cupom.';
   end if;
   if chosen.max_uses is not null and (
     select count(*) from shop_private.coupon_uses u where u.coupon_id = chosen.id and u.order_id is distinct from p_order
+      and not (u.state = 'held' and u.user_id = p_user and exists (
+        select 1 from public.shop_orders o where o.id = u.order_id and o.status in ('pending', 'review')))
   ) >= chosen.max_uses then
     raise sqlstate 'PT422' using message = 'Este cupom esgotou.';
   end if;
@@ -232,7 +237,14 @@ begin
   insert into shop_private.stock_reservations (order_id, erp_id, quantity, expires_at)
   select p_order, s.erp_id, s.quantity, now() + case when p_review then interval '3 days' else interval '35 minutes' end
   from jsonb_to_recordset(p_stock) as s(erp_id text, quantity integer);
-  if chosen.id is not null then
+  -- A retry of an order that was already cancelled must not hold a use again. The customer's held use on another
+  -- unpaid order moves here (if that order is paid anyway, shop_settle_order brings the use back and flags it).
+  if chosen.id is not null and exists (
+    select 1 from public.shop_orders o where o.id = p_order and o.status in ('pending', 'review')
+  ) then
+    delete from shop_private.coupon_uses u using public.shop_orders o
+    where u.coupon_id = chosen.id and u.user_id = auth.uid() and u.state = 'held' and u.order_id <> p_order
+      and o.id = u.order_id and o.status in ('pending', 'review');
     insert into shop_private.coupon_uses (order_id, coupon_id, user_id, cpf, state)
     values (p_order, chosen.id, auth.uid(), p_details->>'customerCpf', 'held')
     on conflict (order_id) do nothing;
@@ -613,7 +625,12 @@ begin
   if exists (select 1 from shop_private.coupon_uses u where u.coupon_id = p_id) then
     raise sqlstate 'PT409' using message = 'Este cupom já foi usado. Desative em vez de excluir.';
   end if;
-  delete from shop_private.coupons c where c.id = p_id;
+  begin
+    delete from shop_private.coupons c where c.id = p_id;
+  exception when foreign_key_violation then
+    -- An order took the coupon between the check above and the delete.
+    raise sqlstate 'PT409' using message = 'Este cupom já foi usado. Desative em vez de excluir.';
+  end;
   if not found then raise sqlstate 'PT404' using message = 'Cupom não localizado.'; end if;
 end;
 $$;
