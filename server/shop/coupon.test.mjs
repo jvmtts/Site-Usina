@@ -42,4 +42,8 @@ test('itens do Mercado Pago somam o total no centavo, partindo a linha e tirando
 test('normalizeCode', () => {
   assert.equal(normalizeCode('  sorteio-natal '), 'SORTEIO-NATAL')
   assert.equal(normalizeCode('a b'), null)
+  assert.equal(normalizeCode('ab'), null)
+  assert.equal(normalizeCode('a_b'), null)
+  assert.equal(normalizeCode('a'.repeat(31)), null)
+  assert.equal(normalizeCode('a'.repeat(30)), 'A'.repeat(30))
 })

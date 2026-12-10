@@ -2,7 +2,7 @@
 
 export function normalizeCode(text) {
   const code = String(text ?? '').trim().toUpperCase()
-  return /^[A-Z0-9_-]+$/.test(code) ? code : null
+  return /^[A-Z0-9-]{3,30}$/.test(code) ? code : null
 }
 
 const amountOff = (coupon, base) =>
