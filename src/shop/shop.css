@@ -481,6 +481,8 @@
 .shop-coupon-applied button:focus-visible,
 .shop-coupon-login:focus-visible { outline: 2px solid #ff9d53; }
 .shop-coupon-error { margin: 0.45rem 0 0; color: #ffbd91; font-size: 0.88rem; }
+.shop-coupon-error button { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
+.shop-coupon-error button:focus-visible { outline: 2px solid #ff9d53; }
 .shop-cart-summary .shop-cart-discount :is(dt, dd) { color: #8fd694; }
 .shop-cart-summary .shop-cart-total { border-bottom: 0; font-size: 1.08rem; }
 .shop-cart-total dt { font-weight: 700; color: #fff; }

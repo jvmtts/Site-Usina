@@ -17,6 +17,19 @@ export const reviewAboveCents = 300_000
 // Answer of the 'coupon' action; with a chosen shipping, discountCents already includes the freight discount.
 export type CouponPreview = { code: string; discountCents: number; productsDiscountCents: number; freightDiscountCents: number }
 
+// Server answer for the saved coupon over the cart on screen. refused: the server turned it down (422).
+export type CouponCheck = { key: string; result?: CouponPreview; error?: string; refused?: boolean }
+
+// A saved coupon blocks payment until the server answered with a preview or a refusal. Any other failure (network,
+// 503, 429) keeps it blocked, so a lost discount never sends the customer to pay full price.
+export function couponSettled(code: string | null, check?: CouponCheck) {
+  return !code || Boolean(check?.result || check?.refused)
+}
+
+export function isCouponRefusal(failure: unknown) {
+  return (failure as { status?: number } | null)?.status === 422
+}
+
 // Same rule as server/shop/checkout.mjs: the review threshold looks at the total after the discount.
 export function cartTotals({ subtotal, freight, coupon }: { subtotal: number; freight?: number; coupon?: CouponPreview | null }) {
   const discount = coupon?.discountCents ?? 0

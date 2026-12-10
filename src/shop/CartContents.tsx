@@ -6,8 +6,8 @@ import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { describeCartLine, quantityLimit, stockQuantityLabel } from './cart'
 import { cleanCpf, cleanPhone, formatCpf, formatPhone } from './cpf.mjs'
 import { CartShipping, useShipping } from './CartShipping'
-import { addressForDelivery, cartTotals, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft } from './checkout'
-import type { CouponPreview, ShippingDraft } from './checkout'
+import { addressForDelivery, cartTotals, couponSettled, isCouponRefusal, formatPostalCode, postalDigits, readShippingDraft, saveShippingDraft } from './checkout'
+import type { CouponCheck, CouponPreview, ShippingDraft } from './checkout'
 import { CouponField } from './CouponField'
 import DispatchNotice from './DispatchNotice'
 import { company } from '../config/company'
@@ -76,7 +76,7 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
   const freight = shipping.selected?.amountCents
 
   // The coupon preview belongs to one cart, CPF and chosen shipping; any change asks the server again.
-  const [couponCheck, setCouponCheck] = useState<{ key: string; result?: CouponPreview; error?: string }>()
+  const [couponCheck, setCouponCheck] = useState<CouponCheck>()
   const [couponBusy, setCouponBusy] = useState(false)
   const [couponError, setCouponError] = useState('')
   const couponOn = Boolean(user && eligible && !onClose && (!review || address))
@@ -94,7 +94,8 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
     const timer = window.setTimeout(() => {
       action(request).then(
         result => { if (live) setCouponCheck({ key, result: result as CouponPreview }) },
-        failure => { if (live) setCouponCheck({ key, error: failure instanceof Error ? failure.message : 'Não foi possível conferir o cupom.' }) },
+        failure => { if (live) setCouponCheck({ key, refused: isCouponRefusal(failure),
+          error: failure instanceof Error ? failure.message : 'Não foi possível conferir o cupom.' }) },
       )
     }, 300)
     return () => {
@@ -120,7 +121,7 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
   const { discount, total, needsReview } = cartTotals({ subtotal, freight, coupon: applied })
   const free = freight !== undefined && total === 0
 
-  const canCheckout = eligible && user && address && shipping.selected && cpfDigits && phoneDigits && (!couponCode || coupon) && !couponBusy
+  const canCheckout = eligible && user && address && shipping.selected && cpfDigits && phoneDigits && couponSettled(couponCode, coupon) && !couponBusy
 
   async function checkout() {
     if (!canCheckout || simulationInFlight.current) return
@@ -152,6 +153,8 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
       window.location.assign(result.redirectTo)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível concluir o pedido.')
+      // The coupon ran out (or changed) since the preview: check it again instead of resending the same discount.
+      if (applied && isCouponRefusal(failure)) setCouponCheck(undefined)
     } finally {
       simulationInFlight.current = false
       setSimulating(false)
@@ -268,10 +271,13 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
               {!onClose && eligible && (!review || address) && (
                 <CartShipping postalCode={postalCode} editable={!review} onPostalCode={setEstimateCep} shipping={shipping} />
               )}
-              {!onClose && eligible && (user ? (
+              {couponOn ? (
                 <CouponField key={couponCode} code={couponCode} result={applied} busy={couponBusy} error={couponError || coupon?.error || ''}
-                  onApply={code => void changeCoupon(code)} onRemove={() => void changeCoupon(null)} />
-              ) : <p className="shop-coupon"><Link className="shop-coupon-login" to={loginPath}>Entre para usar um cupom</Link></p>)}
+                  onApply={code => void changeCoupon(code)} onRemove={() => void changeCoupon(null)}
+                  onRetry={coupon?.error && !coupon.refused ? () => setCouponCheck(undefined) : undefined} />
+              ) : !user && !onClose && eligible && (
+                <p className="shop-coupon"><Link className="shop-coupon-login" to={loginPath}>Entre para usar um cupom</Link></p>
+              )}
               <dl>
                 <div><dt>Subtotal</dt><dd>{eligible ? formatCatalogPrice(subtotal / 100) : '—'}</dd></div>
                 {!onClose && <div><dt>Frete</dt><dd>{freight === undefined ? 'A calcular' : formatCatalogPrice(freight / 100)}</dd></div>}
@@ -310,7 +316,7 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
                       {!address ? 'Escolha um endereço de entrega.' : !shipping.selected ? 'Selecione o frete para continuar.'
                         : !cpfDigits ? (cpfValue.length === 14 ? 'Confira o CPF: os números não conferem.' : 'Informe o CPF para emitir a nota fiscal.')
                           : !phoneDigits ? (phoneValue.length >= 14 ? 'Confira o celular: use o DDD e o número.' : 'Informe um celular para falarmos sobre a entrega.')
-                          : couponCode && !coupon ? 'Conferindo o cupom…'
+                          : !couponSettled(couponCode, coupon) ? (coupon?.error ? 'Confira o cupom para continuar.' : 'Conferindo o cupom…')
                           : needsReview ? 'Pedidos acima de R$ 3.000 passam por uma conferência da nossa equipe. Entramos em contato e, depois da aprovação, você paga em Meus pedidos.'
                             : free ? 'O cupom cobre o valor total: o pedido é confirmado sem pagamento.'
                             : 'Pix ou cartão em até 3x sem juros, no ambiente seguro do Mercado Pago.'}

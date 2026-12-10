@@ -42,7 +42,11 @@ async function api<T>(data?: Action): Promise<T> {
     signal: AbortSignal.timeout(data?.action === 'simulatePayment' || data?.action === 'checkout' ? 35_000 : 12_000),
   }).catch(() => { throw new Error('A conexão falhou. Tente novamente.') })
   const payload = await response.json().catch(() => null)
-  if (!response.ok || !payload) throw new Error(typeof payload?.error === 'string' ? payload.error : 'A loja está temporariamente indisponível.')
+  if (!response.ok || !payload) {
+    // status lets the cart tell a coupon refusal (422) from a failure worth retrying.
+    throw Object.assign(new Error(typeof payload?.error === 'string' ? payload.error : 'A loja está temporariamente indisponível.'),
+      { status: response.status })
+  }
   return payload as T
 }
 

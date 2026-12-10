@@ -3,13 +3,15 @@ import { TicketPercent } from 'lucide-react'
 import type { CouponPreview } from './checkout'
 
 // code: the coupon saved with the cart; result: its preview for the cart on screen (undefined while checking or refused).
-export function CouponField({ code, result, busy, error, onApply, onRemove }: {
+// onRetry: offered when the check failed for a reason other than a refusal (network, busy server).
+export function CouponField({ code, result, busy, error, onApply, onRemove, onRetry }: {
   code: string | null
   result?: CouponPreview
   busy: boolean
   error: string
   onApply(code: string): void
   onRemove(): void
+  onRetry?(): void
 }) {
   const [text, setText] = useState('')
   return (
@@ -36,7 +38,11 @@ export function CouponField({ code, result, busy, error, onApply, onRemove }: {
           </div>
         </form>
       )}
-      {error && <p id="shop-coupon-error" className="shop-coupon-error" role="alert">{error}</p>}
+      {error && (
+        <p id="shop-coupon-error" className="shop-coupon-error" role="alert">{error}
+          {onRetry && <> <button type="button" onClick={onRetry}>Tentar de novo</button></>}
+        </p>
+      )}
     </div>
   )
 }

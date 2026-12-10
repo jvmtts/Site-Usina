@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addressForDelivery, cartTotals, reusableShipping } from '../src/shop/checkout.ts'
+import { addressForDelivery, cartTotals, couponSettled, isCouponRefusal, reusableShipping } from '../src/shop/checkout.ts'
 import { correiosObjectCode } from '../src/shop/order-tracking.ts'
 
 const quoted = {
@@ -41,4 +41,18 @@ test('total do carrinho desconta o cupom e a análise usa o total já com descon
   assert.deepEqual(cartTotals({ subtotal: 9000, freight: undefined, coupon: null }), { discount: 0, total: 9000, needsReview: false })
   const free = { code: 'TUDO', discountCents: 11_000, productsDiscountCents: 9000, freightDiscountCents: 2000 }
   assert.deepEqual(cartTotals({ subtotal: 9000, freight: 2000, coupon: free }), { discount: 11_000, total: 0, needsReview: false })
+})
+
+test('só a recusa do servidor libera o pagamento sem o cupom escolhido', () => {
+  const result = { code: 'NATAL', discountCents: 100, productsDiscountCents: 100, freightDiscountCents: 0 }
+  assert.equal(couponSettled(null, undefined), true)
+  assert.equal(couponSettled('NATAL', undefined), false)
+  assert.equal(couponSettled('NATAL', { key: 'k', result }), true)
+  assert.equal(couponSettled('NATAL', { key: 'k', error: 'Este cupom esgotou.', refused: true }), true)
+  assert.equal(couponSettled('NATAL', { key: 'k', error: 'A conexão falhou. Tente novamente.', refused: false }), false)
+  assert.equal(isCouponRefusal(Object.assign(new Error('Cupom não encontrado.'), { status: 422 })), true)
+  for (const status of [409, 429, 503, undefined]) {
+    assert.equal(isCouponRefusal(Object.assign(new Error('x'), { status })), false)
+  }
+  assert.equal(isCouponRefusal(new Error('A conexão falhou. Tente novamente.')), false)
 })
