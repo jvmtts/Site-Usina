@@ -480,6 +480,7 @@
 .shop-coupon-login { display: inline-flex; align-items: center; }
 .shop-coupon-applied button:focus-visible,
 .shop-coupon-login:focus-visible { outline: 2px solid #ff9d53; }
+.shop-coupon-hint { margin: 0.45rem 0 0; color: rgba(255, 255, 255, 0.72); font-size: 0.88rem; }
 .shop-coupon-error { margin: 0.45rem 0 0; color: #ffbd91; font-size: 0.88rem; }
 .shop-coupon-error button { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
 .shop-coupon-error button:focus-visible { outline: 2px solid #ff9d53; }

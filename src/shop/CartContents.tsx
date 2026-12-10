@@ -272,12 +272,13 @@ export function CartContents({ review = false, onClose, only }: { review?: boole
               {!onClose && eligible && (!review || address) && (
                 <CartShipping postalCode={postalCode} editable={!review} onPostalCode={setEstimateCep} shipping={shipping} />
               )}
-              {couponOn && !cpfDigits ? (
-                <p className="shop-coupon">{review ? 'Tem cupom? Informe o CPF abaixo para aplicar.' : 'Tem cupom? Aplique na revisão do pedido.'}</p>
+              {couponOn && !review && !cpfDigits ? (
+                <p className="shop-coupon">Tem cupom? Aplique na revisão do pedido.</p>
               ) : couponOn ? (
                 <CouponField key={couponCode} code={couponCode} result={applied} busy={couponBusy} error={couponError || coupon?.error || ''}
                   onApply={code => void changeCoupon(code)} onRemove={() => void changeCoupon(null)}
-                  onRetry={coupon?.error && !coupon.refused ? () => setCouponCheck(undefined) : undefined} />
+                  onRetry={coupon?.error && !coupon.refused ? () => setCouponCheck(undefined) : undefined}
+                  hint={cpfDigits ? undefined : 'Informe o CPF abaixo para aplicar o cupom.'} />
               ) : !user && !onClose && eligible && (
                 <p className="shop-coupon"><Link className="shop-coupon-login" to={loginPath}>Entre para usar um cupom</Link></p>
               )}
