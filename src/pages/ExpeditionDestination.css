@@ -362,41 +362,71 @@
   .dest-chart-rose { animation: none; }
 }
 
-/* Campos do Jordão: trilha de terra com marcas de pneu, envolta em neblina. */
-.is-serra .dest-vt-wake-glow { stroke: color-mix(in srgb, var(--accent2) 22%, transparent); stroke-width: 26; filter: blur(8px); }
-.is-serra .dest-vt-wake-core { stroke: color-mix(in srgb, var(--accent) 22%, transparent); stroke-width: 16; }
-.dest-vt-wake-rut { stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: 2 3; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 60%, transparent)); }
-.is-serra .dest-vt-wake-head { fill: var(--accent2); }
-.has-wake.is-serra .dest-vt-day.is-in .dest-vt-dot { background: var(--accent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent2) 18%, transparent), 0 0 22px 6px color-mix(in srgb, var(--accent2) 25%, transparent); animation: none; transform: scale(1); }
-.has-wake.is-serra .dest-vt-dot::after { border-color: var(--accent2); }
+/* Campos do Jordão: UTV visto de cima descendo e deixando as marcas de pneu. */
+.is-serra .dest-vt-wake-glow { stroke: color-mix(in srgb, var(--accent) 14%, transparent); stroke-width: 44; filter: blur(10px); }
+.dest-vt-wake-rut { stroke: color-mix(in srgb, var(--accent) 30%, #120c07); stroke-width: 8; stroke-linecap: butt; }
+.dest-vt-wake-tread { stroke: var(--accent); stroke-width: 7; stroke-dasharray: 2.5 3.5; opacity: .85; }
+.utv-wheel { fill: #0c0c0c; stroke: color-mix(in srgb, var(--accent) 70%, #000); stroke-width: 1; }
+.utv-body { fill: var(--accent); stroke: #000a; stroke-width: 1; }
+.utv-cage { fill: #141414; stroke: color-mix(in srgb, var(--accent) 55%, #fff); stroke-width: 1.2; }
+.utv-cage-bar { stroke: color-mix(in srgb, var(--accent) 55%, #fff); stroke-width: 1; fill: none; }
+.utv-bed { fill: color-mix(in srgb, var(--accent) 55%, #000); }
+.utv-light { fill: #fff6d6; filter: drop-shadow(0 0 4px #fff2b0); }
+.utv-top { filter: drop-shadow(0 6px 8px #000c); }
+.has-wake.is-serra .dest-vt-day.is-in .dest-vt-dot { background: var(--accent); box-shadow: 0 0 0 5px var(--cin-bg), 0 0 0 7px color-mix(in srgb, var(--accent) 60%, transparent); animation: none; transform: scale(1); }
+.has-wake.is-serra .dest-vt-dot::after { border-color: var(--accent); }
 
-/* Campos do Jordão: neblina atravessando a foto da abertura. */
-.dest-fog { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.dest-fog i {
-  position: absolute; left: -50%; width: 200%; height: 38%; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent2) 70%, #fff 10%), transparent);
-  filter: blur(26px); animation: fog-drift 38s linear infinite alternate;
+
+/* Campos do Jordão: painel de UTV na abertura, com inclinômetro e altímetro. */
+.dest-dash {
+  position: absolute; top: clamp(96px, 15vh, 140px); right: clamp(20px, 5vw, 72px); z-index: 1;
+  display: flex; align-items: center; gap: 22px; padding: 14px 22px 14px 14px; border-radius: 999px;
+  background: color-mix(in srgb, #000 55%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  box-shadow: inset 0 0 0 4px #0006, 0 20px 40px -20px #000;
+  animation: dash-in 1s var(--cin-in) .3s both;
 }
-.dest-fog i:nth-child(1) { top: 14%; opacity: .7; }
-.dest-fog i:nth-child(2) { top: 40%; opacity: .5; animation-duration: 52s; animation-direction: alternate-reverse; }
-.dest-fog i:nth-child(3) { top: 68%; height: 30%; opacity: .75; animation-duration: 30s; }
-@keyframes fog-drift { from { transform: translateX(-18%); } to { transform: translateX(18%); } }
+@keyframes dash-in { from { opacity: 0; transform: translateY(-12px); } }
+.dest-dash-gauge { display: flex; align-items: center; gap: 12px; }
+.dest-dash-dial { width: 96px; height: 96px; overflow: visible; }
+.dest-dash-ring { fill: #0008; stroke: color-mix(in srgb, var(--accent) 70%, transparent); stroke-width: 2; }
+.dest-dash-tick { stroke: #ffffffa0; stroke-width: 1.4; }
+.dest-dash-horizon { stroke: color-mix(in srgb, var(--accent) 50%, transparent); stroke-width: 1; stroke-dasharray: 3 3; }
+.dest-dash-utv { transform-box: fill-box; }
+.dest-dash-utv-body { fill: var(--accent); }
+.dest-dash-utv-cage { stroke: #fff; stroke-width: 2; fill: none; }
+.dest-dash-utv-wheel { fill: #111; stroke: #fff; stroke-width: 2; }
+.dest-dash p { display: flex; flex-direction: column; line-height: 1; margin: 0; }
+.dest-dash b { font: 400 clamp(30px, 3vw, 42px)/1 'Bebas Neue', sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
+.dest-dash span { font: 500 12px 'Inter', sans-serif; color: color-mix(in srgb, var(--accent) 75%, #fff); margin-top: 4px; }
+.dest-dash-alt { display: flex; flex-direction: column; padding-left: 22px; border-left: 1px solid #ffffff26; }
+.dest-dash-alt p { flex-direction: row; align-items: baseline; gap: 4px; }
+.dest-dash-alt b { font-size: clamp(44px, 4.4vw, 64px); min-width: 3.1ch; }
+.dest-dash-alt i { font: 400 22px 'Bebas Neue', sans-serif; font-style: normal; color: var(--accent); }
 
-/* Campos do Jordão: faixa da serra em camadas com araucárias e a trilha off-road. */
-.mountain-band {
-  position: relative; height: clamp(220px, 32vh, 320px); margin: 10vh calc(-1 * clamp(20px, 5vw, 72px)) 0; overflow: hidden;
-  -webkit-mask-image: linear-gradient(180deg, transparent, #000 25%, #000 85%, transparent); mask-image: linear-gradient(180deg, transparent, #000 25%, #000 85%, transparent);
+/* Campos do Jordão: faixa de lama com o UTV imprimindo as marcas de pneu. */
+.mud-band {
+  position: relative; height: clamp(200px, 30vh, 300px); margin: 10vh calc(-1 * clamp(20px, 5vw, 72px)) 0; overflow: hidden;
+  -webkit-mask-image: radial-gradient(70% 60% at 50% 50%, #000 55%, transparent); mask-image: radial-gradient(70% 60% at 50% 50%, #000 55%, transparent);
 }
-.mountain-band svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.mountain-far { fill: color-mix(in srgb, var(--accent2) 30%, var(--cin-bg)); }
-.mountain-mid { fill: color-mix(in srgb, var(--accent) 34%, #121410); }
-.mountain-near { fill: #0a0b0a; }
-.mountain-tree { fill: #0a0b0a; }
-.mountain-fog { fill: color-mix(in srgb, var(--accent2) 26%, transparent); filter: blur(14px); }
-.mountain-fog.is-low { fill: color-mix(in srgb, var(--accent2) 10%, transparent); }
-.mountain-trail-base { fill: none; stroke: #ffffff22; stroke-width: 2; stroke-dasharray: 2 9; }
-.mountain-trail { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4 3; stroke-linecap: round; filter: drop-shadow(0 0 6px var(--accent)); }
+.mud-band svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mud-light { lighting-color: color-mix(in srgb, var(--accent) 55%, #2a1a0e); }
+.mud-path { fill: none; stroke: #00000038; stroke-width: 96; stroke-linejoin: round; filter: blur(6px); }
+.mud-lip { fill: none; stroke: color-mix(in srgb, var(--accent) 45%, #fff 8%); stroke-width: 2; opacity: .35; filter: blur(.6px); }
+.mud-rut { fill: none; stroke: #140b05; stroke-width: 22; opacity: .72; }
+.mud-tread { fill: none; stroke: color-mix(in srgb, var(--accent) 38%, #0d0703); stroke-width: 8; stroke-dasharray: 5 6; }
+.mud-tread.is-offset { stroke-dashoffset: 5.5; }
+.mud-splash { fill: #1d1208; opacity: .8; }
+.mud-spray circle { fill: color-mix(in srgb, var(--accent) 50%, #1a0f07); animation: mud-spray .7s ease-out infinite; }
+@keyframes mud-spray { from { transform: translate(0, 0); opacity: .9; } to { transform: translate(var(--sx, 8px), -26px); opacity: 0; } }
+.mud-spray circle:nth-child(odd) { --sx: -10px; }
 
+@media (max-width: 760px) {
+  .dest-dash { gap: 12px; padding: 8px 14px 8px 8px; top: 84px; right: 16px; }
+  .dest-dash-dial { width: 60px; height: 60px; }
+  .dest-dash-gauge p { display: none; }
+  .dest-dash-alt { padding-left: 12px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .dest-fog i { animation: none; }
+  .dest-dash, .mud-spray circle { animation: none; }
 }

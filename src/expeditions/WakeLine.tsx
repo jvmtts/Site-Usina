@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, useTransform, type MotionValue } from 'framer-motion'
 import { tackX, wakeX, type Layout } from './wake'
+import UtvTop from './UtvTop'
 
 type Variant = 'mar' | 'canion' | 'nautica' | 'serra'
 
@@ -23,7 +24,7 @@ function wakePath(l: Layout, variant: Variant, dx = 0): string {
  * Linha do tempo com a assinatura do destino, descendo com a rolagem e passando pelos pontos dos dias.
  * Angra (mar): rastro de espuma do jet entre boias. Capitólio (cânion): trilha de curvas de nível.
  * São Sebastião (náutica): rota de veleiro bordejando, tracejada como numa carta.
- * Campos do Jordão (serra): trilha de terra com marcas de pneu, envolta em neblina.
+ * Campos do Jordão (serra): um UTV visto de cima desce deixando as marcas de pneu.
  * Fica por cima da linha reta, que some via CSS.
  */
 export default function WakeLine({ progress, variant }: { progress: MotionValue<number>; variant: Variant }) {
@@ -49,10 +50,14 @@ export default function WakeLine({ progress, variant }: { progress: MotionValue<
 
   const reach = useTransform(progress, p => p * l.h)
   const headX = useTransform(reach, y => lineX(l, y, variant))
+  // UTV vira para onde a trilha vai: ângulo da tangente, apontando para baixo.
+  const heading = useTransform(reach, y => -Math.atan2(lineX(l, y + 4, variant) - lineX(l, y - 4, variant), 8) * 180 / Math.PI)
   if (!l.h) return <svg ref={ref} className="dest-vt-wake" aria-hidden="true" />
 
   const core = wakePath(l, variant)
   const clip = `wake-reach-${variant}`
+  const mobile = l.cx < 20
+  const wheel = mobile ? 7 : 13
   return (
     <svg ref={ref} className="dest-vt-wake" width={l.w} height={l.h} viewBox={`0 0 ${l.w} ${l.h}`} aria-hidden="true">
       <defs>
@@ -67,15 +72,21 @@ export default function WakeLine({ progress, variant }: { progress: MotionValue<
             <path d={wakePath(l, variant, 7)} className="dest-vt-wake-foam is-late" />
           </>
         ) : variant === 'nautica' ? null : variant === 'serra' ? (
-          // Duas marcas de pneu de um lado e do outro da trilha, como numa estrada de terra.
-          [-6, 6].map(dx => <path key={dx} d={wakePath(l, variant, dx)} className="dest-vt-wake-rut" />)
+          // Marcas das rodas do UTV: sulco escuro com os gomos do pneu por cima.
+          [-wheel, wheel].map(dx => (
+            <g key={dx}>
+              <path d={wakePath(l, variant, dx)} className="dest-vt-wake-rut" />
+              <path d={wakePath(l, variant, dx)} className="dest-vt-wake-tread" />
+            </g>
+          ))
         ) : (
           // Curvas de nível: linhas paralelas cada vez mais apagadas dos dois lados da trilha.
           [-24, -14, 14, 24].map(dx => <path key={dx} d={wakePath(l, variant, dx)} className={`dest-vt-wake-contour${Math.abs(dx) > 20 ? ' is-far' : ''}`} />)
         )}
-        <path d={core} className="dest-vt-wake-core" />
+        {variant !== 'serra' && <path d={core} className="dest-vt-wake-core" />}
       </g>
-      {(variant === 'mar' || variant === 'serra') && <motion.circle r="5" cx={headX} cy={reach} className="dest-vt-wake-head" />}
+      {variant === 'mar' && <motion.circle r="5" cx={headX} cy={reach} className="dest-vt-wake-head" />}
+      {variant === 'serra' && <motion.g style={{ x: headX, y: reach, rotate: heading, scale: mobile ? .55 : 1 }}><UtvTop /></motion.g>}
       {variant === 'canion' && <motion.g style={{ x: headX, y: reach }}><path d="M0 -8 L7 5 L-7 5 Z" className="dest-vt-wake-peak" /></motion.g>}
       {/* Agulha de bússola apontando o rumo, sempre para baixo. */}
       {variant === 'nautica' && <motion.g style={{ x: headX, y: reach }}><path d="M0 9 L5 -3 L0 -9 L-5 -3 Z" className="dest-vt-wake-needle" /></motion.g>}

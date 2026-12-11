@@ -14,8 +14,8 @@ import CanyonBand from '../expeditions/CanyonBand'
 import TopoLines from '../expeditions/TopoLines'
 import ChartGrid from '../expeditions/ChartGrid'
 import ChartBand from '../expeditions/ChartBand'
-import FogLayers from '../expeditions/FogLayers'
-import MountainBand from '../expeditions/MountainBand'
+import DashGauges from '../expeditions/DashGauges'
+import MudBand from '../expeditions/MudBand'
 import Lightbox from '../components/LightBox'
 
 const DustEffect = lazy(() => import('../expeditions/DustEffect'))
@@ -60,8 +60,8 @@ function Opening({ destination }: { destination: Destination }) {
         </motion.div>
         {destination.theme.signature === 'canion' && <TopoLines />}
         {destination.theme.signature === 'nautica' && <ChartGrid />}
-        {destination.theme.signature === 'serra' && <FogLayers />}
         <div className="dest-open-shade" aria-hidden="true" />
+        {destination.theme.signature === 'serra' && <DashGauges progress={scrollYProgress} />}
         <motion.div className="dest-open-dark" aria-hidden="true" style={reduceMotion ? undefined : { opacity: dark }} />
         <motion.div className="dest-open-credit" style={reduceMotion ? undefined : { y: creditY, opacity: creditOpacity }}>
           <h1 id="dest-title" className="cinema-display">
@@ -227,7 +227,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
       {destination.theme.signature === 'mar' && <SeaBand />}
       {destination.theme.signature === 'canion' && <CanyonBand />}
       {destination.theme.signature === 'nautica' && <ChartBand />}
-      {destination.theme.signature === 'serra' && <MountainBand />}
+      {destination.theme.signature === 'serra' && <MudBand />}
       {status === 'realizada' ? <Gallery photos={gallery} onOpen={open} /> : <Carousel photos={gallery} onOpen={open} />}
       <Lightbox
         images={(viewer?.photos ?? []).map(src => ({ src, alt: '' }))}
