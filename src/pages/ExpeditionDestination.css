@@ -266,3 +266,48 @@
 @media (prefers-reduced-motion: reduce) {
   .sea-w, .sea-jet-body, .sea-spray i { animation: none; }
 }
+
+/* Capitólio: trilha de curvas de nível na linha do tempo, marcos de cota nos dias. */
+.is-canion .dest-vt-wake-glow { stroke: color-mix(in srgb, var(--accent) 30%, transparent); stroke-width: 10; }
+.dest-vt-wake-contour { stroke: color-mix(in srgb, var(--accent2) 70%, transparent); stroke-width: 1.2; }
+.dest-vt-wake-contour.is-far { stroke: color-mix(in srgb, var(--accent2) 35%, transparent); stroke-dasharray: 10 6; }
+.dest-vt-wake-peak { fill: var(--accent2); filter: drop-shadow(0 0 6px var(--accent2)); }
+.is-canion .dest-vt-dot { box-shadow: inset 0 0 0 2px var(--accent); }
+.has-wake.is-canion .dest-vt-day.is-in .dest-vt-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 5px var(--cin-bg), 0 0 0 6px color-mix(in srgb, var(--accent2) 70%, transparent),
+    0 0 0 12px var(--cin-bg), 0 0 0 13px color-mix(in srgb, var(--accent2) 35%, transparent);
+  animation: none; transform: scale(1);
+}
+.has-wake.is-canion .dest-vt-dot::after { border-color: var(--accent2); }
+.has-wake.is-canion .dest-vt-day.is-in .dest-vt-dot::after { animation: dest-ping 3.4s var(--cin-in) .2s infinite; }
+
+/* Capitólio: curvas de nível sobre a foto da abertura. */
+.dest-topo { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+.dest-topo path { fill: none; stroke: color-mix(in srgb, var(--accent) 55%, #fff); stroke-width: 1.6; opacity: .45; stroke-dasharray: 1; stroke-dashoffset: 1; animation: topo-draw 2.4s var(--cin-in) forwards; }
+.dest-topo path.is-index { stroke: var(--accent2); stroke-width: 2.4; opacity: .7; }
+.dest-topo-peak { animation: topo-turn 90s linear infinite; }
+.dest-topo-peak:nth-child(2) { animation-direction: reverse; animation-duration: 120s; }
+@keyframes topo-draw { to { stroke-dashoffset: 0; } }
+@keyframes topo-turn { to { transform: rotate(360deg); } }
+
+/* Capitólio: faixa em mapa topográfico com o lago e a rota do jet. */
+.canyon-band {
+  position: relative; height: clamp(200px, 30vh, 300px); margin: 10vh calc(-1 * clamp(20px, 5vw, 72px)) 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.canyon-band svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.canyon-contour { fill: none; stroke: color-mix(in srgb, var(--accent2) 45%, transparent); stroke-width: 1; }
+.canyon-contour.is-index { stroke: color-mix(in srgb, var(--accent2) 85%, transparent); stroke-width: 1.6; }
+.canyon-lake { fill: none; stroke: color-mix(in srgb, var(--accent) 22%, transparent); stroke-width: 64; stroke-linecap: round; filter: blur(6px); }
+.canyon-lake-core { fill: none; stroke: color-mix(in srgb, var(--accent) 38%, #06281d); stroke-width: 30; stroke-linecap: round; }
+.canyon-route-base { fill: none; stroke: #ffffff30; stroke-width: 2; stroke-dasharray: 2 10; }
+.canyon-route { fill: none; stroke: #f3ffe8; stroke-width: 2.5; stroke-linecap: round; filter: drop-shadow(0 0 6px var(--accent)); }
+.canyon-head { fill: #fff; }
+.canyon-head-ring { fill: none; stroke: var(--accent); stroke-width: 2; opacity: .8; transform-box: fill-box; transform-origin: center; animation: canyon-ping 1.8s var(--cin-in) infinite; }
+@keyframes canyon-ping { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .dest-topo path { animation: none; stroke-dashoffset: 0; }
+  .dest-topo-peak, .canyon-head-ring { animation: none; }
+}

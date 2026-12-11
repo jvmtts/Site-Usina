@@ -23,7 +23,8 @@ export interface Destination {
   /** Efeito em WebGL sobre a foto da abertura. */
   effect?: 'poeira' | 'agua'
   /** Cor de destaque e cor de apoio da página; o fundo escuro é o mesmo em todas. */
-  theme: { accent: string; accent2: string; line?: 'esteira' }
+  /** signature: o detalhe só daquele destino (linha do tempo, faixa entre seções, abertura). */
+  theme: { accent: string; accent2: string; signature?: 'mar' | 'canion' }
   /** Formulário próprio; sem ele, o botão de inscrição abre o WhatsApp. */
   signup?: { endpoint: string }
 }
@@ -67,7 +68,7 @@ export const DESTINATIONS: Destination[] = [
     cover: angra[0], coverPosition: 'center 44%', card: { src: '/images/Angra/CAPA%20ANGRA.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '4 dias, 3 noites' }, { label: 'Grupo', value: '14 pessoas' }, { label: 'Onde', value: 'Rio de Janeiro' }],
     days: days(angra, 4), gallery: angra, nextEdition: nextEdition('Angra × Paraty'),
-    theme: { accent: '#38d6cb', accent2: '#e8ac3e', line: 'esteira' }, effect: 'agua', signup: { endpoint: 'https://usebasin.com/f/2566ad740c53' },
+    theme: { accent: '#38d6cb', accent2: '#e8ac3e', signature: 'mar' }, effect: 'agua', signup: { endpoint: 'https://usebasin.com/f/2566ad740c53' },
   },
   {
     slug: 'capitolio', ord: '2ª', name: 'Capitólio', titleLines: ['Capitólio'],
@@ -76,7 +77,7 @@ export const DESTINATIONS: Destination[] = [
     cover: capitolio[0], coverPosition: 'center 48%', card: { src: '/images/Capitolio/capa.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '8 dias, 7 noites' }, { label: 'Grupo', value: '20 pessoas' }, { label: 'Onde', value: 'Minas Gerais' }],
     days: days(capitolio, 8), gallery: capitolio, nextEdition: nextEdition('Capitólio'),
-    theme: { accent: '#86c24a', accent2: '#cf8f45' },
+    theme: { accent: '#86c24a', accent2: '#cf8f45', signature: 'canion' }, signup: { endpoint: 'https://usebasin.com/f/c79cfed65ef0' },
   },
   {
     slug: 'sao-sebastiao-ilhabela', ord: '3ª', name: 'São Sebastião × Ilhabela', titleLines: ['São Sebastião ×', 'Ilhabela'],

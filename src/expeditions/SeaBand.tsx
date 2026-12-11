@@ -12,6 +12,18 @@ function wave(y: number, amp: number, period: number): string {
   return `${d} V200 H0 Z`
 }
 
+/** Jet com piloto visto de lado; a faixa do mar e a do cânion usam o mesmo. */
+export function JetSilhouette() {
+  return (
+    <svg viewBox="0 0 120 50" className="sea-jet-body">
+      <path d="M4 35 L94 35 Q111 34 116 27 L101 25 L74 25 L64 15 L46 15 L50 25 L22 25 Q9 27 4 35 Z" />
+      <path className="sea-jet-stripe" d="M12 31 L100 31 L108 28 L20 28 Z" />
+      <circle cx="59" cy="5" r="4.2" />
+      <path d="M58 9 L53 23 M57 13 L68 17" strokeWidth="4" strokeLinecap="round" fill="none" />
+    </svg>
+  )
+}
+
 /**
  * Angra: faixa de mar entre a linha do tempo e as fotos.
  * Três camadas de onda deslizam em velocidades diferentes e um jet atravessa conforme a rolagem.
@@ -30,12 +42,7 @@ export default function SeaBand() {
       </svg>
       <motion.div className="sea-jet" style={reduce ? { left: '62%' } : { left: x }}>
         <span className="sea-spray"><i /><i /><i /><i /><i /></span>
-        <svg viewBox="0 0 120 50" className="sea-jet-body">
-          <path d="M4 35 L94 35 Q111 34 116 27 L101 25 L74 25 L64 15 L46 15 L50 25 L22 25 Q9 27 4 35 Z" />
-          <path className="sea-jet-stripe" d="M12 31 L100 31 L108 28 L20 28 Z" />
-          <circle cx="59" cy="5" r="4.2" />
-          <path d="M58 9 L53 23 M57 13 L68 17" strokeWidth="4" strokeLinecap="round" fill="none" />
-        </svg>
+        <JetSilhouette />
       </motion.div>
     </div>
   )

@@ -2,17 +2,28 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, useTransform, type MotionValue } from 'framer-motion'
 import { wakeX, type Layout } from './wake'
 
-function wakePath(l: Layout, dx = 0): string {
+type Variant = 'mar' | 'canion'
+
+/** Cânion: a trilha serpenteia um pouco mais, mas a sinuosidade some em cada marco do dia. */
+function lineX(l: Layout, y: number, variant: Variant): number {
+  const x = wakeX(l, y)
+  if (variant !== 'canion' || !l.amp) return x
+  const near = Math.abs(x - l.cx) / l.amp
+  return x + near * (7 * Math.sin(y / 31) + 4 * Math.sin(y / 83))
+}
+
+function wakePath(l: Layout, variant: Variant, dx = 0): string {
   let d = ''
-  for (let y = 0; y <= l.h; y += 6) d += `${d ? 'L' : 'M'}${(wakeX(l, y) + dx).toFixed(1)} ${y}`
+  for (let y = 0; y <= l.h; y += 6) d += `${d ? 'L' : 'M'}${(lineX(l, y, variant) + dx).toFixed(1)} ${y}`
   return d
 }
 
 /**
- * Linha do tempo da Angra: o rastro de espuma do jet desce com a rolagem,
- * passando pelas boias dos dias. Fica por cima da linha reta, que some via CSS.
+ * Linha do tempo com a assinatura do destino, descendo com a rolagem e passando pelos pontos dos dias.
+ * Angra (mar): rastro de espuma do jet entre boias. Capitólio (cânion): trilha de curvas de nível.
+ * Fica por cima da linha reta, que some via CSS.
  */
-export default function WakeLine({ progress }: { progress: MotionValue<number> }) {
+export default function WakeLine({ progress, variant }: { progress: MotionValue<number>; variant: Variant }) {
   const ref = useRef<SVGSVGElement>(null)
   const [l, setL] = useState<Layout>({ w: 0, h: 0, cx: 0, amp: 0, stops: [] })
 
@@ -26,31 +37,41 @@ export default function WakeLine({ progress }: { progress: MotionValue<number> }
         return r.top + r.height / 2 - top
       })
       const mobile = window.matchMedia('(max-width: 760px)').matches
-      setL({ w: box.clientWidth, h: box.clientHeight, cx: mobile ? 8 : box.clientWidth / 2, amp: mobile ? 10 : 46, stops })
+      setL({ w: box.clientWidth, h: box.clientHeight, cx: mobile ? 8 : box.clientWidth / 2, amp: mobile ? 10 : variant === 'canion' ? 34 : 46, stops })
     }
     const observer = new ResizeObserver(measure)
     observer.observe(box)
     return () => observer.disconnect()
-  }, [])
+  }, [variant])
 
   const reach = useTransform(progress, p => p * l.h)
-  const headX = useTransform(reach, y => wakeX(l, y))
+  const headX = useTransform(reach, y => lineX(l, y, variant))
   if (!l.h) return <svg ref={ref} className="dest-vt-wake" aria-hidden="true" />
 
-  const core = wakePath(l)
+  const core = wakePath(l, variant)
+  const clip = `wake-reach-${variant}`
   return (
     <svg ref={ref} className="dest-vt-wake" width={l.w} height={l.h} viewBox={`0 0 ${l.w} ${l.h}`} aria-hidden="true">
       <defs>
-        <clipPath id="wake-reach"><motion.rect x="0" y="0" width={l.w} height={reach} /></clipPath>
+        <clipPath id={clip}><motion.rect x="0" y="0" width={l.w} height={reach} /></clipPath>
       </defs>
       <path d={core} className="dest-vt-wake-base" />
-      <g clipPath="url(#wake-reach)">
+      <g clipPath={`url(#${clip})`}>
         <path d={core} className="dest-vt-wake-glow" />
-        <path d={wakePath(l, -7)} className="dest-vt-wake-foam" />
-        <path d={wakePath(l, 7)} className="dest-vt-wake-foam is-late" />
+        {variant === 'mar' ? (
+          <>
+            <path d={wakePath(l, variant, -7)} className="dest-vt-wake-foam" />
+            <path d={wakePath(l, variant, 7)} className="dest-vt-wake-foam is-late" />
+          </>
+        ) : (
+          // Curvas de nível: linhas paralelas cada vez mais apagadas dos dois lados da trilha.
+          [-24, -14, 14, 24].map(dx => <path key={dx} d={wakePath(l, variant, dx)} className={`dest-vt-wake-contour${Math.abs(dx) > 20 ? ' is-far' : ''}`} />)
+        )}
         <path d={core} className="dest-vt-wake-core" />
       </g>
-      <motion.circle r="5" cx={headX} cy={reach} className="dest-vt-wake-head" />
+      {variant === 'mar'
+        ? <motion.circle r="5" cx={headX} cy={reach} className="dest-vt-wake-head" />
+        : <motion.g style={{ x: headX, y: reach }}><path d="M0 -8 L7 5 L-7 5 Z" className="dest-vt-wake-peak" /></motion.g>}
     </svg>
   )
 }

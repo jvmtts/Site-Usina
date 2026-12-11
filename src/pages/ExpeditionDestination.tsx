@@ -10,6 +10,8 @@ import { settleWithin } from '../expeditions/settleWithin'
 import NotFound from './NotFound'
 import WakeLine from '../expeditions/WakeLine'
 import SeaBand from '../expeditions/SeaBand'
+import CanyonBand from '../expeditions/CanyonBand'
+import TopoLines from '../expeditions/TopoLines'
 import Lightbox from '../components/LightBox'
 
 const DustEffect = lazy(() => import('../expeditions/DustEffect'))
@@ -52,6 +54,7 @@ function Opening({ destination }: { destination: Destination }) {
             <Suspense fallback={null}><DustEffect src={destination.cover} kind={destination.effect} /></Suspense>
           )}
         </motion.div>
+        {destination.theme.signature === 'canion' && <TopoLines />}
         <div className="dest-open-shade" aria-hidden="true" />
         <motion.div className="dest-open-dark" aria-hidden="true" style={reduceMotion ? undefined : { opacity: dark }} />
         <motion.div className="dest-open-credit" style={reduceMotion ? undefined : { y: creditY, opacity: creditOpacity }}>
@@ -96,8 +99,8 @@ function TimelineDay({ day, index, photo, onOpen }: {
 }
 
 /** Linha do tempo de cima para baixo: a linha desce com a rolagem e cada dia entra pelo seu lado. */
-function Timeline({ days, fallbackPhoto, heading, lead, onOpen, line }: {
-  line?: 'esteira'
+function Timeline({ days, fallbackPhoto, heading, lead, onOpen, signature }: {
+  signature?: 'mar' | 'canion'
   days: ExpeditionDay[]
   fallbackPhoto: string
   heading: string
@@ -112,9 +115,9 @@ function Timeline({ days, fallbackPhoto, heading, lead, onOpen, line }: {
         <h2 className="cinema-display">{heading}</h2>
         <p className="dest-lead">{lead}</p>
       </div>
-      <div ref={wrap} className={`dest-vt${line ? ' has-wake' : ''}`}>
+      <div ref={wrap} className={`dest-vt${signature ? ` has-wake is-${signature}` : ''}`}>
         <div className="dest-vt-line" aria-hidden="true"><motion.span style={{ scaleY: scrollYProgress }} /></div>
-        {line === 'esteira' && <WakeLine progress={scrollYProgress} />}
+        {signature && <WakeLine progress={scrollYProgress} variant={signature} />}
         <ol>
           {days.map((day, i) => (
             <TimelineDay key={day.label} day={day} index={i} photo={day.photos[0] ?? fallbackPhoto} onOpen={onOpen} />
@@ -205,7 +208,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
   return (
     <section className="dest-block" aria-label={heading}>
       {days.length ? (
-        <Timeline days={days} fallbackPhoto={cover} heading={heading} lead={description} onOpen={open} line={destination.theme.line} />
+        <Timeline days={days} fallbackPhoto={cover} heading={heading} lead={description} onOpen={open} signature={destination.theme.signature} />
       ) : (
         <div className="dest-story">
           <div>
@@ -215,7 +218,8 @@ function DestinationStory({ destination }: { destination: Destination }) {
           </div>
         </div>
       )}
-      {destination.theme.line === 'esteira' && <SeaBand />}
+      {destination.theme.signature === 'mar' && <SeaBand />}
+      {destination.theme.signature === 'canion' && <CanyonBand />}
       {status === 'realizada' ? <Gallery photos={gallery} onOpen={open} /> : <Carousel photos={gallery} onOpen={open} />}
       <Lightbox
         images={(viewer?.photos ?? []).map(src => ({ src, alt: '' }))}

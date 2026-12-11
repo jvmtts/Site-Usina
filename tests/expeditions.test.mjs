@@ -15,7 +15,7 @@ test('seis destinos na ordem cronológica, slugs únicos', () => {
 test('só a Serra Negra é próxima e só ela tem poeira', () => {
   assert.deepEqual(DESTINATIONS.filter(d => d.status === 'proxima').map(d => d.slug), ['serra-negra'])
   assert.deepEqual(DESTINATIONS.filter(d => d.effect).map(d => [d.slug, d.effect]), [['angra-paraty', 'agua'], ['serra-negra', 'poeira']])
-  assert.deepEqual(DESTINATIONS.filter(d => d.theme.line).map(d => [d.slug, d.theme.line]), [['angra-paraty', 'esteira']])
+  assert.deepEqual(DESTINATIONS.filter(d => d.theme.signature).map(d => [d.slug, d.theme.signature]), [['angra-paraty', 'mar'], ['capitolio', 'canion']])
 })
 
 test('toda imagem referenciada existe em public/', () => {
@@ -80,7 +80,7 @@ test('só páginas de destino existentes contam como hero escuro', () => {
   assert.equal(isDestinationPath('/expedicoes/xyz'), false)
   assert.equal(isDestinationPath('/expedicoes'), false)
   assert.equal(isDestinationPath('/expedicoes/serra-negra/inscricao'), true)
-  assert.equal(isDestinationPath('/expedicoes/capitolio/inscricao'), false)
+  assert.equal(isDestinationPath('/expedicoes/campos-do-jordao/inscricao'), false)
   assert.equal(isDestinationPath('/expedicoes/angra-paraty/inscricao'), true)
 })
 
@@ -105,7 +105,8 @@ test('cada destino tem sua cor; Angra e Serra Negra têm formulário com o Basin
   assert.equal(new Set(DESTINATIONS.map(d => d.theme.accent)).size, DESTINATIONS.length)
   assert.equal(getDestination('angra-paraty').signup.endpoint, 'https://usebasin.com/f/2566ad740c53')
   assert.equal(getDestination('serra-negra').signup.endpoint, 'https://usebasin.com/f/52f4bd4c726f')
-  assert.equal(getDestination('capitolio').signup, undefined)
+  assert.equal(getDestination('capitolio').signup.endpoint, 'https://usebasin.com/f/c79cfed65ef0')
+  assert.equal(getDestination('sao-sebastiao-ilhabela').signup, undefined)
 })
 
 import { wakeX } from '../src/expeditions/wake.ts'
