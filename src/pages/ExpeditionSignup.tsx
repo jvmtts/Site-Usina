@@ -50,6 +50,7 @@ interface DadosFormulario {
   comoChegouOutro: string
   temVeiculo: 'sim' | 'nao' | ''
   numeroCnh: string
+  validadeCnh: string
   modeloVeiculo: string
   anoVeiculo: string
   docCnh: File | null
@@ -89,7 +90,7 @@ const initialData: DadosFormulario = {
   acompanhantesAdicionais: [],
   comoChegou: '', comoChegouOutro: '',
   temVeiculo: '',
-  numeroCnh: '', modeloVeiculo: '', anoVeiculo: '',
+  numeroCnh: '', validadeCnh: '', modeloVeiculo: '', anoVeiculo: '',
   docCnh: null, docVeiculo: null,
   tipoLocacao: '', qtdQuadriciclos: 0, qtdUtvs: 0, observacaoLocacao: '',
   jetDono: '', jetTitular: '', titularNome: '', titularDoc: '',
@@ -998,6 +999,8 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
     // CNH é exigida em ambos os casos (tendo veículo próprio ou precisando alugar)
     if (data.temVeiculo === 'sim' || data.temVeiculo === 'nao') {
       if (data.numeroCnh.replace(/\D/g, '').length !== 11) e.numeroCnh = 'Informe um número de CNH válido (11 dígitos).'
+      if (!data.validadeCnh) e.validadeCnh = 'Informe a validade da CNH.'
+      else if (data.validadeCnh < new Date().toISOString().slice(0, 10)) e.validadeCnh = 'A CNH está vencida.'
       if (!data.docCnh) e.docCnh = 'Envie o documento da CNH.'
     }
 
@@ -1038,7 +1041,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
         setErroValidacao('Verifique os campos destacados antes de continuar.')
         scrollToFirstError(errs, isJet
           ? ['jetDono', 'jetTitular', 'titularNome', 'titularDoc', 'marcaJet', 'modeloJet', 'anoJet', 'inscricaoJet', 'docJet', 'numeroArrais', 'validadeArrais', 'docArrais', 'confirmacao']
-          : ['temVeiculo', 'numeroCnh', 'modeloVeiculo', 'anoVeiculo', 'docCnh', 'tipoLocacao', 'confirmacao'])
+          : ['temVeiculo', 'numeroCnh', 'validadeCnh', 'modeloVeiculo', 'anoVeiculo', 'docCnh', 'tipoLocacao', 'confirmacao'])
         return
       }
     }
@@ -1111,6 +1114,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
 
     // Número da CNH é exigido em ambos os casos
     formData.append('Número CNH', data.numeroCnh)
+    formData.append('Validade CNH', data.validadeCnh.split('-').reverse().join('/'))
 
     if (data.temVeiculo === 'sim') {
       formData.append('Modelo do veículo', data.modeloVeiculo)
@@ -1463,6 +1467,9 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                         <Field label="Número da CNH" required error={errors.numeroCnh} fieldRef={el => { fieldRefs.current['numeroCnh'] = el }}>
                           <Input value={data.numeroCnh} onChange={v => set('numeroCnh', v)} placeholder="Número da CNH" mask="cnh" error={!!errors.numeroCnh} shakeNonce={shakeNonce} />
                         </Field>
+                        <Field label="Validade da CNH" required error={errors.validadeCnh} fieldRef={el => { fieldRefs.current['validadeCnh'] = el }}>
+                          <Input type="date" value={data.validadeCnh} onChange={v => set('validadeCnh', v)} error={!!errors.validadeCnh} shakeNonce={shakeNonce} />
+                        </Field>
                         <div ref={el => { fieldRefs.current['docCnh'] = el }}>
                           <FileInput label="Documento da CNH" required value={data.docCnh} onChange={f => set('docCnh', f)} error={!!errors.docCnh} />
                         </div>
@@ -1696,6 +1703,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                     {(data.temVeiculo === 'sim' || data.temVeiculo === 'nao') && (
                       <>
                         <RevisaoLinha label="CNH" value={data.numeroCnh} />
+                        <RevisaoLinha label="Validade da CNH" value={data.validadeCnh.split('-').reverse().join('/')} />
                         <RevisaoLinha label="Doc. CNH" value={data.docCnh?.name || ''} />
                       </>
                     )}

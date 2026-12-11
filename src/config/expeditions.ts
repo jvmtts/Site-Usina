@@ -24,7 +24,7 @@ export interface Destination {
   effect?: 'poeira' | 'agua'
   /** Cor de destaque e cor de apoio da página; o fundo escuro é o mesmo em todas. */
   /** signature: o detalhe só daquele destino (linha do tempo, faixa entre seções, abertura). */
-  theme: { accent: string; accent2: string; signature?: 'mar' | 'canion' | 'nautica' }
+  theme: { accent: string; accent2: string; signature?: 'mar' | 'canion' | 'nautica' | 'serra' }
   /** Formulário próprio; sem ele, o botão de inscrição abre o WhatsApp. */
   signup?: { endpoint: string }
 }
@@ -96,7 +96,7 @@ export const DESTINATIONS: Destination[] = [
     cover: campos[1], card: { src: campos[1], hasTitle: false },
     facts: [{ label: 'Duração', value: '3 dias' }, { label: 'Onde', value: 'São Paulo' }],
     days: days(campos, 3), gallery: campos, nextEdition: nextEdition('Campos do Jordão'),
-    theme: { accent: '#d8a066', accent2: '#cfdcd6' },
+    theme: { accent: '#d8a066', accent2: '#cfdcd6', signature: 'serra' }, signup: { endpoint: 'https://usebasin.com/f/4c202af3081c' },
   },
   {
     slug: 'monte-verde', ord: '5ª', name: 'Monte Verde', titleLines: ['Monte Verde'],

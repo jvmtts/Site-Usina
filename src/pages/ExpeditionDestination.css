@@ -361,3 +361,42 @@
   .chart-grid { animation: none; stroke-dashoffset: 0; }
   .dest-chart-rose { animation: none; }
 }
+
+/* Campos do Jordão: trilha de terra com marcas de pneu, envolta em neblina. */
+.is-serra .dest-vt-wake-glow { stroke: color-mix(in srgb, var(--accent2) 22%, transparent); stroke-width: 26; filter: blur(8px); }
+.is-serra .dest-vt-wake-core { stroke: color-mix(in srgb, var(--accent) 22%, transparent); stroke-width: 16; }
+.dest-vt-wake-rut { stroke: var(--accent); stroke-width: 3.5; stroke-dasharray: 2 3; filter: drop-shadow(0 0 3px color-mix(in srgb, var(--accent) 60%, transparent)); }
+.is-serra .dest-vt-wake-head { fill: var(--accent2); }
+.has-wake.is-serra .dest-vt-day.is-in .dest-vt-dot { background: var(--accent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent2) 18%, transparent), 0 0 22px 6px color-mix(in srgb, var(--accent2) 25%, transparent); animation: none; transform: scale(1); }
+.has-wake.is-serra .dest-vt-dot::after { border-color: var(--accent2); }
+
+/* Campos do Jordão: neblina atravessando a foto da abertura. */
+.dest-fog { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.dest-fog i {
+  position: absolute; left: -50%; width: 200%; height: 38%; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent2) 70%, #fff 10%), transparent);
+  filter: blur(26px); animation: fog-drift 38s linear infinite alternate;
+}
+.dest-fog i:nth-child(1) { top: 14%; opacity: .7; }
+.dest-fog i:nth-child(2) { top: 40%; opacity: .5; animation-duration: 52s; animation-direction: alternate-reverse; }
+.dest-fog i:nth-child(3) { top: 68%; height: 30%; opacity: .75; animation-duration: 30s; }
+@keyframes fog-drift { from { transform: translateX(-18%); } to { transform: translateX(18%); } }
+
+/* Campos do Jordão: faixa da serra em camadas com araucárias e a trilha off-road. */
+.mountain-band {
+  position: relative; height: clamp(220px, 32vh, 320px); margin: 10vh calc(-1 * clamp(20px, 5vw, 72px)) 0; overflow: hidden;
+  -webkit-mask-image: linear-gradient(180deg, transparent, #000 25%, #000 85%, transparent); mask-image: linear-gradient(180deg, transparent, #000 25%, #000 85%, transparent);
+}
+.mountain-band svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mountain-far { fill: color-mix(in srgb, var(--accent2) 30%, var(--cin-bg)); }
+.mountain-mid { fill: color-mix(in srgb, var(--accent) 34%, #121410); }
+.mountain-near { fill: #0a0b0a; }
+.mountain-tree { fill: #0a0b0a; }
+.mountain-fog { fill: color-mix(in srgb, var(--accent2) 26%, transparent); filter: blur(14px); }
+.mountain-fog.is-low { fill: color-mix(in srgb, var(--accent2) 10%, transparent); }
+.mountain-trail-base { fill: none; stroke: #ffffff22; stroke-width: 2; stroke-dasharray: 2 9; }
+.mountain-trail { fill: none; stroke: var(--accent); stroke-width: 3; stroke-dasharray: 4 3; stroke-linecap: round; filter: drop-shadow(0 0 6px var(--accent)); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dest-fog i { animation: none; }
+}

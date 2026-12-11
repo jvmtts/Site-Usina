@@ -89,7 +89,7 @@ test('rejects a destination without open registration before accessing Redis', a
   process.env.KV_REST_API_TOKEN = 'test-token'
   let called = false
   globalThis.fetch = async () => { called = true; return new Response('{}') }
-  for (const expedition of ['campos-do-jordao', 'xyz', undefined]) {
+  for (const expedition of ['monte-verde', 'xyz', undefined]) {
     const response = createResponse()
     await handler({ method: 'POST', body: { requestId, expedition }, headers: {} }, response)
     assert.equal(response.statusCode, 400)
