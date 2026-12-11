@@ -24,7 +24,7 @@ export interface Destination {
   effect?: 'poeira' | 'agua'
   /** Cor de destaque e cor de apoio da página; o fundo escuro é o mesmo em todas. */
   /** signature: o detalhe só daquele destino (linha do tempo, faixa entre seções, abertura). */
-  theme: { accent: string; accent2: string; signature?: 'mar' | 'canion' | 'nautica' | 'serra' | 'trilha' }
+  theme: { accent: string; accent2: string; signature?: 'mar' | 'canion' | 'nautica' | 'serra' | 'trilha' | 'poeira' }
   /** Formulário próprio; sem ele, o botão de inscrição abre o WhatsApp. */
   signup?: { endpoint: string }
 }
@@ -116,7 +116,7 @@ export const DESTINATIONS: Destination[] = [
     facts: [{ label: 'Tipo', value: 'Off-road' }, { label: 'Onde', value: 'São Paulo' }],
     days: [], gallery: ['/images/serra-negra-capa.webp'], nextEdition: nextEdition('Serra Negra'),
     effect: 'poeira',
-    theme: { accent: '#ff7b00', accent2: '#c86b3c' }, signup: { endpoint: 'https://usebasin.com/f/52f4bd4c726f' },
+    theme: { accent: '#ff7b00', accent2: '#c86b3c', signature: 'poeira' }, signup: { endpoint: 'https://usebasin.com/f/52f4bd4c726f' },
   },
 ]
 

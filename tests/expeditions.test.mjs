@@ -15,7 +15,7 @@ test('seis destinos na ordem cronológica, slugs únicos', () => {
 test('só a Serra Negra é próxima e só ela tem poeira', () => {
   assert.deepEqual(DESTINATIONS.filter(d => d.status === 'proxima').map(d => d.slug), ['serra-negra'])
   assert.deepEqual(DESTINATIONS.filter(d => d.effect).map(d => [d.slug, d.effect]), [['angra-paraty', 'agua'], ['serra-negra', 'poeira']])
-  assert.deepEqual(DESTINATIONS.filter(d => d.theme.signature).map(d => [d.slug, d.theme.signature]), [['angra-paraty', 'mar'], ['capitolio', 'canion'], ['sao-sebastiao-ilhabela', 'nautica'], ['campos-do-jordao', 'serra'], ['monte-verde', 'trilha']])
+  assert.deepEqual(DESTINATIONS.filter(d => d.theme.signature).map(d => [d.slug, d.theme.signature]), [['angra-paraty', 'mar'], ['capitolio', 'canion'], ['sao-sebastiao-ilhabela', 'nautica'], ['campos-do-jordao', 'serra'], ['monte-verde', 'trilha'], ['serra-negra', 'poeira']])
 })
 
 test('toda imagem referenciada existe em public/', () => {

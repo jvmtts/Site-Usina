@@ -3,7 +3,7 @@ import { motion, useTransform, type MotionValue } from 'framer-motion'
 import { gpsX, tackX, wakeX, type Layout } from './wake'
 import UtvTop from './UtvTop'
 
-type Variant = 'mar' | 'canion' | 'nautica' | 'serra' | 'trilha'
+type Variant = 'mar' | 'canion' | 'nautica' | 'serra' | 'trilha' | 'poeira'
 
 /** Cânion: a trilha serpenteia um pouco mais, mas a sinuosidade some em cada marco do dia. */
 function lineX(l: Layout, y: number, variant: Variant): number {
@@ -13,6 +13,16 @@ function lineX(l: Layout, y: number, variant: Variant): number {
   if (variant !== 'canion' || !l.amp) return x
   const near = Math.abs(x - l.cx) / l.amp
   return x + near * (7 * Math.sin(y / 31) + 4 * Math.sin(y / 83))
+}
+
+/** Serra Negra: nuvens de poeira paradas no ar ao longo da estrada, sempre nos mesmos lugares. */
+function dustAlong(l: Layout, variant: Variant) {
+  const puffs = []
+  for (let y = 10, i = 0; y < l.h; y += 26, i++) {
+    const side = Math.sin(i * 2.7)
+    puffs.push({ x: lineX(l, y, variant) + side * (l.cx < 20 ? 5 : 16), y, r: (l.cx < 20 ? 4 : 7) + 6 * Math.abs(Math.sin(i * 1.9)), delay: (i % 7) * .45 })
+  }
+  return puffs
 }
 
 function wakePath(l: Layout, variant: Variant, dx = 0): string {
@@ -27,6 +37,7 @@ function wakePath(l: Layout, variant: Variant, dx = 0): string {
  * São Sebastião (náutica): rota de veleiro bordejando, tracejada como numa carta.
  * Campos do Jordão (serra): um UTV visto de cima desce deixando as marcas de pneu.
  * Monte Verde (trilha): rastro de GPS em pontinhos com a seta de navegação na frente.
+ * Serra Negra (poeira): estrada de terra com a poeira parada no ar e a roda levantando mais na frente.
  * Fica por cima da linha reta, que some via CSS.
  */
 export default function WakeLine({ progress, variant }: { progress: MotionValue<number>; variant: Variant }) {
@@ -73,7 +84,9 @@ export default function WakeLine({ progress, variant }: { progress: MotionValue<
             <path d={wakePath(l, variant, -7)} className="dest-vt-wake-foam" />
             <path d={wakePath(l, variant, 7)} className="dest-vt-wake-foam is-late" />
           </>
-        ) : variant === 'nautica' || variant === 'trilha' ? null : variant === 'serra' ? (
+        ) : variant === 'nautica' || variant === 'trilha' ? null : variant === 'poeira' ? (
+          dustAlong(l, variant).map((p, i) => <circle key={i} cx={p.x} cy={p.y} r={p.r} className="dest-vt-wake-dust" style={{ animationDelay: `${p.delay}s` }} />)
+        ) : variant === 'serra' ? (
           // Marcas das rodas do UTV: sulco escuro com os gomos do pneu por cima.
           [-wheel, wheel].map(dx => (
             <g key={dx}>
@@ -91,6 +104,13 @@ export default function WakeLine({ progress, variant }: { progress: MotionValue<
       {variant === 'serra' && <motion.g style={{ x: headX, y: reach, rotate: heading, scale: mobile ? .55 : 1 }}><UtvTop /></motion.g>}
       {/* Seta de navegação do GPS apontando o rumo. */}
       {variant === 'trilha' && <motion.g style={{ x: headX, y: reach, rotate: heading }}><path d="M0 12 L9 -8 L0 -3 L-9 -8 Z" className="dest-vt-wake-gps" /></motion.g>}
+      {/* Roda levantando poeira na ponta da estrada. */}
+      {variant === 'poeira' && (
+        <motion.g style={{ x: headX, y: reach }}>
+          {[0, 1, 2, 3].map(i => <circle key={i} r="7" className="dest-vt-wake-kick" style={{ animationDelay: `${i * .25}s` }} />)}
+          <circle r="6" className="dest-vt-wake-head" />
+        </motion.g>
+      )}
       {variant === 'canion' && <motion.g style={{ x: headX, y: reach }}><path d="M0 -8 L7 5 L-7 5 Z" className="dest-vt-wake-peak" /></motion.g>}
       {/* Agulha de bússola apontando o rumo, sempre para baixo. */}
       {variant === 'nautica' && <motion.g style={{ x: headX, y: reach }}><path d="M0 9 L5 -3 L0 -9 L-5 -3 Z" className="dest-vt-wake-needle" /></motion.g>}

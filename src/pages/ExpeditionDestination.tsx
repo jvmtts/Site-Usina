@@ -18,6 +18,7 @@ import DashGauges from '../expeditions/DashGauges'
 import MudBand from '../expeditions/MudBand'
 import LensMud from '../expeditions/LensMud'
 import RoadbookBand from '../expeditions/RoadbookBand'
+import JumpBand from '../expeditions/JumpBand'
 import Lightbox from '../components/LightBox'
 
 const DustEffect = lazy(() => import('../expeditions/DustEffect'))
@@ -232,6 +233,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
       {destination.theme.signature === 'nautica' && <ChartBand />}
       {destination.theme.signature === 'serra' && <MudBand />}
       {destination.theme.signature === 'trilha' && <RoadbookBand />}
+      {destination.theme.signature === 'poeira' && <JumpBand />}
       {status === 'realizada' ? <Gallery photos={gallery} onOpen={open} /> : <Carousel photos={gallery} onOpen={open} />}
       <Lightbox
         images={(viewer?.photos ?? []).map(src => ({ src, alt: '' }))}
