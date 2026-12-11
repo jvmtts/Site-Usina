@@ -19,9 +19,9 @@ function fixedLayer(zIndex: number) {
 
 function fadeAway(el: HTMLElement | null, duration: number) {
   if (!el) return
-  el.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: 'forwards' }).finished
-    .catch(() => undefined)
-    .finally(() => el.remove())
+  el.animate([{ opacity: 1 }, { opacity: 0 }], { duration, fill: 'forwards' })
+  // Timer, não .finished: numa aba em segundo plano a animação não termina e a camada ficaria no DOM.
+  window.setTimeout(() => el.remove(), duration + 50)
 }
 
 /** A foto abre da faixa da linha até a tela cheia e fica na tela até `releaseOpen()`. */
