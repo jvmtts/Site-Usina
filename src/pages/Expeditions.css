@@ -1,60 +1,89 @@
-.exp-index { position: relative; min-height: 100vh; padding: 18vh clamp(20px, 5vw, 72px) 12vh; }
+.exp-index { position: relative; }
 
-.exp-head {
-  position: relative;
-  z-index: 3;
+/* Topo: espaço do vídeo (por enquanto a foto do poster) */
+.exp-hero { position: relative; height: 100vh; height: 100svh; overflow: hidden; }
+.exp-hero-media { position: absolute; inset: -6% 0 0; will-change: transform; }
+.exp-hero-media img,
+.exp-hero-media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.exp-hero-media img { animation: exp-drift 16s var(--cin-in) both; }
+@keyframes exp-drift { from { transform: scale(1.1); } to { transform: scale(1); } }
+.exp-hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, #0006 0%, #0000 30%, #000d 100%); }
+.exp-hero-dark { position: absolute; inset: 0; background: var(--cin-bg); opacity: 0; }
+.exp-hero-credit {
+  position: absolute;
+  left: clamp(20px, 5vw, 72px);
+  right: clamp(20px, 5vw, 72px);
+  bottom: clamp(32px, 9vh, 96px);
   display: flex;
   justify-content: space-between;
   align-items: flex-end;
   gap: 24px;
   flex-wrap: wrap;
-  margin-bottom: 6vh;
 }
-.exp-head h1 { font-size: clamp(64px, 10vw, 160px); margin: 0; }
-.exp-head p { color: var(--cin-t2); max-width: 34ch; line-height: 1.5; margin: 0; }
+.exp-hero h1 { font-size: clamp(76px, 15vw, 240px); margin: 0; }
+.exp-hero h1 span { display: block; overflow: hidden; padding-top: .14em; margin-top: -.14em; }
+.exp-hero h1 i { display: block; font-style: normal; animation: exp-rise 1.2s var(--cin-in) .15s both; }
+@keyframes exp-rise { from { transform: translateY(105%); } to { transform: none; } }
+.exp-hero-credit p { max-width: 32ch; margin: 0; line-height: 1.5; color: #ffffffc8; animation: exp-fade .9s var(--cin-in) .6s both; }
+@keyframes exp-fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-/* Foto do destino, vista só pela faixa da linha ativa */
-.exp-reel {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  transition: clip-path .7s var(--cin-in);
-}
-.exp-reel img {
-  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  opacity: 0; transform: scale(1.08);
-  transition: opacity .6s var(--cin-in), transform 6s linear;
-}
-.exp-reel img.is-on { opacity: 1; transform: scale(1); }
-.exp-reel::after { content: ""; position: absolute; inset: 0; background: #0006; }
+/* Cards */
+.exp-section { padding: 12vh clamp(20px, 5vw, 72px) 0; }
+.exp-section:last-child { padding-bottom: 16vh; }
+.exp-section-title { font-size: clamp(44px, 6vw, 96px); margin: 0 0 5vh; }
+.exp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 4vw, 56px) clamp(16px, 2vw, 28px); }
 
-.exp-list { position: relative; z-index: 2; list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--cin-line); }
-.exp-list li { border-bottom: 1px solid var(--cin-line); }
-.exp-row {
+.exp-card {
+  display: block;
   width: 100%;
-  display: grid;
-  grid-template-columns: 3.2em 1fr auto;
-  align-items: baseline;
-  gap: 2vw;
-  padding: 2.2vh 0;
+  padding: 0;
   border: 0;
   background: none;
   color: var(--cin-t1);
   text-align: left;
   cursor: pointer;
-  transition: opacity .4s var(--cin-in);
+  transition-delay: inherit;
 }
-.exp-ord { font: 13px 'Space Mono', monospace; color: var(--cin-t2); }
-.exp-name { font-size: clamp(44px, 7.2vw, 118px); transition: transform .5s var(--cin-in); }
-.exp-meta { color: var(--cin-t2); font-size: 14px; text-align: right; }
-.exp-meta b { display: block; color: var(--cin-t1); font-weight: 600; }
-.exp-list.is-hovering .exp-row { opacity: .28; }
-.exp-list.is-hovering .exp-row.is-hot { opacity: 1; }
-.exp-row.is-hot .exp-name { transform: translateX(.18em); }
-.exp-row.is-soon .exp-meta b { color: var(--color-brand); }
+/* Recorte na mídia, não no botão: no botão ele zeraria a área que o useInView mede. */
+.exp-card-media {
+  position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px; background: #111;
+  clip-path: inset(100% 0 0 0); transition: clip-path 1.2s var(--cin-cut); transition-delay: inherit;
+}
+.exp-card.is-in .exp-card-media { clip-path: inset(0); }
+.exp-card-info { opacity: 0; transition: opacity .8s var(--cin-in) .35s; }
+.exp-card.is-in .exp-card-info { opacity: 1; }
+.exp-card.is-soon .exp-card-media { aspect-ratio: 21 / 9; }
+.exp-card-media img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
+  transform: scale(1.12);
+  transition: transform 1.6s var(--cin-in), filter .6s var(--cin-in);
+}
+.exp-card.is-in .exp-card-media img { transform: scale(1); }
+.exp-card.is-in:hover .exp-card-media img,
+.exp-card.is-in:focus-visible .exp-card-media img { transform: scale(1.05); }
+.exp-card-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0000 55%, #0009 100%); }
+.exp-card-title {
+  position: absolute; z-index: 1; left: clamp(16px, 3vw, 40px); bottom: clamp(14px, 3vw, 36px);
+  font-size: clamp(44px, 7vw, 120px);
+}
+.exp-card:not(.is-soon) .exp-card-title { font-size: clamp(40px, 4.6vw, 84px); }
+
+.exp-card-info { display: grid; grid-template-columns: 2.6em 1fr auto; align-items: baseline; gap: 12px; padding-top: 16px; }
+.exp-card-ord { font: 13px 'Space Mono', monospace; color: var(--cin-t2); }
+.exp-card-name { font-weight: 600; font-size: 17px; }
+.exp-card-meta { color: var(--cin-t2); font-size: 14px; text-align: right; }
+.exp-card-meta b { display: block; color: var(--cin-t1); font-weight: 600; }
+.exp-card.is-soon .exp-card-meta b { color: var(--color-brand); }
 
 @media (max-width: 760px) {
-  .exp-row { grid-template-columns: 2.4em 1fr; }
-  .exp-meta { grid-column: 2; text-align: left; margin-top: 4px; }
+  .exp-grid { grid-template-columns: 1fr; }
+  .exp-card.is-soon .exp-card-media { aspect-ratio: 4 / 5; }
+  .exp-card-info { grid-template-columns: 2.2em 1fr; }
+  .exp-card-meta { grid-column: 2; text-align: left; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .exp-card-media { clip-path: none; }
+  .exp-card-info { opacity: 1; }
+  .exp-hero-media img, .exp-hero h1 i, .exp-hero-credit p { animation: none; }
 }

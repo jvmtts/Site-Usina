@@ -54,12 +54,20 @@ test('URLs antigas apontam para as páginas novas', () => {
   assert.equal(REGISTRATION_TARGET, '/expedicoes/serra-negra#proxima-edicao')
 })
 
-import { bandInset, HIDDEN_BAND } from '../src/expeditions/reelBand.ts'
+import { rectInset } from '../src/expeditions/reelBand.ts'
 
-test('bandInset recorta a faixa da linha', () => {
-  assert.equal(bandInset({ top: 200, bottom: 320 }, 800), 'inset(200px 0px 480px 0px)')
-  assert.equal(bandInset({ top: -40, bottom: 60 }, 800), 'inset(0px 0px 740px 0px)')
-  assert.equal(HIDDEN_BAND, 'inset(50% 0px 50% 0px)')
+test('rectInset recorta exatamente o card, preso à tela', () => {
+  assert.equal(rectInset({ top: 200, right: 700, bottom: 500, left: 100 }, 1000, 800), 'inset(200px 300px 300px 100px)')
+  assert.equal(rectInset({ top: -50, right: 1200, bottom: 300, left: -10 }, 1000, 800), 'inset(0px 0px 500px 0px)')
+})
+
+test('todo destino tem imagem de card no disco e diz se a arte já traz o título', () => {
+  for (const d of DESTINATIONS) {
+    assert.ok(onDisk(d.card.src), d.slug)
+    assert.equal(typeof d.card.hasTitle, 'boolean')
+  }
+  assert.equal(getDestination('angra-paraty').card.hasTitle, true)
+  assert.equal(getDestination('serra-negra').card.hasTitle, false)
 })
 
 import { isDestinationPath } from '../src/config/expeditions.ts'

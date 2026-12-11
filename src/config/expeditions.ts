@@ -10,6 +10,8 @@ export interface Destination {
   mode: ExpeditionMode
   description: string
   cover: string
+  /** Imagem do card no índice; as artes de divulgação já trazem o nome escrito. */
+  card: { src: string; hasTitle: boolean }
   coverPosition?: string
   facts: { label: string; value: string }[]
   status: 'realizada' | 'proxima'
@@ -57,7 +59,7 @@ export const DESTINATIONS: Destination[] = [
     slug: 'angra-paraty', ord: '1ª', name: 'Angra × Paraty', titleLines: ['Angra ×', 'Paraty'],
     state: 'Rio de Janeiro', mode: 'por mar', status: 'realizada',
     description: 'Enseadas, ilhas e a travessia até as águas históricas de Paraty em uma rota acompanhada de ponta a ponta.',
-    cover: angra[0], coverPosition: 'center 44%',
+    cover: angra[0], coverPosition: 'center 44%', card: { src: '/images/Angra/CAPA%20ANGRA.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '4 dias, 3 noites' }, { label: 'Grupo', value: '14 pessoas' }, { label: 'Onde', value: 'Rio de Janeiro' }],
     days: days(angra, 4), gallery: angra, nextEdition: nextEdition('Angra × Paraty'),
   },
@@ -65,7 +67,7 @@ export const DESTINATIONS: Destination[] = [
     slug: 'capitolio', ord: '2ª', name: 'Capitólio', titleLines: ['Capitólio'],
     state: 'Minas Gerais', mode: 'por mar', status: 'realizada',
     description: 'Os cânions do Lago de Furnas vistos de perto, entre paredões, água verde e muitos quilômetros navegados.',
-    cover: capitolio[0], coverPosition: 'center 48%',
+    cover: capitolio[0], coverPosition: 'center 48%', card: { src: '/images/Capitolio/capa.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '8 dias, 7 noites' }, { label: 'Grupo', value: '20 pessoas' }, { label: 'Onde', value: 'Minas Gerais' }],
     days: days(capitolio, 8), gallery: capitolio, nextEdition: nextEdition('Capitólio'),
   },
@@ -74,6 +76,7 @@ export const DESTINATIONS: Destination[] = [
     state: 'São Paulo', mode: 'por mar', status: 'realizada',
     description: 'Do mar aberto de São Sebastião às enseadas protegidas de Ilhabela, sempre com a equipe por perto.',
     cover: saoSebastiao[0], coverPosition: 'center 58%',
+    card: { src: '/images/S%C3%A3o-Sebasti%C3%A3o/SAO%20SEBAS%20X%20ILHABELA%20FOTOS%20SITE.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '4 dias, 3 noites' }, { label: 'Grupo', value: '16 pessoas' }, { label: 'Onde', value: 'São Paulo' }],
     days: days(saoSebastiao, 4), gallery: saoSebastiao, nextEdition: nextEdition('São Sebastião × Ilhabela'),
   },
@@ -81,7 +84,7 @@ export const DESTINATIONS: Destination[] = [
     slug: 'campos-do-jordao', ord: '4ª', name: 'Campos do Jordão', titleLines: ['Campos', 'do Jordão'],
     state: 'São Paulo', mode: 'serra', status: 'realizada',
     description: 'Em agosto de 2026, a Usina foi para a Serra da Mantiqueira. Foram três dias em Campos do Jordão, com trilhas, paisagens de serra e o acompanhamento da equipe.',
-    cover: campos[1],
+    cover: campos[1], card: { src: campos[1], hasTitle: false },
     facts: [{ label: 'Duração', value: '3 dias' }, { label: 'Onde', value: 'São Paulo' }],
     days: days(campos, 3), gallery: campos, nextEdition: nextEdition('Campos do Jordão'),
   },
@@ -90,7 +93,7 @@ export const DESTINATIONS: Destination[] = [
     state: 'Minas Gerais', mode: 'serra', status: 'realizada',
     description: 'A Usina se reuniu em Monte Verde para três dias de trilhas e encontros na serra.',
     // shortcut: arte oficial como capa até chegarem as fotos reais da viagem.
-    cover: '/images/monte-verde-realizada.webp',
+    cover: '/images/monte-verde-realizada.webp', card: { src: '/images/monte-verde-realizada.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '3 dias' }, { label: 'Onde', value: 'Minas Gerais' }],
     days: days([], 3), gallery: [], nextEdition: nextEdition('Monte Verde'),
   },
@@ -98,7 +101,7 @@ export const DESTINATIONS: Destination[] = [
     slug: 'serra-negra', ord: '6ª', name: 'Serra Negra', titleLines: ['Serra Negra'],
     state: 'São Paulo', mode: 'off-road', status: 'proxima',
     description: 'A próxima expedição off-road da Usina vai para Serra Negra.',
-    cover: '/images/serra-negra-capa.webp',
+    cover: '/images/serra-negra-capa.webp', card: { src: '/images/serra-negra-capa.webp', hasTitle: false },
     facts: [{ label: 'Tipo', value: 'Off-road' }, { label: 'Onde', value: 'São Paulo' }],
     days: [], gallery: ['/images/serra-negra-capa.webp'], nextEdition: nextEdition('Serra Negra'),
     effect: 'poeira',
@@ -113,4 +116,13 @@ export function getDestination(slug: string): Destination | undefined {
 export function isDestinationPath(pathname: string): boolean {
   const [, section, slug, ...rest] = pathname.split('/')
   return section === 'expedicoes' && !!slug && !rest.length && !!getDestination(slug)
+}
+
+/**
+ * Topo do índice. `video` fica vazio até chegar o vídeo do YouTube da Usina:
+ * MP4 curto, sem áudio, ~3MB. Até lá aparece só o `poster`.
+ */
+export const INDEX_HERO: { video?: string; poster: string; posterPosition?: string } = {
+  poster: '/images/Angra/FOTO%204.webp',
+  posterPosition: 'center 48%',
 }

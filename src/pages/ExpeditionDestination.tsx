@@ -64,15 +64,24 @@ function Opening({ destination }: { destination: Destination }) {
   )
 }
 
-function DaySelector({ days, fallbackPhoto, heading, lead }: {
+const DAY_MS = 5200
+
+/** Linha do tempo: os dias avançam sozinhos como uma sequência de cenas; clicar, arrastar ou usar as setas troca o dia. */
+function Timeline({ days, fallbackPhoto, heading, lead }: {
   days: ExpeditionDay[]
   fallbackPhoto: string
   heading: string
   lead: string
 }) {
   const [active, setActive] = useState(0)
+  const [hold, setHold] = useState(false)
+  const stage = useRef<HTMLDivElement>(null)
   const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const inView = useInView(stage, { amount: .35 })
+  const reduceMotion = useReducedMotion()
+  const playing = inView && !hold && !reduceMotion && days.length > 1
   const photoOf = (d: ExpeditionDay) => d.photos[0] ?? fallbackPhoto
+  const go = (i: number) => setActive((i + days.length) % days.length)
   const text = days[active].text
 
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
@@ -85,35 +94,58 @@ function DaySelector({ days, fallbackPhoto, heading, lead }: {
   }
 
   return (
-    <div className="dest-story">
-      <div>
+    <div className="dest-tl" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
+      <div className="dest-tl-head">
         <h2 className="cinema-display">{heading}</h2>
         <p className="dest-lead">{lead}</p>
-        <div className="dest-days" role="tablist" aria-label="Dias da expedição" onKeyDown={onKey}>
-          {days.map((d, i) => (
-            <button
-              key={d.label}
-              ref={el => { tabs.current[i] = el }}
-              type="button"
-              role="tab"
-              id={`dest-day-${i}`}
-              aria-controls="dest-day-panel"
-              aria-selected={i === active}
-              tabIndex={i === active ? 0 : -1}
-              onClick={() => setActive(i)}
-            >{d.label}</button>
-          ))}
-        </div>
-        <p id="dest-day-panel" role="tabpanel" aria-labelledby={`dest-day-${active}`} className="dest-daytext">
-          {text.includes(PROVISIONAL) ? <em>{text}</em> : text}
-        </p>
       </div>
-      <div className="dest-frame">
+
+      <motion.div
+        ref={stage}
+        className="dest-tl-stage"
+        drag={days.length > 1 ? 'x' : false}
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={.12}
+        onDragEnd={(_, info) => { if (Math.abs(info.offset.x) > 60) go(active + (info.offset.x < 0 ? 1 : -1)) }}
+      >
         {/* Todas as fotos ficam montadas para a troca ser uma fusão, não um piscar. */}
         {[...new Set(days.map(photoOf))].map(src => (
-          <img key={src} src={src} alt="" loading="lazy" className={src === photoOf(days[active]) ? 'is-on' : undefined} />
+          <img key={src} src={src} alt="" loading="lazy" draggable={false} className={src === photoOf(days[active]) ? 'is-on' : undefined} />
+        ))}
+        <span className="dest-tl-day cinema-display" key={active} aria-hidden="true">{days[active].label}</span>
+      </motion.div>
+
+      <div className="dest-tl-track" role="tablist" aria-label="Linha do tempo da expedição" onKeyDown={onKey}>
+        {days.map((d, i) => (
+          <button
+            key={d.label}
+            ref={el => { tabs.current[i] = el }}
+            type="button"
+            role="tab"
+            id={`dest-day-${i}`}
+            aria-controls="dest-day-panel"
+            aria-selected={i === active}
+            tabIndex={i === active ? 0 : -1}
+            className={i < active ? 'is-past' : i === active ? 'is-active' : undefined}
+            onClick={() => setActive(i)}
+            onFocus={() => setHold(true)}
+            onBlur={() => setHold(false)}
+          >
+            <span className="dest-tl-bar">
+              <span
+                className="dest-tl-fill"
+                style={{ animationDuration: `${DAY_MS}ms`, animationPlayState: playing ? 'running' : 'paused' }}
+                onAnimationEnd={() => go(active + 1)}
+              />
+            </span>
+            <span className="dest-tl-label">{d.label}</span>
+          </button>
         ))}
       </div>
+
+      <p id="dest-day-panel" role="tabpanel" aria-labelledby={`dest-day-${active}`} className="dest-daytext">
+        {text.includes(PROVISIONAL) ? <em>{text}</em> : text}
+      </p>
     </div>
   )
 }
@@ -188,7 +220,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
   if (status === 'realizada') {
     return (
       <section className="dest-block" aria-label="Como foi">
-        <DaySelector days={days} fallbackPhoto={cover} heading="Como foi" lead={description} />
+        <Timeline days={days} fallbackPhoto={cover} heading="Como foi" lead={description} />
         <Gallery photos={gallery} />
       </section>
     )
@@ -196,7 +228,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
   return (
     <section className="dest-block" aria-label="O que esperar">
       {days.length ? (
-        <DaySelector days={days} fallbackPhoto={cover} heading="O que esperar" lead={description} />
+        <Timeline days={days} fallbackPhoto={cover} heading="O que esperar" lead={description} />
       ) : (
         <div className="dest-story is-single">
           <div>
