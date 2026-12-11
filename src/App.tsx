@@ -15,7 +15,7 @@ import { CatalogProvider } from './catalog/CatalogProvider'
 import { ShopProvider } from './shop/ShopProvider'
 import RouteSweep, { ROUTE_SWEEP_LOGO } from './components/RouteSweep'
 import Home from './pages/Home'
-import { EXPEDITION_PATH, MONTE_VERDE_ARCHIVE, MONTE_VERDE_PATH, REGISTRATION_PATH } from './config/routes'
+import { EXPEDITION_PATH, LEGACY_REDIRECTS } from './config/routes'
 import { scrollToSection } from './utils/scrollToSection'
 
 const pageImports = {
@@ -164,11 +164,9 @@ function AnimatedRoutes({
           />
           <Route path="/expedicoes" element={<Expeditions />} />
           <Route path={EXPEDITION_PATH} element={<UpcomingExpedition />} />
-          <Route path={MONTE_VERDE_PATH} element={<Navigate to={MONTE_VERDE_ARCHIVE} replace />} />
-          <Route path={REGISTRATION_PATH} element={<Navigate to={MONTE_VERDE_ARCHIVE} replace />} />
-          <Route path="/inscricao" element={<Navigate to={EXPEDITION_PATH} replace />} />
-          <Route path="/expedicoes/campos-do-jordao-2026" element={<Navigate to="/expedicoes#campos-do-jordao-2026" replace />} />
-          <Route path="/expedicoes/campos-do-jordao-2026/inscricao" element={<Navigate to="/expedicoes#campos-do-jordao-2026" replace />} />
+          {Object.entries(LEGACY_REDIRECTS).map(([from, to]) => (
+            <Route key={from} path={from} element={<Navigate to={to} replace />} />
+          ))}
           <Route path="/catalogo/*" element={<Catalog />} />
           <Route path="/conta/*" element={<AccountPage />} />
           <Route path="/carrinho" element={<CartPage />} />

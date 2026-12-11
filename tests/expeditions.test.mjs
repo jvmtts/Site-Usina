@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { existsSync } from 'node:fs'
+import { DESTINATIONS, getDestination, splitIntoDays, PROVISIONAL } from '../src/config/expeditions.ts'
+import { LEGACY_REDIRECTS, expeditionPath, REGISTRATION_TARGET } from '../src/config/routes.ts'
+
+const onDisk = p => existsSync(new URL('../public' + decodeURI(p), import.meta.url))
+
+test('seis destinos na ordem cronológica, slugs únicos', () => {
+  assert.deepEqual(DESTINATIONS.map(d => d.slug),
+    ['angra-paraty', 'capitolio', 'sao-sebastiao-ilhabela', 'campos-do-jordao', 'monte-verde', 'serra-negra'])
+  assert.deepEqual(DESTINATIONS.map(d => d.ord), ['1ª', '2ª', '3ª', '4ª', '5ª', '6ª'])
+})
+
+test('só a Serra Negra é próxima e só ela tem poeira', () => {
+  assert.deepEqual(DESTINATIONS.filter(d => d.status === 'proxima').map(d => d.slug), ['serra-negra'])
+  assert.deepEqual(DESTINATIONS.filter(d => d.effect).map(d => d.slug), ['serra-negra'])
+})
+
+test('toda imagem referenciada existe em public/', () => {
+  for (const d of DESTINATIONS)
+    for (const p of [d.cover, ...d.gallery, ...d.days.flatMap(x => x.photos)]) assert.ok(onDisk(p), `${d.slug}: ${p}`)
+})
+
+test('capas não são artes de divulgação com texto (exceto Monte Verde e Serra Negra, provisórias)', () => {
+  assert.ok(!getDestination('campos-do-jordao').cover.includes('Expedi'))
+  assert.ok(!getDestination('angra-paraty').cover.includes('CAPA'))
+})
+
+test('fatos reais preservados', () => {
+  assert.deepEqual(getDestination('capitolio').facts.map(f => f.value), ['8 dias, 7 noites', '20 pessoas', 'Minas Gerais'])
+  assert.equal(getDestination('angra-paraty').days.length, 4)
+})
+
+test('próxima edição sem dado real fica marcada como provisória', () => {
+  for (const d of DESTINATIONS) assert.match(d.nextEdition.dateLabel, new RegExp(PROVISIONAL))
+  assert.match(getDestination('serra-negra').nextEdition.signupUrl, /^https:\/\/wa\.me\//)
+})
+
+test('slug desconhecido', () => assert.equal(getDestination('xyz'), undefined))
+
+test('splitIntoDays divide em blocos contíguos sem perder fotos', () => {
+  assert.deepEqual(splitIntoDays(['a', 'b', 'c', 'd', 'e'], 2), [['a', 'b', 'c'], ['d', 'e']])
+  assert.deepEqual(splitIntoDays(['a'], 3), [['a'], [], []])
+  assert.deepEqual(splitIntoDays([], 2), [[], []])
+})
+
+test('URLs antigas apontam para as páginas novas', () => {
+  assert.equal(LEGACY_REDIRECTS['/expedicoes/monte-verde-2026'], expeditionPath('monte-verde'))
+  assert.equal(LEGACY_REDIRECTS['/expedicoes/monte-verde-2026/inscricao'], REGISTRATION_TARGET)
+  assert.equal(LEGACY_REDIRECTS['/inscricao'], REGISTRATION_TARGET)
+  assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026'], expeditionPath('campos-do-jordao'))
+  assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026/inscricao'], `${expeditionPath('campos-do-jordao')}#proxima-edicao`)
+  assert.equal(REGISTRATION_TARGET, '/expedicoes/serra-negra#proxima-edicao')
+})
