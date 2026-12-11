@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, Menu, X } from 'lucide-react'
-import { upcomingExpedition } from '../config/upcomingExpedition'
+import { REGISTRATION_TARGET } from '../config/routes'
 import { isDestinationPath } from '../config/expeditions'
 import HeaderActions from '../shop/HeaderActions'
 
@@ -23,12 +23,10 @@ function NavCta({ transparent = false, compact = false, mobile = false }: NavCta
   const [active, setActive] = useState(false)
 
   return (
-    <a
-      href={upcomingExpedition.whatsapp}
-      target="_blank"
-      rel="noopener noreferrer"
+    <Link
+      to={REGISTRATION_TARGET}
       className={mobile ? undefined : 'hidden lg:inline-flex'}
-      aria-label="Garantir vaga na Expedição Serra Negra pelo WhatsApp"
+      aria-label="Garantir vaga na Expedição Serra Negra"
       onMouseEnter={() => setActive(true)}
       onMouseLeave={() => setActive(false)}
       onFocus={() => setActive(true)}
@@ -131,7 +129,7 @@ function NavCta({ transparent = false, compact = false, mobile = false }: NavCta
       >
         <ArrowUpRight size={mobile ? 18 : 16} strokeWidth={1.8} />
       </motion.span>
-    </a>
+    </Link>
   )
 }
 

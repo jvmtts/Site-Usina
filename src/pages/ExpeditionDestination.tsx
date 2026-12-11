@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import '../expeditions/cinema.css'
@@ -8,6 +8,7 @@ import { NEXT_EDITION_ID, signupPath } from '../config/routes'
 import { playCurtain, releaseOpen } from '../expeditions/openTransition'
 import { settleWithin } from '../expeditions/settleWithin'
 import NotFound from './NotFound'
+import Lightbox from '../components/LightBox'
 
 const DustEffect = lazy(() => import('../expeditions/DustEffect'))
 
@@ -64,112 +65,69 @@ function Opening({ destination }: { destination: Destination }) {
   )
 }
 
-const DAY_MS = 5200
+type OpenPhotos = (photos: string[], index: number) => void
 
-/** Linha do tempo: os dias avançam sozinhos como uma sequência de cenas; clicar, arrastar ou usar as setas troca o dia. */
-function Timeline({ days, fallbackPhoto, heading, lead }: {
+function TimelineDay({ day, index, photo, root, onOpen }: {
+  day: ExpeditionDay
+  index: number
+  photo: string
+  root: RefObject<HTMLOListElement | null>
+  onOpen: OpenPhotos
+}) {
+  const ref = useRef<HTMLLIElement>(null)
+  const inView = useInView(ref, { once: true, amount: .4, root })
+  const provisional = day.text === PROVISIONAL
+  return (
+    <li ref={ref} className={`dest-tl-item${inView ? ' is-in' : ''}`} style={{ '--d': `${Math.min(index, 3) * 260}ms` } as CSSProperties}>
+      <div className="dest-tl-node" aria-hidden="true"><span className="dest-tl-seg" /><span className="dest-tl-dot" /></div>
+      <p className="dest-tl-label cinema-display">{day.label}</p>
+      <button type="button" className="dest-tl-photo" onClick={() => onOpen(day.photos.length ? day.photos : [photo], 0)} aria-label={`Abrir fotos do ${day.label}`}>
+        <img src={photo} alt="" loading="lazy" draggable={false} />
+      </button>
+      <p className="dest-tl-text">{provisional ? <em>Roteiro {PROVISIONAL}</em> : day.text}</p>
+    </li>
+  )
+}
+
+/** Linha do tempo: um trilho horizontal, um dia por parada, a linha se desenha conforme cada dia entra. */
+function Timeline({ days, fallbackPhoto, heading, lead, onOpen }: {
   days: ExpeditionDay[]
   fallbackPhoto: string
   heading: string
   lead: string
+  onOpen: OpenPhotos
 }) {
-  const [active, setActive] = useState(0)
-  const [hold, setHold] = useState(false)
-  const stage = useRef<HTMLDivElement>(null)
-  const tabs = useRef<(HTMLButtonElement | null)[]>([])
-  const inView = useInView(stage, { amount: .35 })
-  const reduceMotion = useReducedMotion()
-  const playing = inView && !hold && !reduceMotion && days.length > 1
-  const photoOf = (d: ExpeditionDay) => d.photos[0] ?? fallbackPhoto
-  const go = (i: number) => setActive((i + days.length) % days.length)
-  const text = days[active].text
-
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (!step) return
-    e.preventDefault()
-    const next = (active + step + days.length) % days.length
-    setActive(next)
-    tabs.current[next]?.focus()
+  const rail = useRef<HTMLOListElement>(null)
+  const step = (dir: 1 | -1) => {
+    const el = rail.current
+    const item = el?.querySelector('li')
+    if (el && item) el.scrollBy({ left: dir * (item.offsetWidth + 24), behavior: 'smooth' })
   }
-
   return (
-    <div className="dest-tl" onMouseEnter={() => setHold(true)} onMouseLeave={() => setHold(false)}>
+    <>
       <div className="dest-tl-head">
-        <h2 className="cinema-display">{heading}</h2>
-        <p className="dest-lead">{lead}</p>
+        <div>
+          <h2 className="cinema-display">{heading}</h2>
+          <p className="dest-lead">{lead}</p>
+        </div>
+        {days.length > 3 && (
+          <div className="dest-carousel-nav">
+            <button type="button" onClick={() => step(-1)} aria-label="Dia anterior">←</button>
+            <button type="button" onClick={() => step(1)} aria-label="Próximo dia">→</button>
+          </div>
+        )}
       </div>
-
-      <motion.div
-        ref={stage}
-        className="dest-tl-stage"
-        drag={days.length > 1 ? 'x' : false}
-        dragConstraints={{ left: 0, right: 0 }}
-        dragElastic={.12}
-        onDragEnd={(_, info) => { if (Math.abs(info.offset.x) > 60) go(active + (info.offset.x < 0 ? 1 : -1)) }}
-      >
-        {/* Todas as fotos ficam montadas para a troca ser uma fusão, não um piscar. */}
-        {[...new Set(days.map(photoOf))].map(src => (
-          <img key={src} src={src} alt="" loading="lazy" draggable={false} className={src === photoOf(days[active]) ? 'is-on' : undefined} />
+      <ol ref={rail} className="dest-tl-rail">
+        {days.map((day, i) => (
+          <TimelineDay key={day.label} day={day} index={i} photo={day.photos[0] ?? fallbackPhoto} root={rail} onOpen={onOpen} />
         ))}
-        <span className="dest-tl-day cinema-display" key={active} aria-hidden="true">{days[active].label}</span>
-      </motion.div>
-
-      <div className="dest-tl-track" role="tablist" aria-label="Linha do tempo da expedição" onKeyDown={onKey}>
-        {days.map((d, i) => (
-          <button
-            key={d.label}
-            ref={el => { tabs.current[i] = el }}
-            type="button"
-            role="tab"
-            id={`dest-day-${i}`}
-            aria-controls="dest-day-panel"
-            aria-selected={i === active}
-            tabIndex={i === active ? 0 : -1}
-            className={i < active ? 'is-past' : i === active ? 'is-active' : undefined}
-            onClick={() => setActive(i)}
-            onFocus={() => setHold(true)}
-            onBlur={() => setHold(false)}
-          >
-            <span className="dest-tl-bar">
-              <span
-                className="dest-tl-fill"
-                style={{ animationDuration: `${DAY_MS}ms`, animationPlayState: playing ? 'running' : 'paused' }}
-                onAnimationEnd={() => go(active + 1)}
-              />
-            </span>
-            <span className="dest-tl-label">{d.label}</span>
-          </button>
-        ))}
-      </div>
-
-      <p id="dest-day-panel" role="tabpanel" aria-labelledby={`dest-day-${active}`} className="dest-daytext">
-        {text.includes(PROVISIONAL) ? <em>{text}</em> : text}
-      </p>
-    </div>
+      </ol>
+    </>
   )
 }
 
-function GalleryFigure({ src, index }: { src: string; index: number }) {
-  const ref = useRef<HTMLElement>(null)
-  const inView = useInView(ref, { once: true, amount: .18 })
-  return (
-    <figure ref={ref} className={inView ? 'is-in' : undefined} style={{ transitionDelay: `${(index % 3) * 90}ms` }}>
-      <img src={src} alt="" loading="lazy" />
-    </figure>
-  )
-}
-
-function Gallery({ photos }: { photos: string[] }) {
-  if (!photos.length) return null
-  return (
-    <div className="dest-gallery">
-      {photos.map((src, i) => <GalleryFigure key={src} src={src} index={i} />)}
-    </div>
-  )
-}
-
-function Carousel({ photos }: { photos: string[] }) {
+function Carousel({ photos, onOpen }: { photos: string[]; onOpen: OpenPhotos }) {
+  const dragged = useRef(false)
   const viewport = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   const [limit, setLimit] = useState(0)
@@ -202,9 +160,15 @@ function Carousel({ photos }: { photos: string[] }) {
           dragElastic={.08}
           animate={{ x }}
           transition={{ type: 'spring', stiffness: 260, damping: 34 }}
+          onDragStart={() => { dragged.current = true }}
           onDragEnd={(_, info) => setX(v => Math.min(0, Math.max(-limit, v + info.offset.x)))}
         >
-          {photos.map(src => <img key={src} src={src} alt="" loading="lazy" draggable={false} />)}
+          {photos.map((src, i) => (
+            // Um arraste não deve abrir a foto: o clique só vale se o dedo não andou.
+            <button key={src} type="button" aria-label={`Abrir foto ${i + 1}`} onPointerDown={() => { dragged.current = false }} onClick={() => { if (!dragged.current) onOpen(photos, i) }}>
+              <img src={src} alt="" loading="lazy" draggable={false} />
+            </button>
+          ))}
         </motion.div>
       </div>
       <div className="dest-carousel-nav">
@@ -217,28 +181,29 @@ function Carousel({ photos }: { photos: string[] }) {
 
 function DestinationStory({ destination }: { destination: Destination }) {
   const { status, days, gallery, description, cover } = destination
-  if (status === 'realizada') {
-    return (
-      <section className="dest-block" aria-label="Como foi">
-        <Timeline days={days} fallbackPhoto={cover} heading="Como foi" lead={description} />
-        <Gallery photos={gallery} />
-      </section>
-    )
-  }
+  const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null)
+  const open: OpenPhotos = (photos, index) => setViewer({ photos, index })
+  const heading = status === 'realizada' ? 'Como foi' : 'O que esperar'
   return (
-    <section className="dest-block" aria-label="O que esperar">
+    <section className="dest-block" aria-label={heading}>
       {days.length ? (
-        <Timeline days={days} fallbackPhoto={cover} heading="O que esperar" lead={description} />
+        <Timeline days={days} fallbackPhoto={cover} heading={heading} lead={description} onOpen={open} />
       ) : (
-        <div className="dest-story is-single">
+        <div className="dest-story">
           <div>
-            <h2 className="cinema-display">O que esperar</h2>
+            <h2 className="cinema-display">{heading}</h2>
             <p className="dest-lead">{description}</p>
             <p className="dest-daytext"><em>Roteiro {PROVISIONAL}</em></p>
           </div>
         </div>
       )}
-      <Carousel photos={gallery} />
+      <Carousel photos={gallery} onOpen={open} />
+      <Lightbox
+        images={(viewer?.photos ?? []).map(src => ({ src, alt: '' }))}
+        index={viewer ? viewer.index : null}
+        onClose={() => setViewer(null)}
+        onNavigate={index => setViewer(v => v && { ...v, index })}
+      />
     </section>
   )
 }
