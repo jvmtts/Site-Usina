@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
+import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import '../expeditions/cinema.css'
 import './ExpeditionDestination.css'
-import { getDestination, PROVISIONAL, type Destination } from '../config/expeditions'
+import { getDestination, PROVISIONAL, type Destination, type ExpeditionDay } from '../config/expeditions'
 import { NEXT_EDITION_ID } from '../config/routes'
 import { playCurtain, releaseOpen } from '../expeditions/openTransition'
 import NotFound from './NotFound'
@@ -55,9 +55,151 @@ function Opening({ destination }: { destination: Destination }) {
   )
 }
 
-// Preenchido pelas seções "Como foi" / "O que esperar".
-function DestinationStory(_props: { destination: Destination }) {
-  return null
+function DaySelector({ days, fallbackPhoto, heading, lead }: {
+  days: ExpeditionDay[]
+  fallbackPhoto: string
+  heading: string
+  lead: string
+}) {
+  const [active, setActive] = useState(0)
+  const tabs = useRef<(HTMLButtonElement | null)[]>([])
+  const photoOf = (d: ExpeditionDay) => d.photos[0] ?? fallbackPhoto
+  const text = days[active].text
+
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const next = (active + step + days.length) % days.length
+    setActive(next)
+    tabs.current[next]?.focus()
+  }
+
+  return (
+    <div className="dest-story">
+      <div>
+        <h2 className="cinema-display">{heading}</h2>
+        <p className="dest-lead">{lead}</p>
+        <div className="dest-days" role="tablist" aria-label="Dias da expedição" onKeyDown={onKey}>
+          {days.map((d, i) => (
+            <button
+              key={d.label}
+              ref={el => { tabs.current[i] = el }}
+              type="button"
+              role="tab"
+              id={`dest-day-${i}`}
+              aria-controls="dest-day-panel"
+              aria-selected={i === active}
+              tabIndex={i === active ? 0 : -1}
+              onClick={() => setActive(i)}
+            >{d.label}</button>
+          ))}
+        </div>
+        <p id="dest-day-panel" role="tabpanel" aria-labelledby={`dest-day-${active}`} className="dest-daytext">
+          {text.includes(PROVISIONAL) ? <em>{text}</em> : text}
+        </p>
+      </div>
+      <div className="dest-frame">
+        {/* Todas as fotos ficam montadas para a troca ser uma fusão, não um piscar. */}
+        {[...new Set(days.map(photoOf))].map(src => (
+          <img key={src} src={src} alt="" loading="lazy" className={src === photoOf(days[active]) ? 'is-on' : undefined} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function GalleryFigure({ src, index }: { src: string; index: number }) {
+  const ref = useRef<HTMLElement>(null)
+  const inView = useInView(ref, { once: true, amount: .18 })
+  return (
+    <figure ref={ref} className={inView ? 'is-in' : undefined} style={{ transitionDelay: `${(index % 3) * 90}ms` }}>
+      <img src={src} alt="" loading="lazy" />
+    </figure>
+  )
+}
+
+function Gallery({ photos }: { photos: string[] }) {
+  if (!photos.length) return null
+  return (
+    <div className="dest-gallery">
+      {photos.map((src, i) => <GalleryFigure key={src} src={src} index={i} />)}
+    </div>
+  )
+}
+
+function Carousel({ photos }: { photos: string[] }) {
+  const viewport = useRef<HTMLDivElement>(null)
+  const track = useRef<HTMLDivElement>(null)
+  const [limit, setLimit] = useState(0)
+  const [x, setX] = useState(0)
+
+  useEffect(() => {
+    const measure = () => {
+      if (viewport.current && track.current) setLimit(Math.max(0, track.current.scrollWidth - viewport.current.clientWidth))
+    }
+    // As fotos são lazy: o trilho cresce conforme carregam, então mede de novo a cada mudança de tamanho.
+    const observer = new ResizeObserver(measure)
+    if (viewport.current) observer.observe(viewport.current)
+    if (track.current) observer.observe(track.current)
+    return () => observer.disconnect()
+  }, [photos])
+
+  if (photos.length < 2) return null
+
+  const page = () => (viewport.current?.clientWidth ?? 0) * .8
+  const go = (dir: 1 | -1) => setX(v => Math.min(0, Math.max(-limit, v - dir * page())))
+
+  return (
+    <div className="dest-carousel">
+      <div ref={viewport} className="dest-carousel-viewport">
+        <motion.div
+          ref={track}
+          className="dest-carousel-track"
+          drag="x"
+          dragConstraints={{ left: -limit, right: 0 }}
+          dragElastic={.08}
+          animate={{ x }}
+          transition={{ type: 'spring', stiffness: 260, damping: 34 }}
+          onDragEnd={(_, info) => setX(v => Math.min(0, Math.max(-limit, v + info.offset.x)))}
+        >
+          {photos.map(src => <img key={src} src={src} alt="" loading="lazy" draggable={false} />)}
+        </motion.div>
+      </div>
+      <div className="dest-carousel-nav">
+        <button type="button" onClick={() => go(-1)} disabled={x >= 0} aria-label="Fotos anteriores">←</button>
+        <button type="button" onClick={() => go(1)} disabled={x <= -limit} aria-label="Próximas fotos">→</button>
+      </div>
+    </div>
+  )
+}
+
+function DestinationStory({ destination }: { destination: Destination }) {
+  const { status, days, gallery, description, cover } = destination
+  if (status === 'realizada') {
+    return (
+      <section className="dest-block" aria-label="Como foi">
+        <DaySelector days={days} fallbackPhoto={cover} heading="Como foi" lead={description} />
+        <Gallery photos={gallery} />
+      </section>
+    )
+  }
+  return (
+    <section className="dest-block" aria-label="O que esperar">
+      {days.length ? (
+        <DaySelector days={days} fallbackPhoto={cover} heading="O que esperar" lead={description} />
+      ) : (
+        <div className="dest-story is-single">
+          <div>
+            <h2 className="cinema-display">O que esperar</h2>
+            <p className="dest-lead">{description}</p>
+            <p className="dest-daytext"><em>Roteiro {PROVISIONAL}</em></p>
+          </div>
+        </div>
+      )}
+      <Carousel photos={gallery} />
+    </section>
+  )
 }
 
 function NextEditionBlock({ destination }: { destination: Destination }) {
