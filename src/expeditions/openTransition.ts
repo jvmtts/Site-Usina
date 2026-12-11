@@ -35,7 +35,8 @@ export async function playOpen(from: string, src: string, position?: string): Pr
   Object.assign(img.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover', objectPosition: position ?? 'center' })
   el.append(img)
   layer = el
-  await img.decode().catch(() => undefined)
+  // Não deixa o clique sem resposta se a foto demorar: abre com o que já tiver carregado.
+  await Promise.race([img.decode().catch(() => undefined), new Promise(r => setTimeout(r, 400))])
   const timing = { duration: 1000, easing: CUT, fill: 'forwards' as const }
   img.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], timing)
   await el.animate([{ clipPath: from }, { clipPath: FULL }], timing).finished.catch(() => undefined)
