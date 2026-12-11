@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto'
 
-// Destinos com inscrição aberta: os de status 'proxima' em src/config/expeditions.ts (um teste confere).
-export const OPEN_SIGNUPS = ['serra-negra']
+// Destinos com formulário (campo signup em src/config/expeditions.ts; um teste confere).
+export const OPEN_SIGNUPS = ['angra-paraty', 'serra-negra']
 const EXISTING_REGISTRATIONS = 0
 const RESERVATION_TTL_SECONDS = 30 * 24 * 60 * 60
 const RATE_WINDOW_SECONDS = 60 * 60

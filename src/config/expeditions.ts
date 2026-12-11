@@ -20,7 +20,12 @@ export interface Destination {
   /** Galeria quando realizada; carrossel quando próxima. */
   gallery: string[]
   nextEdition: NextEdition
-  effect?: 'poeira'
+  /** Efeito em WebGL sobre a foto da abertura. */
+  effect?: 'poeira' | 'agua'
+  /** Cor de destaque e cor de apoio da página; o fundo escuro é o mesmo em todas. */
+  theme: { accent: string; accent2: string; line?: 'esteira' }
+  /** Formulário próprio; sem ele, o botão de inscrição abre o WhatsApp. */
+  signup?: { endpoint: string }
 }
 
 /** Marca todo conteúdo que ainda depende da equipe da Usina. */
@@ -62,6 +67,7 @@ export const DESTINATIONS: Destination[] = [
     cover: angra[0], coverPosition: 'center 44%', card: { src: '/images/Angra/CAPA%20ANGRA.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '4 dias, 3 noites' }, { label: 'Grupo', value: '14 pessoas' }, { label: 'Onde', value: 'Rio de Janeiro' }],
     days: days(angra, 4), gallery: angra, nextEdition: nextEdition('Angra × Paraty'),
+    theme: { accent: '#38d6cb', accent2: '#e8ac3e', line: 'esteira' }, effect: 'agua', signup: { endpoint: 'https://usebasin.com/f/2566ad740c53' },
   },
   {
     slug: 'capitolio', ord: '2ª', name: 'Capitólio', titleLines: ['Capitólio'],
@@ -70,6 +76,7 @@ export const DESTINATIONS: Destination[] = [
     cover: capitolio[0], coverPosition: 'center 48%', card: { src: '/images/Capitolio/capa.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '8 dias, 7 noites' }, { label: 'Grupo', value: '20 pessoas' }, { label: 'Onde', value: 'Minas Gerais' }],
     days: days(capitolio, 8), gallery: capitolio, nextEdition: nextEdition('Capitólio'),
+    theme: { accent: '#86c24a', accent2: '#cf8f45' },
   },
   {
     slug: 'sao-sebastiao-ilhabela', ord: '3ª', name: 'São Sebastião × Ilhabela', titleLines: ['São Sebastião ×', 'Ilhabela'],
@@ -79,6 +86,7 @@ export const DESTINATIONS: Destination[] = [
     card: { src: '/images/S%C3%A3o-Sebasti%C3%A3o/SAO%20SEBAS%20X%20ILHABELA%20FOTOS%20SITE.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '4 dias, 3 noites' }, { label: 'Grupo', value: '16 pessoas' }, { label: 'Onde', value: 'São Paulo' }],
     days: days(saoSebastiao, 4), gallery: saoSebastiao, nextEdition: nextEdition('São Sebastião × Ilhabela'),
+    theme: { accent: '#ff8a3d', accent2: '#4a95e6' },
   },
   {
     slug: 'campos-do-jordao', ord: '4ª', name: 'Campos do Jordão', titleLines: ['Campos', 'do Jordão'],
@@ -87,6 +95,7 @@ export const DESTINATIONS: Destination[] = [
     cover: campos[1], card: { src: campos[1], hasTitle: false },
     facts: [{ label: 'Duração', value: '3 dias' }, { label: 'Onde', value: 'São Paulo' }],
     days: days(campos, 3), gallery: campos, nextEdition: nextEdition('Campos do Jordão'),
+    theme: { accent: '#d8a066', accent2: '#cfdcd6' },
   },
   {
     slug: 'monte-verde', ord: '5ª', name: 'Monte Verde', titleLines: ['Monte Verde'],
@@ -96,6 +105,7 @@ export const DESTINATIONS: Destination[] = [
     cover: '/images/monte-verde-realizada.webp', card: { src: '/images/monte-verde-realizada.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '3 dias' }, { label: 'Onde', value: 'Minas Gerais' }],
     days: days([], 3), gallery: [], nextEdition: nextEdition('Monte Verde'),
+    theme: { accent: '#7dbb5f', accent2: '#9a6a40' },
   },
   {
     slug: 'serra-negra', ord: '6ª', name: 'Serra Negra', titleLines: ['Serra Negra'],
@@ -105,6 +115,7 @@ export const DESTINATIONS: Destination[] = [
     facts: [{ label: 'Tipo', value: 'Off-road' }, { label: 'Onde', value: 'São Paulo' }],
     days: [], gallery: ['/images/serra-negra-capa.webp'], nextEdition: nextEdition('Serra Negra'),
     effect: 'poeira',
+    theme: { accent: '#ff7b00', accent2: '#c86b3c' }, signup: { endpoint: 'https://usebasin.com/f/52f4bd4c726f' },
   },
 ]
 
@@ -117,7 +128,7 @@ export function isDestinationPath(pathname: string): boolean {
   const [, section, slug, sub, ...rest] = pathname.split('/')
   const d = section === 'expedicoes' && slug ? getDestination(slug) : undefined
   if (!d || rest.length) return false
-  return sub === undefined || (sub === 'inscricao' && d.status === 'proxima')
+  return sub === undefined || (sub === 'inscricao' && !!d.signup)
 }
 
 /**

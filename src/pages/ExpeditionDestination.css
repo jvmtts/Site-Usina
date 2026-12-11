@@ -95,7 +95,7 @@
 .dest-vt { position: relative; margin-top: 8vh; }
 .dest-vt ol { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(48px, 9vh, 110px); }
 .dest-vt-line { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--cin-line); }
-.dest-vt-line span { position: absolute; inset: 0; background: linear-gradient(180deg, var(--color-brand), #ffb15c); transform-origin: top; box-shadow: 0 0 18px #ff7b0080; }
+.dest-vt-line span { position: absolute; inset: 0; background: linear-gradient(180deg, var(--accent), var(--accent2)); transform-origin: top; box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 50%, transparent); }
 .dest-vt-day { position: relative; display: grid; grid-template-columns: 1fr clamp(56px, 7vw, 110px) 1fr; align-items: center; }
 .dest-vt-day.is-left .dest-vt-photo { grid-column: 1; grid-row: 1; }
 .dest-vt-day.is-left .dest-vt-copy { grid-column: 3; grid-row: 1; }
@@ -106,20 +106,19 @@
   width: 16px; height: 16px; border-radius: 50%; background: var(--cin-bg); box-shadow: inset 0 0 0 2px var(--cin-line);
   transition: background .4s var(--cin-in), box-shadow .4s var(--cin-in), transform .5s cubic-bezier(.3, 1.8, .5, 1);
 }
-.dest-vt-dot::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--color-brand); opacity: 0; }
-.dest-vt-day.is-in .dest-vt-dot { background: var(--color-brand); box-shadow: 0 0 0 6px #ff7b0026; transform: scale(1.15); }
+.dest-vt-dot::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; }
+.dest-vt-day.is-in .dest-vt-dot { background: var(--accent); box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 15%, transparent); transform: scale(1.15); }
 .dest-vt-day.is-in .dest-vt-dot::after { animation: dest-ping 1.2s var(--cin-in) .2s 1 both; }
 @keyframes dest-ping { 0% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(3.2); } }
 
 .dest-vt-photo { display: block; width: 100%; padding: 0; border: 0; border-radius: 4px; overflow: hidden; background: #111; cursor: zoom-in; aspect-ratio: 4 / 3; max-height: 52vh; }
 .dest-vt-photo img {
-  display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; transform: scale(1.18);
-  transition: clip-path 1.2s var(--cin-cut) .15s, transform 1.8s var(--cin-in) .15s;
+  display: block; width: 100%; height: 100%; object-fit: cover; user-select: none;
+  /* A foto já está lá, apagada; acende quando a linha chega no dia. */
+  transform: scale(1.1); filter: saturate(.35) brightness(.55);
+  transition: filter 1.2s var(--cin-in) .1s, transform 1.8s var(--cin-in) .1s;
 }
-/* A foto abre a partir do lado da linha. */
-.dest-vt-day.is-left .dest-vt-photo img { clip-path: inset(0 0 0 100%); }
-.dest-vt-day.is-right .dest-vt-photo img { clip-path: inset(0 100% 0 0); }
-.dest-vt-day.is-in .dest-vt-photo img { clip-path: inset(0); transform: scale(1); }
+.dest-vt-day.is-in .dest-vt-photo img { filter: none; transform: scale(1); }
 .dest-vt-photo:hover img { transform: scale(1.04); transition-delay: 0s; }
 
 .dest-vt-copy { max-width: 440px; opacity: 0; transition: opacity .9s var(--cin-in) .35s, transform .9s var(--cin-in) .35s; }
@@ -172,14 +171,40 @@
   .dest-vt-day .dest-vt-dot { grid-column: 1; grid-row: 1; margin-top: 6px; }
   .dest-vt-day.is-left .dest-vt-copy, .dest-vt-day.is-right .dest-vt-copy { grid-column: 2; grid-row: 1; text-align: left; justify-self: start; }
   .dest-vt-day.is-left .dest-vt-photo, .dest-vt-day.is-right .dest-vt-photo { grid-column: 2; grid-row: 2; }
-  .dest-vt-day.is-left .dest-vt-photo img, .dest-vt-day.is-right .dest-vt-photo img { clip-path: inset(0 100% 0 0); }
   .dest-vt-day.is-left .dest-vt-copy, .dest-vt-day.is-right .dest-vt-copy { transform: translateY(16px); }
   .dest-vt-day.is-in .dest-vt-copy { transform: none; }
-  .dest-vt-day.is-in .dest-vt-photo img { clip-path: inset(0); }
   .dest-carousel-nav { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .dest-vt-dot, .dest-vt-photo img, .dest-vt-copy, .dest-gallery img { transition: none; }
   .dest-vt-dot::after { animation: none; }
+}
+
+/* Angra: rastro de espuma do jet no lugar da linha reta, e os pontos viram boias. */
+.dest-vt.has-wake .dest-vt-line { display: none; }
+.dest-vt-wake { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.dest-vt-wake path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.dest-vt-wake-base { stroke: var(--cin-line); stroke-width: 2; stroke-dasharray: 2 9; }
+.dest-vt-wake-glow { stroke: color-mix(in srgb, var(--accent) 45%, transparent); stroke-width: 16; filter: blur(9px); }
+.dest-vt-wake-core { stroke: var(--accent); stroke-width: 2.5; }
+.dest-vt-wake-foam { stroke: #e9fffb; stroke-width: 2.2; stroke-dasharray: .5 13; opacity: .75; animation: dest-foam 1.6s linear infinite; }
+.dest-vt-wake-foam.is-late { stroke-dasharray: .5 17; opacity: .5; animation-duration: 2.3s; }
+@keyframes dest-foam { to { stroke-dashoffset: -28; } }
+.dest-vt-wake-head { fill: #fff; filter: drop-shadow(0 0 6px var(--accent)) drop-shadow(0 0 14px var(--accent)); }
+
+.has-wake .dest-vt-dot { width: 18px; height: 18px; background: var(--cin-bg); box-shadow: inset 0 0 0 2px var(--accent2); }
+.has-wake .dest-vt-day.is-in .dest-vt-dot {
+  background: radial-gradient(circle at 50% 50%, #fff 0 28%, var(--accent2) 30% 100%);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent2) 18%, transparent);
+  animation: dest-buoy 2.8s ease-in-out .5s infinite;
+}
+.has-wake .dest-vt-dot::after { border-color: var(--accent); }
+.has-wake .dest-vt-day.is-in .dest-vt-dot::after { animation: dest-ping 2.8s var(--cin-in) .2s infinite; }
+@keyframes dest-buoy { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-4px) rotate(6deg); } }
+.has-wake .dest-vt-label { color: var(--cin-t1); }
+.has-wake .dest-vt-day.is-in .dest-vt-label { text-shadow: 0 0 40px color-mix(in srgb, var(--accent) 35%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .dest-vt-wake-foam, .has-wake .dest-vt-day.is-in .dest-vt-dot, .has-wake .dest-vt-day.is-in .dest-vt-dot::after { animation: none; }
 }

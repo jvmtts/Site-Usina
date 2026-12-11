@@ -25,7 +25,7 @@
   box-shadow: inset 0 0 0 1px var(--cin-line);
 }
 .sg-hero-credit { position: absolute; left: clamp(20px, 5vw, 72px); right: clamp(20px, 5vw, 72px); bottom: clamp(20px, 5vh, 56px); }
-.sg-kicker { margin: 0 0 6px; color: var(--color-brand); font-weight: 600; }
+.sg-kicker { margin: 0 0 6px; color: var(--accent); font-weight: 600; }
 .sg-hero h1 { font-size: clamp(64px, 11vw, 180px); margin: 0; }
 .sg-hero h1 span { display: block; overflow: hidden; padding-top: .14em; margin-top: -.14em; }
 .sg-hero h1 i { display: block; font-style: normal; animation: sg-rise 1.1s var(--cin-in) .1s both; }
@@ -35,8 +35,8 @@
 /* Etapas com o veículo andando */
 .sg-steps { padding: 8px 4px 0; }
 .sg-steps-track { position: relative; height: 2px; background: var(--sg-line); margin: 34px 16px 0; }
-.sg-steps-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--color-brand); }
-.sg-steps-vehicle { position: absolute; bottom: 4px; transform: translateX(-50%); color: var(--color-brand); }
+.sg-steps-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); }
+.sg-steps-vehicle { position: absolute; bottom: 4px; transform: translateX(-50%); color: var(--accent); }
 .sg-steps-bob { display: block; animation: sg-bob 1.1s ease-in-out infinite; }
 @keyframes sg-bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-2deg); } }
 .sg-wheel { transform-box: fill-box; transform-origin: center; animation: sg-spin .7s linear infinite; }
@@ -46,7 +46,7 @@
 .sg-steps-labels { display: flex; justify-content: space-between; list-style: none; margin: 14px 0 0; padding: 0; font-size: 13px; color: var(--sg-t3); }
 .sg-steps-labels li { display: inline-flex; align-items: center; gap: 4px; }
 .sg-steps-labels .is-now { color: var(--sg-t1); font-weight: 600; }
-.sg-steps-labels .is-done { color: var(--color-brand); }
+.sg-steps-labels .is-done { color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) {
   .sg-hero-img, .sg-hero h1 i, .sg-steps-bob, .sg-wheel, .sg-wave { animation: none; }

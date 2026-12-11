@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
@@ -12,7 +12,6 @@ import NotFound from './NotFound'
 import '../expeditions/cinema.css'
 import './ExpeditionSignup.css'
 
-const BASIN_ENDPOINT = 'https://usebasin.com/f/52f4bd4c726f'
 const protocolRequestKey = (slug: string) => `usina:${slug}:protocolo:solicitacao`
 const SUBMISSION_TIMEOUT_MS = 180_000
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -60,6 +59,19 @@ interface DadosFormulario {
   qtdUtvs: number
   observacaoLocacao: string
   confirmacao: boolean
+  // Jet ski (destinos de mar)
+  jetDono: 'proprio' | 'terceiro' | ''
+  jetTitular: 'pf' | 'pj' | ''
+  titularNome: string
+  titularDoc: string
+  marcaJet: string
+  modeloJet: string
+  anoJet: string
+  inscricaoJet: string
+  docJet: File | null
+  numeroArrais: string
+  validadeArrais: string
+  docArrais: File | null
 }
 
 type Errors = Record<string, string>
@@ -80,6 +92,9 @@ const initialData: DadosFormulario = {
   numeroCnh: '', modeloVeiculo: '', anoVeiculo: '',
   docCnh: null, docVeiculo: null,
   tipoLocacao: '', qtdQuadriciclos: 0, qtdUtvs: 0, observacaoLocacao: '',
+  jetDono: '', jetTitular: '', titularNome: '', titularDoc: '',
+  marcaJet: '', modeloJet: '', anoJet: '', inscricaoJet: '', docJet: null,
+  numeroArrais: '', validadeArrais: '', docArrais: null,
   confirmacao: false,
 }
 
@@ -193,7 +208,7 @@ const errorTextStyle: React.CSSProperties = {
   fontFamily: "'Inter', sans-serif",
 }
 
-const requiredStar = <span style={{ color: '#FF7B00' }}>*</span>
+const requiredStar = <span style={{ color: 'var(--accent)' }}>*</span>
 
 /* ── Shake wrapper (usado por Input/Select para indicar erro) ─────── */
 function ShakeWrap({ error, shakeNonce, children }: { error?: boolean; shakeNonce?: number; children: React.ReactNode }) {
@@ -284,8 +299,8 @@ function Input({ value, onChange, placeholder = '', type = 'text', mask, icon, e
     onChange(rawValue)
   }
 
-  const borderColor = error ? '#ef4444' : focused ? '#FF7B00' : 'var(--sg-line)'
-  const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : focused ? '0 0 0 3px rgba(255,123,0,0.08)' : 'none'
+  const borderColor = error ? '#ef4444' : focused ? 'var(--accent)' : 'var(--sg-line)'
+  const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : focused ? '0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent)' : 'none'
 
   return (
     <ShakeWrap error={error} shakeNonce={shakeNonce}>
@@ -328,8 +343,8 @@ function Select({ value, onChange, options, placeholder = 'Selecione', error, sh
     return () => document.removeEventListener('mousedown', handleOutsideClick)
   }, [])
 
-  const borderColor = error ? '#ef4444' : (focused || isOpen) ? '#FF7B00' : 'var(--sg-line)'
-  const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : (focused || isOpen) ? '0 0 0 3px rgba(255,123,0,0.08)' : 'none'
+  const borderColor = error ? '#ef4444' : (focused || isOpen) ? 'var(--accent)' : 'var(--sg-line)'
+  const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : (focused || isOpen) ? '0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent)' : 'none'
 
   return (
     <ShakeWrap error={error} shakeNonce={shakeNonce}>
@@ -358,7 +373,7 @@ function Select({ value, onChange, options, placeholder = 'Selecione', error, sh
               transition={{ duration: 0.15, ease: 'easeOut' }}
               style={{
                 position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 100, background: 'var(--sg-surface)',
-                border: '1.5px solid #FF7B00', borderTop: 'none', margin: 0, padding: 0, listStyle: 'none',
+                border: '1.5px solid var(--accent)', borderTop: 'none', margin: 0, padding: 0, listStyle: 'none',
                 maxHeight: '210px', overflowY: 'auto', boxShadow: '0 4px 12px var(--sg-line)',
               }}
             >
@@ -368,7 +383,7 @@ function Select({ value, onChange, options, placeholder = 'Selecione', error, sh
                     padding: '0.85rem 1rem', fontSize: '0.85rem', fontFamily: "'Inter', sans-serif",
                     color: 'var(--sg-t1)', cursor: 'pointer', transition: 'background 0.15s, color 0.15s',
                   }}
-                  onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,123,0,0.06)'; e.currentTarget.style.color = '#FF7B00' }}
+                  onMouseEnter={e => { e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 6%, transparent)'; e.currentTarget.style.color = 'var(--accent)' }}
                   onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--sg-t1)' }}
                 >
                   {o}
@@ -400,8 +415,8 @@ function CountrySelect({ value, onChange, error, shakeNonce }: { value: string, 
 
   const filtered = paises.filter(p => p.nome.toLowerCase().includes(search.toLowerCase()))
   const currentCountry = paises.find(p => p.nome === value)
-  const borderColor = error ? '#ef4444' : isOpen ? '#FF7B00' : 'var(--sg-line)'
-  const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : isOpen ? '0 0 0 3px rgba(255,123,0,0.08)' : 'none'
+  const borderColor = error ? '#ef4444' : isOpen ? 'var(--accent)' : 'var(--sg-line)'
+  const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : isOpen ? '0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent)' : 'none'
 
   return (
     <ShakeWrap error={error} shakeNonce={shakeNonce}>
@@ -434,7 +449,7 @@ function CountrySelect({ value, onChange, error, shakeNonce }: { value: string, 
               transition={{ duration: 0.15, ease: 'easeOut' }}
               style={{
                 position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 100,
-                background: 'var(--sg-surface)', border: '1.5px solid #FF7B00', borderTop: 'none',
+                background: 'var(--sg-surface)', border: '1.5px solid var(--accent)', borderTop: 'none',
                 boxShadow: '0 4px 12px var(--sg-line)', display: 'flex', flexDirection: 'column'
               }}
             >
@@ -462,7 +477,7 @@ function CountrySelect({ value, onChange, error, shakeNonce }: { value: string, 
                       color: 'var(--sg-t1)', cursor: 'pointer', transition: 'background 0.15s, color 0.15s',
                       display: 'flex', alignItems: 'center', gap: '0.75rem'
                     }}
-                    onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,123,0,0.06)'; e.currentTarget.style.color = '#FF7B00' }}
+                    onMouseEnter={e => { e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 6%, transparent)'; e.currentTarget.style.color = 'var(--accent)' }}
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--sg-t1)' }}
                   >
                     {p.code !== 'un' ? (
@@ -490,9 +505,9 @@ function CountrySelect({ value, onChange, error, shakeNonce }: { value: string, 
      assim, uma pista visual rápida por região do Brasil. ── */
 const CORES_REGIAO: Record<string, string> = {
   norte: '#2F9E44',
-  nordeste: '#E8590C',
+  nordeste: 'var(--accent-d)',
   'centro-oeste': '#C9A227',
-  sudeste: '#FF7B00',
+  sudeste: 'var(--accent)',
   sul: '#1971C2',
 }
 
@@ -534,8 +549,8 @@ function StateSelect({ value, onChange, error, shakeNonce }: { value: string; on
   const termo = search.trim().toLowerCase()
   const filtered = estados.filter(s => s.nome.toLowerCase().includes(termo) || s.uf.toLowerCase().includes(termo))
   const current = estados.find(s => s.uf === value)
-  const borderColor = error ? '#ef4444' : isOpen ? '#FF7B00' : 'var(--sg-line)'
-  const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : isOpen ? '0 0 0 3px rgba(255,123,0,0.08)' : 'none'
+  const borderColor = error ? '#ef4444' : isOpen ? 'var(--accent)' : 'var(--sg-line)'
+  const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : isOpen ? '0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent)' : 'none'
 
   return (
     <ShakeWrap error={error} shakeNonce={shakeNonce}>
@@ -573,7 +588,7 @@ function StateSelect({ value, onChange, error, shakeNonce }: { value: string; on
               transition={{ duration: 0.15, ease: 'easeOut' }}
               style={{
                 position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 100,
-                background: 'var(--sg-surface)', border: '1.5px solid #FF7B00', borderTop: 'none',
+                background: 'var(--sg-surface)', border: '1.5px solid var(--accent)', borderTop: 'none',
                 boxShadow: '0 4px 12px var(--sg-line)', display: 'flex', flexDirection: 'column'
               }}
             >
@@ -601,7 +616,7 @@ function StateSelect({ value, onChange, error, shakeNonce }: { value: string; on
                       color: 'var(--sg-t1)', cursor: 'pointer', transition: 'background 0.15s, color 0.15s',
                       display: 'flex', alignItems: 'center', gap: '0.75rem'
                     }}
-                    onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,123,0,0.06)'; e.currentTarget.style.color = '#FF7B00' }}
+                    onMouseEnter={e => { e.currentTarget.style.background = 'color-mix(in srgb, var(--accent) 6%, transparent)'; e.currentTarget.style.color = 'var(--accent)' }}
                     onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--sg-t1)' }}
                   >
                     <SeloEstado uf={s.uf} regiao={s.regiao} size={26} />
@@ -621,12 +636,51 @@ function StateSelect({ value, onChange, error, shakeNonce }: { value: string; on
   )
 }
 
+/* ── Opções em cartões, erro e bloco que abre ───────────────────── */
+function OptionCards<T extends string>({ value, options, onPick, error, min = 240 }: {
+  value: string; options: { value: T; label: string; sub?: string }[]; onPick: (v: T) => void; error?: boolean; min?: number
+}) {
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: `repeat(auto-fill, minmax(${min}px, 1fr))`, gap: '1rem' }}>
+      {options.map(opt => {
+        const on = value === opt.value
+        return (
+          <button key={opt.value} type="button" aria-pressed={on} onClick={() => onPick(opt.value)} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${on ? 'var(--accent)' : error ? '#ef4444' : 'var(--sg-line)'}`, background: on ? 'color-mix(in srgb, var(--accent) 6%, transparent)' : 'var(--sg-surface)' }}>
+            <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: on ? 'var(--accent)' : 'var(--sg-t1)', marginBottom: opt.sub ? '0.3rem' : 0 }}>{opt.label}</p>
+            {opt.sub && <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif" }}>{opt.sub}</p>}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function ErrorText({ msg }: { msg?: string }) {
+  return (
+    <AnimatePresence>
+      {msg && (
+        <motion.span initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={errorTextStyle}>
+          <AlertCircle size={11} /> {msg}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  )
+}
+
+function Reveal({ children }: { children: React.ReactNode }) {
+  return (
+    <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }} style={{ overflow: 'hidden' }}>
+      {children}
+    </motion.div>
+  )
+}
+
 function FileInput({ label, required = false, value, onChange, error }: {
   label: string; required?: boolean; value: File | null; onChange: (f: File | null) => void; error?: boolean
 }) {
   const ref = useRef<HTMLInputElement>(null)
   const [hover, setHover] = useState(false)
-  const borderColor = error ? '#ef4444' : (hover || value) ? '#FF7B00' : 'var(--sg-line)'
+  const borderColor = error ? '#ef4444' : (hover || value) ? 'var(--accent)' : 'var(--sg-line)'
   return (
     <Field label={label} required={required}>
       <div
@@ -634,12 +688,12 @@ function FileInput({ label, required = false, value, onChange, error }: {
         style={{
           border: `1.5px dashed ${borderColor}`, padding: '1.25rem',
           display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', transition: 'border-color 0.2s, background 0.2s',
-          background: value ? 'rgba(255,123,0,0.04)' : error ? 'rgba(239,68,68,0.03)' : 'var(--sg-surface-2)',
+          background: value ? 'color-mix(in srgb, var(--accent) 4%, transparent)' : error ? 'rgba(239,68,68,0.03)' : 'var(--sg-surface-2)',
         }}
       >
         {value ? (
           <>
-            <Check size={16} style={{ color: '#FF7B00', flexShrink: 0 }} />
+            <Check size={16} style={{ color: 'var(--accent)', flexShrink: 0 }} />
             <span style={{ fontSize: '0.85rem', color: 'var(--sg-t1)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value.name}</span>
             <button type="button" onClick={e => { e.stopPropagation(); onChange(null) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--sg-t2)', padding: 0, display: 'flex' }}><X size={14} /></button>
           </>
@@ -687,7 +741,7 @@ function BlocoAcompanhante({ titulo, data, onChange, onRemove, rgObrigatorio = f
       style={{ border: '1px solid var(--sg-line)', padding: '1.75rem', background: 'var(--sg-surface-2)' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
-        <span style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const, color: '#FF7B00' }}>
+        <span style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const, color: 'var(--accent)' }}>
           {titulo}
         </span>
         {onRemove && (
@@ -737,7 +791,7 @@ function QuadIcon({ size = 30 }: { size?: number }) {
 
 /** Trilha das etapas: o veículo do destino anda até a etapa atual. */
 function StepIndicator({ current, mode }: { current: number; mode: ExpeditionMode }) {
-  const steps = ['Dados pessoais', 'Veículo', 'Revisão']
+  const steps = ['Dados pessoais', mode === 'por mar' ? 'Jet e habilitação' : 'Veículo', 'Revisão']
   const pct = (current / (steps.length - 1)) * 100
   const Vehicle = mode === 'por mar' ? JetIcon : QuadIcon
   return (
@@ -790,6 +844,7 @@ function BtnVoltar({ onClick }: { onClick: () => void }) {
 function ExpedicaoForm({ destination }: { destination: Destination }) {
   const PROTOCOL_REQUEST_KEY = protocolRequestKey(destination.slug)
   const eventName = `Expedição ${destination.name}`
+  const isJet = destination.mode === 'por mar'
   const [step, setStep]       = useState(0)
   const [data, setData]       = useState<DadosFormulario>(initialData)
   const [enviado, setEnviado] = useState(false)
@@ -912,6 +967,32 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
   /* ── Validação Step 1 — Veículo ─────────────────────────────────── */
   const validarStep1 = (): Errors => {
     const e: Errors = {}
+    const anoValido = (ano: string) => {
+      const n = parseInt(ano, 10)
+      return ano.length === 4 && !isNaN(n) && n >= 1980 && n <= new Date().getFullYear() + 1
+    }
+    if (isJet) {
+      if (!data.jetDono) e.jetDono = 'Diga em nome de quem está o jet.'
+      if (data.jetDono === 'terceiro') {
+        if (!data.jetTitular) e.jetTitular = 'Diga se o dono é pessoa física ou jurídica.'
+        else {
+          if (data.titularNome.trim().length < 3) e.titularNome = data.jetTitular === 'pf' ? 'Informe o nome do dono.' : 'Informe a razão social.'
+          if (data.jetTitular === 'pf' && !isValidCPF(data.titularDoc)) e.titularDoc = 'Informe um CPF válido.'
+          if (data.jetTitular === 'pj' && data.titularDoc.replace(/\D/g, '').length !== 14) e.titularDoc = 'Informe um CNPJ com 14 dígitos.'
+        }
+      }
+      if (data.marcaJet.trim().length < 2) e.marcaJet = 'Informe a marca do jet.'
+      if (!data.modeloJet.trim()) e.modeloJet = 'Informe o modelo do jet.'
+      if (!anoValido(data.anoJet)) e.anoJet = 'Informe um ano de fabricação válido.'
+      if (data.inscricaoJet.trim().length < 3) e.inscricaoJet = 'Informe o número de inscrição do jet.'
+      if (!data.docJet) e.docJet = 'Envie o documento do jet ski.'
+      if (data.numeroArrais.trim().length < 5) e.numeroArrais = 'Informe o número da habilitação.'
+      if (!data.validadeArrais) e.validadeArrais = 'Informe a validade da habilitação.'
+      else if (data.validadeArrais < new Date().toISOString().slice(0, 10)) e.validadeArrais = 'A habilitação está vencida.'
+      if (!data.docArrais) e.docArrais = 'Envie a habilitação de motonauta.'
+      if (!data.confirmacao) e.confirmacao = 'Confirme que as informações são verdadeiras para continuar.'
+      return e
+    }
     if (!data.temVeiculo) e.temVeiculo = 'Selecione uma opção.'
 
     // CNH é exigida em ambos os casos (tendo veículo próprio ou precisando alugar)
@@ -955,7 +1036,9 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
         setErrors(errs)
         setShakeNonce(n => n + 1)
         setErroValidacao('Verifique os campos destacados antes de continuar.')
-        scrollToFirstError(errs, ['temVeiculo', 'numeroCnh', 'modeloVeiculo', 'anoVeiculo', 'docCnh', 'tipoLocacao', 'confirmacao'])
+        scrollToFirstError(errs, isJet
+          ? ['jetDono', 'jetTitular', 'titularNome', 'titularDoc', 'marcaJet', 'modeloJet', 'anoJet', 'inscricaoJet', 'docJet', 'numeroArrais', 'validadeArrais', 'docArrais', 'confirmacao']
+          : ['temVeiculo', 'numeroCnh', 'modeloVeiculo', 'anoVeiculo', 'docCnh', 'tipoLocacao', 'confirmacao'])
         return
       }
     }
@@ -1007,6 +1090,21 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
         formData.append(`Acompanhante Adicional ${i + 1} - WhatsApp`, ac.whatsapp)
         formData.append(`Acompanhante Adicional ${i + 1} - Email`, ac.email)
       })
+    }
+
+    if (isJet) {
+      formData.append('Jet em nome de', data.jetDono === 'proprio' ? 'Próprio participante' : data.jetTitular === 'pf' ? 'Outra pessoa (pessoa física)' : 'Empresa (pessoa jurídica)')
+      if (data.jetDono === 'terceiro') {
+        formData.append(data.jetTitular === 'pf' ? 'Nome do dono' : 'Razão social', data.titularNome)
+        formData.append(data.jetTitular === 'pf' ? 'CPF do dono' : 'CNPJ', data.titularDoc)
+      }
+      formData.append('Marca do jet', data.marcaJet)
+      formData.append('Modelo do jet', data.modeloJet)
+      formData.append('Ano do jet', data.anoJet)
+      formData.append('Inscrição do jet', data.inscricaoJet)
+      formData.append('Habilitação de motonauta', data.numeroArrais)
+      formData.append('Validade da habilitação', data.validadeArrais.split('-').reverse().join('/'))
+      return
     }
 
     formData.append('Possui veículo próprio', data.temVeiculo === 'sim' ? 'Sim' : 'Não')
@@ -1072,8 +1170,10 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
       montarCamposTexto(formData, numeroProtocolo)
       if (data.docCnh) formData.append('Documento CNH', data.docCnh)
       if (data.docVeiculo) formData.append('Documento do Veículo', data.docVeiculo)
+      if (data.docJet) formData.append('Documento do jet ski', data.docJet)
+      if (data.docArrais) formData.append('Documento da habilitação de motonauta', data.docArrais)
 
-      const resp = await fetch(BASIN_ENDPOINT, {
+      const resp = await fetch(destination.signup!.endpoint, {
         method: 'POST',
         body: formData,
         headers: { Accept: 'application/json' },
@@ -1115,15 +1215,15 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
               initial={{ scale: 0.8, opacity: 0.5 }}
               animate={{ scale: [0.8, 1.6, 1.8], opacity: [0.35, 0.12, 0] }}
               transition={{ duration: 2.2, delay: 0.5, repeat: Infinity, ease: 'easeOut' }}
-              style={{ position: 'absolute', inset: 0, background: '#FF7B00', borderRadius: '2px' }}
+              style={{ position: 'absolute', inset: 0, background: 'var(--accent)', borderRadius: '2px' }}
             />
-            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ duration: 0.5, delay: 0.2, type: 'spring', stiffness: 200 }} style={{ position: 'relative', width: '100%', height: '100%', background: '#FF7B00', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ duration: 0.5, delay: 0.2, type: 'spring', stiffness: 200 }} style={{ position: 'relative', width: '100%', height: '100%', background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <Check size={28} color="#fff" />
             </motion.div>
           </div>
           <motion.h2 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.35, ease: [0.16, 1, 0.3, 1] }} style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 900, fontSize: 'clamp(2rem,5vw,3rem)', color: 'var(--sg-t1)', lineHeight: 0.95, letterSpacing: '-0.025em', marginBottom: '1.25rem' }}>INSCRIÇÃO ENVIADA!</motion.h2>
           <p style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--sg-t2)', marginBottom: '0.35rem' }}>Seu protocolo</p>
-          <p aria-label={`Protocolo ${protocolo}`} style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 900, fontSize: 'clamp(2rem,5vw,3rem)', color: '#FF7B00', lineHeight: 1, marginBottom: '0.5rem' }}>{protocolo}</p>
+          <p aria-label={`Protocolo ${protocolo}`} style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 900, fontSize: 'clamp(2rem,5vw,3rem)', color: 'var(--accent)', lineHeight: 1, marginBottom: '0.5rem' }}>{protocolo}</p>
           <p style={{ fontSize: '0.85rem', color: 'var(--sg-t2)', marginBottom: '1.5rem' }}>Guarde este número para identificar sua inscrição.</p>
           <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.5, ease: [0.16, 1, 0.3, 1] }} style={{ color: 'var(--sg-t2)', fontSize: '1rem', lineHeight: 1.8, marginBottom: '2rem' }}>Recebemos sua inscrição para a <strong style={{ color: 'var(--sg-t1)' }}>{eventName}</strong> ({destination.nextEdition.dateLabel}). Nossa equipe entrará em contato em breve com os detalhes e o valor final conforme o número de acompanhantes.</motion.p>
           <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: 0.75 }} style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const, color: 'var(--sg-t3)' }}>Você já pode fechar esta guia</motion.p>
@@ -1133,7 +1233,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
   }
 
   return (
-    <div className="cinema sg">
+    <div className={`cinema sg is-${destination.slug}`} style={{ '--accent': destination.theme.accent, '--accent2': destination.theme.accent2 } as CSSProperties}>
       <div className="cinema-grain" aria-hidden="true" />
 
       {/* ── TOPO ─────────────────────────────────────────────── */}
@@ -1167,8 +1267,8 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                   <p style={{ ...labelStyle, marginBottom: '1rem' }}>Tipo de Inscrição {requiredStar}</p>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '1rem' }}>
                     {[{ value: 'individual', label: 'Piloto Individual', sub: 'Apenas o piloto' }, { value: 'dupla', label: 'Piloto + Acompanhante', sub: 'Piloto e acompanhantes' }].map(opt => (
-                      <button key={opt.value} type="button" onClick={() => { set('tipoInscricao', opt.value); setErrors(p => ({ ...p, tipoInscricao: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.tipoInscricao === opt.value ? '#FF7B00' : errors.tipoInscricao ? '#ef4444' : 'var(--sg-line)'}`, background: data.tipoInscricao === opt.value ? 'rgba(255,123,0,0.05)' : 'var(--sg-surface)' }}>
-                        <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.tipoInscricao === opt.value ? '#FF7B00' : 'var(--sg-t1)', marginBottom: '0.3rem' }}>{opt.label}</p>
+                      <button key={opt.value} type="button" onClick={() => { set('tipoInscricao', opt.value); setErrors(p => ({ ...p, tipoInscricao: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.tipoInscricao === opt.value ? 'var(--accent)' : errors.tipoInscricao ? '#ef4444' : 'var(--sg-line)'}`, background: data.tipoInscricao === opt.value ? 'color-mix(in srgb, var(--accent) 5%, transparent)' : 'var(--sg-surface)' }}>
+                        <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.tipoInscricao === opt.value ? 'var(--accent)' : 'var(--sg-t1)', marginBottom: '0.3rem' }}>{opt.label}</p>
                         <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif" }}>{opt.sub}</p>
                       </button>
                     ))}
@@ -1182,14 +1282,14 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                   </AnimatePresence>
                   <AnimatePresence>
                     {data.tipoInscricao && (
-                      <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ marginTop: '0.875rem', padding: '0.875rem 1rem', background: 'rgba(255,123,0,0.06)', border: '1px solid rgba(255,123,0,0.2)', fontSize: '0.82rem', color: 'var(--sg-t2)', lineHeight: 1.6, fontFamily: "'Inter', sans-serif" }}>💡 O valor varia conforme o número de acompanhantes — nossa equipe entrará em contato com o valor final.</motion.p>
+                      <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ marginTop: '0.875rem', padding: '0.875rem 1rem', background: 'color-mix(in srgb, var(--accent) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 20%, transparent)', fontSize: '0.82rem', color: 'var(--sg-t2)', lineHeight: 1.6, fontFamily: "'Inter', sans-serif" }}>💡 O valor varia conforme o número de acompanhantes — nossa equipe entrará em contato com o valor final.</motion.p>
                     )}
                   </AnimatePresence>
                 </div>
 
                 {/* Dados do piloto */}
                 <div style={{ marginBottom: '2rem' }}>
-                  <p style={{ ...labelStyle, color: '#FF7B00', marginBottom: '1.5rem', fontSize: '0.65rem' }}>— Dados do Piloto</p>
+                  <p style={{ ...labelStyle, color: 'var(--accent)', marginBottom: '1.5rem', fontSize: '0.65rem' }}>— Dados do Piloto</p>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem' }}>
                     <div style={{ gridColumn: '1 / -1' }}>
                       <Field label="Nome Completo" required error={errors.nome} fieldRef={el => { fieldRefs.current['nome'] = el }}>
@@ -1225,7 +1325,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
 
                 {/* Endereço */}
                 <div style={{ marginBottom: '2rem' }}>
-                  <p style={{ ...labelStyle, color: '#FF7B00', marginBottom: '1.5rem', fontSize: '0.65rem' }}>— Endereço</p>
+                  <p style={{ ...labelStyle, color: 'var(--accent)', marginBottom: '1.5rem', fontSize: '0.65rem' }}>— Endereço</p>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem' }}>
                     <div style={{ gridColumn: '1 / -1' }}>
                       <Field label="Endereço" required error={errors.endereco} fieldRef={el => { fieldRefs.current['endereco'] = el }}>
@@ -1254,7 +1354,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                 <AnimatePresence>
                   {data.tipoInscricao === 'dupla' && (
                     <motion.div key="acomp-principal" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }} style={{ overflow: 'visible', marginBottom: '1rem' }} ref={el => { fieldRefs.current['acompanhante'] = el }}>
-                      <p style={{ ...labelStyle, color: '#FF7B00', marginBottom: '0.35rem', fontSize: '0.65rem' }}>— Acompanhante</p>
+                      <p style={{ ...labelStyle, color: 'var(--accent)', marginBottom: '0.35rem', fontSize: '0.65rem' }}>— Acompanhante</p>
                       <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif", marginBottom: '1rem' }}>Você pode adicionar até {LIMITE_ACOMPANHANTES_ADICIONAIS} acompanhantes adicionais, além do principal. O RG do acompanhante principal é obrigatório; para os adicionais, é opcional (ex: filhos que ainda não possuem documento).</p>
                       <BlocoAcompanhante titulo="Acompanhante Principal" data={data.acompanhante} onChange={setAcomp} rgObrigatorio />
                       <AnimatePresence>
@@ -1280,7 +1380,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                         ))}
                       </AnimatePresence>
                       {data.acompanhantesAdicionais.length < LIMITE_ACOMPANHANTES_ADICIONAIS ? (
-                        <motion.button type="button" onClick={addAdicional} whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }} style={{ marginTop: '1rem', width: '100%', padding: '0.875rem', border: '1.5px dashed var(--sg-line)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'border-color 0.2s, color 0.2s', color: 'var(--sg-t2)', fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const }} onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = '#FF7B00'; el.style.color = '#FF7B00' }} onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = 'var(--sg-line)'; el.style.color = 'var(--sg-t2)' }}>
+                        <motion.button type="button" onClick={addAdicional} whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }} style={{ marginTop: '1rem', width: '100%', padding: '0.875rem', border: '1.5px dashed var(--sg-line)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'border-color 0.2s, color 0.2s', color: 'var(--sg-t2)', fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const }} onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = 'var(--accent)'; el.style.color = 'var(--accent)' }} onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = 'var(--sg-line)'; el.style.color = 'var(--sg-t2)' }}>
                           <Plus size={14} /> Adicionar acompanhante adicional ({data.acompanhantesAdicionais.length}/{LIMITE_ACOMPANHANTES_ADICIONAIS})
                         </motion.button>
                       ) : (
@@ -1294,7 +1394,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
 
                 {/* Como chegou */}
                 <div style={{ marginBottom: '2.5rem' }}>
-                  <p style={{ ...labelStyle, color: '#FF7B00', marginBottom: '1rem', fontSize: '0.65rem' }}>— Outros</p>
+                  <p style={{ ...labelStyle, color: 'var(--accent)', marginBottom: '1rem', fontSize: '0.65rem' }}>— Outros</p>
                   <Field label="Como chegou até nós" required error={errors.comoChegou} fieldRef={el => { fieldRefs.current['comoChegou'] = el }}>
                     <Select value={data.comoChegou} onChange={v => { set('comoChegou', v); if (v !== 'Outro') set('comoChegouOutro', '') }} options={['Instagram', 'Indicação', 'Outro']} error={!!errors.comoChegou} shakeNonce={shakeNonce} />
                   </Field>
@@ -1319,7 +1419,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                     )}
                   </AnimatePresence>
 
-                  <motion.button type="button" onClick={nextStep} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '1rem 2.5rem', background: '#FF7B00', color: 'var(--sg-surface)', border: 'none', cursor: 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, transition: 'background 0.2s' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#E06B00' }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#FF7B00' }}>
+                  <motion.button type="button" onClick={nextStep} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '1rem 2.5rem', background: 'var(--accent)', color: 'var(--sg-surface)', border: 'none', cursor: 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, transition: 'background 0.2s' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--accent-d)' }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'var(--accent)' }}>
                     Próximo <ArrowRight size={15} />
                   </motion.button>
                 </div>
@@ -1329,8 +1429,9 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
             {/* ══ STEP 1 — Veículo ═════════════════════════════ */}
             {step === 1 && (
               <motion.div key="step1" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}>
-                <p style={{ ...labelStyle, color: '#FF7B00', marginBottom: '2rem', fontSize: '0.65rem' }}>— Veículo</p>
+                <p style={{ ...labelStyle, color: 'var(--accent)', marginBottom: '2rem', fontSize: '0.65rem' }}>{isJet ? '— Jet e habilitação' : '— Veículo'}</p>
 
+                {!isJet && (<>
                 {/* Pergunta inicial */}
                 <div style={{ marginBottom: '2rem' }} ref={el => { fieldRefs.current['temVeiculo'] = el }}>
                   <p style={{ ...labelStyle, marginBottom: '1rem' }}>Você tem UTV, Quadriciclo ou 4x4? {requiredStar}</p>
@@ -1339,8 +1440,8 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                       { value: 'sim', label: 'Sim, tenho veículo próprio', sub: 'Vou levar meu UTV, Quadriciclo ou 4x4' },
                       { value: 'nao', label: 'Não, preciso alugar um', sub: 'Nossa equipe vai te orientar sobre a locação' },
                     ].map(opt => (
-                      <button key={opt.value} type="button" onClick={() => { set('temVeiculo', opt.value); setErrors(p => ({ ...p, temVeiculo: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.temVeiculo === opt.value ? '#FF7B00' : errors.temVeiculo ? '#ef4444' : 'var(--sg-line)'}`, background: data.temVeiculo === opt.value ? 'rgba(255,123,0,0.05)' : 'var(--sg-surface)' }}>
-                        <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.temVeiculo === opt.value ? '#FF7B00' : 'var(--sg-t1)', marginBottom: '0.3rem' }}>{opt.label}</p>
+                      <button key={opt.value} type="button" onClick={() => { set('temVeiculo', opt.value); setErrors(p => ({ ...p, temVeiculo: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.temVeiculo === opt.value ? 'var(--accent)' : errors.temVeiculo ? '#ef4444' : 'var(--sg-line)'}`, background: data.temVeiculo === opt.value ? 'color-mix(in srgb, var(--accent) 5%, transparent)' : 'var(--sg-surface)' }}>
+                        <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.temVeiculo === opt.value ? 'var(--accent)' : 'var(--sg-t1)', marginBottom: '0.3rem' }}>{opt.label}</p>
                         <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif" }}>{opt.sub}</p>
                       </button>
                     ))}
@@ -1401,8 +1502,8 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                             { value: 'utv', label: 'UTV', sub: 'Alugar 1 UTV' },
                             { value: 'personalizado', label: 'Personalizado', sub: 'Mais de um, ou os dois tipos' },
                           ].map(opt => (
-                            <button key={opt.value} type="button" onClick={() => { set('tipoLocacao', opt.value); setErrors(p => ({ ...p, tipoLocacao: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.tipoLocacao === opt.value ? '#FF7B00' : errors.tipoLocacao ? '#ef4444' : 'var(--sg-line)'}`, background: data.tipoLocacao === opt.value ? 'rgba(255,123,0,0.05)' : 'var(--sg-surface)' }}>
-                              <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.tipoLocacao === opt.value ? '#FF7B00' : 'var(--sg-t1)', marginBottom: '0.3rem' }}>{opt.label}</p>
+                            <button key={opt.value} type="button" onClick={() => { set('tipoLocacao', opt.value); setErrors(p => ({ ...p, tipoLocacao: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.tipoLocacao === opt.value ? 'var(--accent)' : errors.tipoLocacao ? '#ef4444' : 'var(--sg-line)'}`, background: data.tipoLocacao === opt.value ? 'color-mix(in srgb, var(--accent) 5%, transparent)' : 'var(--sg-surface)' }}>
+                              <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.tipoLocacao === opt.value ? 'var(--accent)' : 'var(--sg-t1)', marginBottom: '0.3rem' }}>{opt.label}</p>
                               <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif" }}>{opt.sub}</p>
                             </button>
                           ))}
@@ -1440,14 +1541,88 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                   )}
                 </AnimatePresence>
 
+                </>)}
+                {/* Destinos de mar: jet ski, dono do jet e habilitação de motonauta */}
+                {isJet && (
+                  <>
+                    <div style={{ marginBottom: '2rem' }} ref={el => { fieldRefs.current['jetDono'] = el }}>
+                      <p style={{ ...labelStyle, marginBottom: '1rem' }}>O jet ski está em nome de quem? {requiredStar}</p>
+                      <OptionCards value={data.jetDono} error={!!errors.jetDono} onPick={v => { set('jetDono', v); setErrors(p => ({ ...p, jetDono: '' })) }} options={[
+                        { value: 'proprio', label: 'Está no meu nome', sub: 'O documento do jet é seu' },
+                        { value: 'terceiro', label: 'Está em nome de outra pessoa ou empresa', sub: 'Vamos pedir os dados de quem é o dono' },
+                      ]} />
+                      <ErrorText msg={errors.jetDono} />
+                    </div>
+
+                    <AnimatePresence>
+                      {data.jetDono === 'terceiro' && (
+                        <Reveal key="titular">
+                          <div style={{ marginBottom: '1.5rem' }} ref={el => { fieldRefs.current['jetTitular'] = el }}>
+                            <p style={{ ...labelStyle, marginBottom: '1rem' }}>O dono do jet é {requiredStar}</p>
+                            <OptionCards min={200} value={data.jetTitular} error={!!errors.jetTitular} onPick={v => { set('jetTitular', v); set('titularDoc', ''); setErrors(p => ({ ...p, jetTitular: '' })) }} options={[
+                              { value: 'pf', label: 'Pessoa física' },
+                              { value: 'pj', label: 'Pessoa jurídica' },
+                            ]} />
+                            <ErrorText msg={errors.jetTitular} />
+                          </div>
+                          {data.jetTitular && (
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+                              <Field label={data.jetTitular === 'pf' ? 'Nome do dono' : 'Razão social'} required error={errors.titularNome} fieldRef={el => { fieldRefs.current['titularNome'] = el }}>
+                                <Input value={data.titularNome} onChange={v => set('titularNome', v)} placeholder={data.jetTitular === 'pf' ? 'Nome completo' : 'Nome da empresa'} error={!!errors.titularNome} shakeNonce={shakeNonce} />
+                              </Field>
+                              <Field label={data.jetTitular === 'pf' ? 'CPF do dono' : 'CNPJ'} required error={errors.titularDoc} fieldRef={el => { fieldRefs.current['titularDoc'] = el }}>
+                                <Input value={data.titularDoc} onChange={v => set('titularDoc', data.jetTitular === 'pf' ? v : v.replace(/\D/g, '').slice(0, 14))} placeholder={data.jetTitular === 'pf' ? '000.000.000-00' : 'Só números'} mask={data.jetTitular === 'pf' ? 'cpf' : undefined} error={!!errors.titularDoc} shakeNonce={shakeNonce} />
+                              </Field>
+                            </div>
+                          )}
+                        </Reveal>
+                      )}
+                    </AnimatePresence>
+
+                    <p style={{ ...labelStyle, color: 'var(--accent)', margin: '2.5rem 0 1.25rem', fontSize: '0.65rem' }}>— Jet ski</p>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+                      <Field label="Marca" required error={errors.marcaJet} fieldRef={el => { fieldRefs.current['marcaJet'] = el }}>
+                        <Input value={data.marcaJet} onChange={v => set('marcaJet', v)} placeholder="Ex: Sea-Doo, Yamaha, Kawasaki" error={!!errors.marcaJet} shakeNonce={shakeNonce} />
+                      </Field>
+                      <Field label="Modelo" required error={errors.modeloJet} fieldRef={el => { fieldRefs.current['modeloJet'] = el }}>
+                        <Input value={data.modeloJet} onChange={v => set('modeloJet', v)} placeholder="Ex: GTX 170" error={!!errors.modeloJet} shakeNonce={shakeNonce} />
+                      </Field>
+                      <Field label="Ano" required error={errors.anoJet} fieldRef={el => { fieldRefs.current['anoJet'] = el }}>
+                        <Input value={data.anoJet} onChange={v => set('anoJet', v)} placeholder="Ex: 2023" mask="ano" error={!!errors.anoJet} shakeNonce={shakeNonce} />
+                      </Field>
+                      <Field label="Número de inscrição na Marinha" required error={errors.inscricaoJet} fieldRef={el => { fieldRefs.current['inscricaoJet'] = el }}>
+                        <Input value={data.inscricaoJet} onChange={v => set('inscricaoJet', v)} placeholder="Está no documento do jet" error={!!errors.inscricaoJet} shakeNonce={shakeNonce} />
+                      </Field>
+                    </div>
+                    <div style={{ marginBottom: '1rem' }} ref={el => { fieldRefs.current['docJet'] = el }}>
+                      <FileInput label="Documento do jet ski" required value={data.docJet} onChange={f => set('docJet', f)} error={!!errors.docJet} />
+                      <ErrorText msg={errors.docJet} />
+                    </div>
+
+                    <p style={{ ...labelStyle, color: 'var(--accent)', margin: '2.5rem 0 1.25rem', fontSize: '0.65rem' }}>— Habilitação de motonauta (Arrais)</p>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
+                      <Field label="Número da habilitação" required error={errors.numeroArrais} fieldRef={el => { fieldRefs.current['numeroArrais'] = el }}>
+                        <Input value={data.numeroArrais} onChange={v => set('numeroArrais', v)} placeholder="Número da CHA" error={!!errors.numeroArrais} shakeNonce={shakeNonce} />
+                      </Field>
+                      <Field label="Validade" required error={errors.validadeArrais} fieldRef={el => { fieldRefs.current['validadeArrais'] = el }}>
+                        <Input type="date" value={data.validadeArrais} onChange={v => set('validadeArrais', v)} error={!!errors.validadeArrais} shakeNonce={shakeNonce} />
+                      </Field>
+                    </div>
+                    <div style={{ marginBottom: '1rem' }} ref={el => { fieldRefs.current['docArrais'] = el }}>
+                      <FileInput label="Habilitação de motonauta" required value={data.docArrais} onChange={f => set('docArrais', f)} error={!!errors.docArrais} />
+                      <ErrorText msg={errors.docArrais} />
+                    </div>
+                  </>
+                )}
+
                 {/* Caixa de confirmação — sempre visível, independente da resposta acima */}
                 <div style={{ marginTop: '1.5rem', marginBottom: '2.5rem' }} ref={el => { fieldRefs.current['confirmacao'] = el }}>
                   <ShakeWrap error={!!errors.confirmacao} shakeNonce={shakeNonce}>
-                    <div onClick={() => { set('confirmacao', !data.confirmacao); setErrors(p => ({ ...p, confirmacao: '' })) }} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.875rem', cursor: 'pointer', padding: '1.25rem', transition: 'all 0.2s', border: `1.5px solid ${data.confirmacao ? '#FF7B00' : errors.confirmacao ? '#ef4444' : 'var(--sg-line)'}`, background: data.confirmacao ? 'rgba(255,123,0,0.04)' : 'var(--sg-surface)' }}>
-                      <div style={{ width: '1.1rem', height: '1.1rem', flexShrink: 0, marginTop: '2px', border: `2px solid ${data.confirmacao ? '#FF7B00' : 'var(--sg-line)'}`, background: data.confirmacao ? '#FF7B00' : 'var(--sg-surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>
+                    <div onClick={() => { set('confirmacao', !data.confirmacao); setErrors(p => ({ ...p, confirmacao: '' })) }} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.875rem', cursor: 'pointer', padding: '1.25rem', transition: 'all 0.2s', border: `1.5px solid ${data.confirmacao ? 'var(--accent)' : errors.confirmacao ? '#ef4444' : 'var(--sg-line)'}`, background: data.confirmacao ? 'color-mix(in srgb, var(--accent) 4%, transparent)' : 'var(--sg-surface)' }}>
+                      <div style={{ width: '1.1rem', height: '1.1rem', flexShrink: 0, marginTop: '2px', border: `2px solid ${data.confirmacao ? 'var(--accent)' : 'var(--sg-line)'}`, background: data.confirmacao ? 'var(--accent)' : 'var(--sg-surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>
                         {data.confirmacao && <Check size={10} color="#fff" strokeWidth={3} />}
                       </div>
-                      <span style={{ fontSize: '0.875rem', color: 'var(--sg-t2)', lineHeight: 1.7, fontFamily: "'Inter', sans-serif" }}>Confirmo que as informações fornecidas são verdadeiras e que estou ciente das regras do evento.<span style={{ color: '#FF7B00' }}> *</span></span>
+                      <span style={{ fontSize: '0.875rem', color: 'var(--sg-t2)', lineHeight: 1.7, fontFamily: "'Inter', sans-serif" }}>Confirmo que as informações fornecidas são verdadeiras e que estou ciente das regras do evento.<span style={{ color: 'var(--accent)' }}> *</span></span>
                     </div>
                   </ShakeWrap>
                   <AnimatePresence>
@@ -1469,7 +1644,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <BtnVoltar onClick={prevStep} />
-                  <motion.button type="button" onClick={nextStep} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '1rem 2.5rem', background: '#FF7B00', color: 'var(--sg-surface)', border: 'none', cursor: 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, transition: 'background 0.2s' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#E06B00' }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#FF7B00' }}>
+                  <motion.button type="button" onClick={nextStep} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '1rem 2.5rem', background: 'var(--accent)', color: 'var(--sg-surface)', border: 'none', cursor: 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, transition: 'background 0.2s' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = 'var(--accent-d)' }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = 'var(--accent)' }}>
                     Próximo <ArrowRight size={15} />
                   </motion.button>
                 </div>
@@ -1480,7 +1655,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
               <motion.div key="step2" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}>
                 <div style={{ marginBottom: '2rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                    <p style={{ ...labelStyle, color: '#FF7B00', fontSize: '0.65rem', margin: 0 }}>— Dados Pessoais</p>
+                    <p style={{ ...labelStyle, color: 'var(--accent)', fontSize: '0.65rem', margin: 0 }}>— Dados Pessoais</p>
                     <button type="button" onClick={() => setStep(0)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--sg-t2)', fontFamily: "'Space Mono', monospace", fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, textDecoration: 'underline' }}>Editar</button>
                   </div>
                   <div style={{ border: '1px solid var(--sg-line)', padding: '1.25rem' }}>
@@ -1501,11 +1676,23 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
 
                 <div style={{ marginBottom: '2rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-                    <p style={{ ...labelStyle, color: '#FF7B00', fontSize: '0.65rem', margin: 0 }}>— Veículo</p>
+                    <p style={{ ...labelStyle, color: 'var(--accent)', fontSize: '0.65rem', margin: 0 }}>{isJet ? '— Jet e habilitação' : '— Veículo'}</p>
                     <button type="button" onClick={() => setStep(1)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--sg-t2)', fontFamily: "'Space Mono', monospace", fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, textDecoration: 'underline' }}>Editar</button>
                   </div>
                   <div style={{ border: '1px solid var(--sg-line)', padding: '1.25rem' }}>
-                    <RevisaoLinha label="Veículo próprio" value={data.temVeiculo === 'sim' ? 'Sim' : data.temVeiculo === 'nao' ? 'Não — locação' : ''} />
+                    {isJet && (
+                      <>
+                        <RevisaoLinha label="Jet em nome de" value={data.jetDono === 'proprio' ? 'Você' : data.titularNome} />
+                        {data.jetDono === 'terceiro' && <RevisaoLinha label={data.jetTitular === 'pf' ? 'CPF do dono' : 'CNPJ'} value={data.titularDoc} />}
+                        <RevisaoLinha label="Jet" value={[data.marcaJet, data.modeloJet, data.anoJet].filter(Boolean).join(' · ')} />
+                        <RevisaoLinha label="Inscrição" value={data.inscricaoJet} />
+                        <RevisaoLinha label="Doc. do jet" value={data.docJet?.name || ''} />
+                        <RevisaoLinha label="Habilitação" value={data.numeroArrais} />
+                        <RevisaoLinha label="Validade" value={data.validadeArrais.split('-').reverse().join('/')} />
+                        <RevisaoLinha label="Doc. da habilitação" value={data.docArrais?.name || ''} />
+                      </>
+                    )}
+                    {!isJet && <RevisaoLinha label="Veículo próprio" value={data.temVeiculo === 'sim' ? 'Sim' : data.temVeiculo === 'nao' ? 'Não — locação' : ''} />}
                     {(data.temVeiculo === 'sim' || data.temVeiculo === 'nao') && (
                       <>
                         <RevisaoLinha label="CNH" value={data.numeroCnh} />
@@ -1534,7 +1721,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                   </div>
                 </div>
 
-                <div style={{ padding: '1.25rem', background: 'rgba(255,123,0,0.06)', border: '1px solid rgba(255,123,0,0.2)', marginBottom: '2rem' }}>
+                <div style={{ padding: '1.25rem', background: 'color-mix(in srgb, var(--accent) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 20%, transparent)', marginBottom: '2rem' }}>
                   <p style={{ fontSize: '0.875rem', color: 'var(--sg-t2)', lineHeight: 1.7, fontFamily: "'Inter', sans-serif" }}>✅ Ao finalizar, nossa equipe entrará em contato com o <strong style={{ color: 'var(--sg-t1)' }}>valor final</strong> baseado no número de acompanhantes e com as instruções de pagamento.</p>
                 </div>
 
@@ -1548,7 +1735,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <BtnVoltar onClick={prevStep} />
-                  <motion.button type="button" onClick={handleEnviar} disabled={enviando} whileHover={enviando ? {} : { scale: 1.02 }} whileTap={enviando ? {} : { scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '1rem 2.5rem', background: enviando ? '#E06B00' : '#FF7B00', color: 'var(--sg-surface)', border: 'none', cursor: enviando ? 'default' : 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, opacity: enviando ? 0.8 : 1, transition: 'background 0.2s' }}>
+                  <motion.button type="button" onClick={handleEnviar} disabled={enviando} whileHover={enviando ? {} : { scale: 1.02 }} whileTap={enviando ? {} : { scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '1rem 2.5rem', background: enviando ? 'var(--accent-d)' : 'var(--accent)', color: 'var(--sg-surface)', border: 'none', cursor: enviando ? 'default' : 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, opacity: enviando ? 0.8 : 1, transition: 'background 0.2s' }}>
                     {enviando ? (
                       <><div style={{ width: '14px', height: '14px', border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} /><style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>Enviando...</>
                     ) : <>Finalizar Inscrição <Check size={15} /></>}
@@ -1567,6 +1754,6 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
 export default function ExpeditionSignup() {
   const { slug = '' } = useParams()
   const destination = getDestination(slug)
-  if (!destination || destination.status !== 'proxima') return <NotFound />
+  if (!destination?.signup) return <NotFound />
   return <ExpedicaoForm key={destination.slug} destination={destination} />
 }

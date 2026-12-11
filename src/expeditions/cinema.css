@@ -6,6 +6,10 @@
   --cin-line: #ffffff1c;
   --cin-in: cubic-bezier(.23, 1, .32, 1);
   --cin-cut: cubic-bezier(.76, 0, .24, 1);
+  /* Cor de cada destino; a página define --accent e --accent2 no style. */
+  --accent: var(--color-brand);
+  --accent2: var(--color-brand);
+  --accent-d: color-mix(in srgb, var(--accent) 62%, #000);
   background: var(--cin-bg);
   color: var(--cin-t1);
   font-family: 'Inter', sans-serif;
@@ -43,15 +47,15 @@
   font-weight: 600;
   font-size: 16px;
   color: #160a02;
-  background: var(--color-brand);
+  background: var(--accent);
   padding: 17px 28px;
   border-radius: 12px;
   text-decoration: none;
-  box-shadow: 0 5px 0 var(--color-brand-d), 0 16px 34px -12px #ff7b0090;
+  box-shadow: 0 5px 0 var(--accent-d), 0 16px 34px -12px color-mix(in srgb, var(--accent) 56%, transparent);
   transition: transform .12s var(--cin-in), box-shadow .12s var(--cin-in);
 }
-.cinema-pop:hover { transform: translateY(-1px); box-shadow: 0 6px 0 var(--color-brand-d), 0 20px 40px -12px #ff7b00aa; }
-.cinema-pop:active { transform: translateY(5px); box-shadow: 0 0 0 var(--color-brand-d), 0 6px 14px -8px #ff7b0080; }
+.cinema-pop:hover { transform: translateY(-1px); box-shadow: 0 6px 0 var(--accent-d), 0 20px 40px -12px color-mix(in srgb, var(--accent) 66%, transparent); }
+.cinema-pop:active { transform: translateY(5px); box-shadow: 0 0 0 var(--accent-d), 0 6px 14px -8px color-mix(in srgb, var(--accent) 50%, transparent); }
 
 .cinema :focus-visible { outline: 2px solid var(--cin-t1); outline-offset: 4px; }
 

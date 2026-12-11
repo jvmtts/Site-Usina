@@ -4,7 +4,7 @@ const VERT = `#version 300 es
 in vec2 a; out vec2 v; void main(){ v=a*.5+.5; gl_Position=vec4(a,0.,1.); }`
 
 // Poeira aprovada no protótipo: névoa rente ao chão, 3 camadas de grãos, tremor de calor e o cursor empurrando.
-const FRAG = `#version 300 es
+const HEAD = `#version 300 es
 precision highp float;
 in vec2 v; out vec4 o;
 uniform sampler2D u_t0; uniform vec2 u_res, u_s0, u_mouse;
@@ -24,6 +24,9 @@ float snoise(vec2 v){ const vec4 C=vec4(.211324865405187,.366025403784439,-.5773
 float fbm(vec2 p){ float s=0., a=.5; for(int i=0;i<4;i++){ s+=a*snoise(p); p*=2.03; a*=.5; } return s; }
 float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float grain(vec2 c){ return hash(c+fract(u_time)*17.)-.5; }
+`
+
+const DUST = HEAD + `
 void main(){
   float asp=u_res.x/u_res.y; vec2 p=v*vec2(asp,1.); float t=u_time;
   float ground=smoothstep(.55,.0,v.y);
@@ -47,6 +50,30 @@ void main(){
   o=vec4(col,1.);
 }`
 
+// Angra: o mar da foto ondula de leve, a luz faz cáusticas e brilhos na água, e o cursor abre ondinhas.
+const WATER = HEAD + `
+void main(){
+  float asp=u_res.x/u_res.y; vec2 p=v*vec2(asp,1.); float t=u_time;
+  float sea=smoothstep(.62,.08,v.y);
+  vec2 m=u_mouse*vec2(asp,1.); vec2 dm=p-m; float d=length(dm);
+  float ring=sin(d*52.-t*5.)*exp(-d*6.)*u_hover;
+  vec2 w=vec2(snoise(p*vec2(2.5,9.)+vec2(t*.12,t*.32)), snoise(p*vec2(2.5,9.)+vec2(-t*.1,t*.28)+7.));
+  vec2 uv=cover(v,u_res,u_s0)+(w*.0032+normalize(dm+1e-5)*ring*.007)*sea;
+  vec3 col=texture(u_t0,uv).rgb;
+  vec2 q=p*vec2(4.,10.);
+  float c=1.-abs(snoise(q+vec2(t*.18,t*.42))+snoise(q*1.8-vec2(t*.26,t*.2))*.6);
+  c=pow(clamp(c,0.,1.),9.);
+  col+=vec3(.72,1.,.94)*c*.22*sea;
+  vec2 g=p*vec2(90.,160.); vec2 id=floor(g); float h=hash(id);
+  float tw=pow(.5+.5*sin(t*(2.+h*4.)+h*40.),14.);
+  float lum=dot(col,vec3(.3,.59,.11));
+  col+=step(.965,h)*tw*smoothstep(.35,.8,lum)*sea*.9;
+  col=mix(col,col*vec3(.93,1.03,1.06),.6);
+  col*=1.-.3*pow(length(v-.5)*1.25,2.);
+  col+=grain(gl_FragCoord.xy)*.035;
+  o=vec4(col,1.);
+}`
+
 function compile(gl: WebGL2RenderingContext, type: number, src: string) {
   const shader = gl.createShader(type)
   if (!shader) return null
@@ -56,7 +83,7 @@ function compile(gl: WebGL2RenderingContext, type: number, src: string) {
 }
 
 /** Canvas por cima da foto da abertura; a `<img>` embaixo fica como fallback. */
-export default function DustEffect({ src }: { src: string }) {
+export default function DustEffect({ src, kind = 'poeira' }: { src: string; kind?: 'poeira' | 'agua' }) {
   const boxRef = useRef<HTMLDivElement>(null)
   const [failed, setFailed] = useState(false)
   const [drawn, setDrawn] = useState(false)
@@ -70,7 +97,7 @@ export default function DustEffect({ src }: { src: string }) {
     box.append(cv)
     const gl = cv.getContext('webgl2', { antialias: false, alpha: false })
     const vs = gl && compile(gl, gl.VERTEX_SHADER, VERT)
-    const fs = gl && compile(gl, gl.FRAGMENT_SHADER, FRAG)
+    const fs = gl && compile(gl, gl.FRAGMENT_SHADER, kind === 'agua' ? WATER : DUST)
     const program = gl?.createProgram()
     if (!gl || !vs || !fs || !program) { cv.remove(); setFailed(true); return }
     gl.attachShader(program, vs)
@@ -154,7 +181,7 @@ export default function DustEffect({ src }: { src: string }) {
       gl.getExtension('WEBGL_lose_context')?.loseContext()
       cv.remove()
     }
-  }, [src])
+  }, [src, kind])
 
   if (failed) return null
   return <div ref={boxRef} className={`dest-dust${drawn ? ' is-on' : ''}`} aria-hidden="true" />

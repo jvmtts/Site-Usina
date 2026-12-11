@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import '../expeditions/cinema.css'
@@ -8,6 +8,7 @@ import { NEXT_EDITION_ID, signupPath } from '../config/routes'
 import { playCurtain, releaseOpen } from '../expeditions/openTransition'
 import { settleWithin } from '../expeditions/settleWithin'
 import NotFound from './NotFound'
+import WakeLine from '../expeditions/WakeLine'
 import Lightbox from '../components/LightBox'
 
 const DustEffect = lazy(() => import('../expeditions/DustEffect'))
@@ -46,8 +47,8 @@ function Opening({ destination }: { destination: Destination }) {
             fetchPriority="high"
             style={{ objectPosition: destination.coverPosition ?? 'center' }}
           />
-          {destination.effect === 'poeira' && (
-            <Suspense fallback={null}><DustEffect src={destination.cover} /></Suspense>
+          {destination.effect && (
+            <Suspense fallback={null}><DustEffect src={destination.cover} kind={destination.effect} /></Suspense>
           )}
         </motion.div>
         <div className="dest-open-shade" aria-hidden="true" />
@@ -92,7 +93,8 @@ function TimelineDay({ day, index, photo, onOpen }: {
 }
 
 /** Linha do tempo de cima para baixo: a linha desce com a rolagem e cada dia entra pelo seu lado. */
-function Timeline({ days, fallbackPhoto, heading, lead, onOpen }: {
+function Timeline({ days, fallbackPhoto, heading, lead, onOpen, line }: {
+  line?: 'esteira'
   days: ExpeditionDay[]
   fallbackPhoto: string
   heading: string
@@ -107,8 +109,9 @@ function Timeline({ days, fallbackPhoto, heading, lead, onOpen }: {
         <h2 className="cinema-display">{heading}</h2>
         <p className="dest-lead">{lead}</p>
       </div>
-      <div ref={wrap} className="dest-vt">
+      <div ref={wrap} className={`dest-vt${line ? ' has-wake' : ''}`}>
         <div className="dest-vt-line" aria-hidden="true"><motion.span style={{ scaleY: scrollYProgress }} /></div>
+        {line === 'esteira' && <WakeLine progress={scrollYProgress} />}
         <ol>
           {days.map((day, i) => (
             <TimelineDay key={day.label} day={day} index={i} photo={day.photos[0] ?? fallbackPhoto} onOpen={onOpen} />
@@ -199,7 +202,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
   return (
     <section className="dest-block" aria-label={heading}>
       {days.length ? (
-        <Timeline days={days} fallbackPhoto={cover} heading={heading} lead={description} onOpen={open} />
+        <Timeline days={days} fallbackPhoto={cover} heading={heading} lead={description} onOpen={open} line={destination.theme.line} />
       ) : (
         <div className="dest-story">
           <div>
@@ -230,7 +233,7 @@ function NextEditionBlock({ destination }: { destination: Destination }) {
         <p>{status === 'proxima' ? 'Primeira edição' : `Próxima edição de ${name}`}</p>
         <h2 id="dest-next-title" className={`cinema-display${provisional ? ' is-provisional' : ''}`}>{nextEdition.dateLabel}</h2>
         <div className="dest-next-actions">
-          {status === 'proxima' ? (
+          {destination.signup ? (
             <Link className="cinema-pop" to={signupPath(destination.slug)}>Quero me inscrever</Link>
           ) : (
             <a className="cinema-pop" href={nextEdition.signupUrl} target="_blank" rel="noopener noreferrer">Quero me inscrever</a>
@@ -258,7 +261,7 @@ export default function ExpeditionDestination() {
   }
 
   return (
-    <div className="cinema dest-page">
+    <div className={`cinema dest-page is-${destination.slug}`} style={{ '--accent': destination.theme.accent, '--accent2': destination.theme.accent2 } as CSSProperties}>
       <div className="cinema-grain" aria-hidden="true" />
       <button type="button" className="dest-back" onClick={goBack}>← Expedições</button>
       <Opening destination={destination} />

@@ -14,7 +14,8 @@ test('seis destinos na ordem cronológica, slugs únicos', () => {
 
 test('só a Serra Negra é próxima e só ela tem poeira', () => {
   assert.deepEqual(DESTINATIONS.filter(d => d.status === 'proxima').map(d => d.slug), ['serra-negra'])
-  assert.deepEqual(DESTINATIONS.filter(d => d.effect).map(d => d.slug), ['serra-negra'])
+  assert.deepEqual(DESTINATIONS.filter(d => d.effect).map(d => [d.slug, d.effect]), [['angra-paraty', 'agua'], ['serra-negra', 'poeira']])
+  assert.deepEqual(DESTINATIONS.filter(d => d.theme.line).map(d => [d.slug, d.theme.line]), [['angra-paraty', 'esteira']])
 })
 
 test('toda imagem referenciada existe em public/', () => {
@@ -80,6 +81,7 @@ test('só páginas de destino existentes contam como hero escuro', () => {
   assert.equal(isDestinationPath('/expedicoes'), false)
   assert.equal(isDestinationPath('/expedicoes/serra-negra/inscricao'), true)
   assert.equal(isDestinationPath('/expedicoes/capitolio/inscricao'), false)
+  assert.equal(isDestinationPath('/expedicoes/angra-paraty/inscricao'), true)
 })
 
 test('settleWithin solta no prazo mesmo se a promessa nunca termina', async () => {
@@ -91,6 +93,27 @@ test('settleWithin solta no prazo mesmo se a promessa nunca termina', async () =
 
 import { OPEN_SIGNUPS } from '../api/protocol.js'
 
-test('protocolo só aceita os destinos com inscrição aberta (status próxima)', () => {
-  assert.deepEqual(OPEN_SIGNUPS, DESTINATIONS.filter(d => d.status === 'proxima').map(d => d.slug))
+test('protocolo só aceita os destinos com formulário de inscrição', () => {
+  assert.deepEqual(OPEN_SIGNUPS, DESTINATIONS.filter(d => d.signup).map(d => d.slug))
+})
+
+test('cada destino tem sua cor; Angra e Serra Negra têm formulário com o Basin próprio', () => {
+  for (const d of DESTINATIONS) {
+    assert.match(d.theme.accent, /^#[0-9a-f]{6}$/i, d.slug)
+    assert.match(d.theme.accent2, /^#[0-9a-f]{6}$/i, d.slug)
+  }
+  assert.equal(new Set(DESTINATIONS.map(d => d.theme.accent)).size, DESTINATIONS.length)
+  assert.equal(getDestination('angra-paraty').signup.endpoint, 'https://usebasin.com/f/2566ad740c53')
+  assert.equal(getDestination('serra-negra').signup.endpoint, 'https://usebasin.com/f/52f4bd4c726f')
+  assert.equal(getDestination('capitolio').signup, undefined)
+})
+
+import { wakeX } from '../src/expeditions/wake.ts'
+
+test('rastro da Angra passa pelo centro de cada boia e alterna o lado entre elas', () => {
+  const l = { w: 400, h: 1000, cx: 200, amp: 40, stops: [200, 600] }
+  for (const y of [0, 200, 600, 1000]) assert.equal(Math.round(wakeX(l, y)), 200)
+  assert.equal(Math.round(wakeX(l, 100)), 240)
+  assert.equal(Math.round(wakeX(l, 400)), 160)
+  assert.equal(Math.round(wakeX(l, 800)), 240)
 })
