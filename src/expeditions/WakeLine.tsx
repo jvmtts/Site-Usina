@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, useTransform, type MotionValue } from 'framer-motion'
-import { tackX, wakeX, type Layout } from './wake'
+import { gpsX, tackX, wakeX, type Layout } from './wake'
 import UtvTop from './UtvTop'
 
-type Variant = 'mar' | 'canion' | 'nautica' | 'serra'
+type Variant = 'mar' | 'canion' | 'nautica' | 'serra' | 'trilha'
 
 /** Cânion: a trilha serpenteia um pouco mais, mas a sinuosidade some em cada marco do dia. */
 function lineX(l: Layout, y: number, variant: Variant): number {
   if (variant === 'nautica') return tackX(l, y)
+  if (variant === 'trilha') return gpsX(l, y)
   const x = wakeX(l, y)
   if (variant !== 'canion' || !l.amp) return x
   const near = Math.abs(x - l.cx) / l.amp
@@ -25,6 +26,7 @@ function wakePath(l: Layout, variant: Variant, dx = 0): string {
  * Angra (mar): rastro de espuma do jet entre boias. Capitólio (cânion): trilha de curvas de nível.
  * São Sebastião (náutica): rota de veleiro bordejando, tracejada como numa carta.
  * Campos do Jordão (serra): um UTV visto de cima desce deixando as marcas de pneu.
+ * Monte Verde (trilha): rastro de GPS em pontinhos com a seta de navegação na frente.
  * Fica por cima da linha reta, que some via CSS.
  */
 export default function WakeLine({ progress, variant }: { progress: MotionValue<number>; variant: Variant }) {
@@ -71,7 +73,7 @@ export default function WakeLine({ progress, variant }: { progress: MotionValue<
             <path d={wakePath(l, variant, -7)} className="dest-vt-wake-foam" />
             <path d={wakePath(l, variant, 7)} className="dest-vt-wake-foam is-late" />
           </>
-        ) : variant === 'nautica' ? null : variant === 'serra' ? (
+        ) : variant === 'nautica' || variant === 'trilha' ? null : variant === 'serra' ? (
           // Marcas das rodas do UTV: sulco escuro com os gomos do pneu por cima.
           [-wheel, wheel].map(dx => (
             <g key={dx}>
@@ -87,6 +89,8 @@ export default function WakeLine({ progress, variant }: { progress: MotionValue<
       </g>
       {variant === 'mar' && <motion.circle r="5" cx={headX} cy={reach} className="dest-vt-wake-head" />}
       {variant === 'serra' && <motion.g style={{ x: headX, y: reach, rotate: heading, scale: mobile ? .55 : 1 }}><UtvTop /></motion.g>}
+      {/* Seta de navegação do GPS apontando o rumo. */}
+      {variant === 'trilha' && <motion.g style={{ x: headX, y: reach, rotate: heading }}><path d="M0 12 L9 -8 L0 -3 L-9 -8 Z" className="dest-vt-wake-gps" /></motion.g>}
       {variant === 'canion' && <motion.g style={{ x: headX, y: reach }}><path d="M0 -8 L7 5 L-7 5 Z" className="dest-vt-wake-peak" /></motion.g>}
       {/* Agulha de bússola apontando o rumo, sempre para baixo. */}
       {variant === 'nautica' && <motion.g style={{ x: headX, y: reach }}><path d="M0 9 L5 -3 L0 -9 L-5 -3 Z" className="dest-vt-wake-needle" /></motion.g>}

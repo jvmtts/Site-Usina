@@ -430,3 +430,60 @@
 @media (prefers-reduced-motion: reduce) {
   .dest-dash, .mud-spray circle { animation: none; }
 }
+
+/* Monte Verde: rastro de GPS em pontinhos, seta de navegação e waypoints nos dias. */
+.is-trilha .dest-vt-wake-glow { stroke: color-mix(in srgb, var(--accent) 18%, transparent); stroke-width: 14; }
+.is-trilha .dest-vt-wake-core { stroke: var(--accent); stroke-width: 5; stroke-dasharray: .1 9; stroke-linecap: round; }
+.dest-vt-wake-gps { fill: var(--accent); stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; filter: drop-shadow(0 0 8px var(--accent)); }
+.has-wake.is-trilha .dest-vt-dot { border-radius: 3px; rotate: 45deg; box-shadow: inset 0 0 0 2px var(--accent2); }
+.has-wake.is-trilha .dest-vt-day.is-in .dest-vt-dot {
+  background: repeating-conic-gradient(#fff 0 25%, #111 0 50%) 0 0 / 8px 8px;
+  box-shadow: 0 0 0 3px var(--accent), 0 0 18px 2px color-mix(in srgb, var(--accent) 50%, transparent); animation: none; transform: scale(1);
+}
+.has-wake.is-trilha .dest-vt-dot::after { border-color: var(--accent); border-radius: 4px; }
+
+/* Monte Verde: lama acertando a lente na abertura. */
+.dest-lens-mud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; filter: drop-shadow(0 2px 3px #0008); }
+.lens-mud-core { stop-color: color-mix(in srgb, var(--accent2) 42%, #120a04); stop-opacity: .82; }
+.lens-mud-mid { stop-color: color-mix(in srgb, var(--accent2) 55%, #1a0f06); stop-opacity: .9; }
+.lens-mud-edge { stop-color: color-mix(in srgb, var(--accent2) 30%, #070402); stop-opacity: .95; }
+.lens-mud-shine { fill: #fff; opacity: .22; filter: blur(1.5px); }
+.lens-mud-drip { fill: color-mix(in srgb, var(--accent2) 40%, #0e0803); opacity: .85; transform-box: fill-box; transform-origin: top; animation: lens-drip 4s cubic-bezier(.5, 0, .8, .6) both; }
+.lens-mud-splat { transform-box: fill-box; transform-origin: center; animation: lens-hit .45s cubic-bezier(.2, 1.6, .4, 1) both; }
+@keyframes lens-hit { from { transform: scale(.1); opacity: 0; } 40% { opacity: 1; } }
+@keyframes lens-drip { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+
+/* Monte Verde: rolo de roadbook de rali com a janela de leitura no meio. */
+.roadbook-band { position: relative; display: flex; align-items: center; margin: 12vh calc(-1 * clamp(20px, 5vw, 72px)) 0; padding: 0 clamp(8px, 3vw, 40px); rotate: -1.5deg; }
+.roadbook-roller { flex: none; width: 26px; height: 236px; border-radius: 13px; z-index: 1;
+  background: linear-gradient(90deg, #111, #3a3a3a 40%, #1a1a1a 70%, #050505); box-shadow: 0 10px 24px #000a; }
+.roadbook-roller::after { content: ""; position: absolute; inset: 10px 9px; border-radius: 6px; background: var(--accent); opacity: .6; }
+.roadbook-roller { position: relative; }
+.roadbook-paper { position: relative; flex: 1; height: 210px; overflow: hidden; background: #ece6d8; color: #16130f;
+  box-shadow: inset 0 0 0 1px #0002, inset 0 18px 22px -16px #0006, inset 0 -18px 22px -16px #0006;
+  background-image: linear-gradient(#ece6d8, #e2dacb); }
+.roadbook-strip { display: flex; height: 100%; margin: 0; padding: 0; list-style: none; will-change: transform; }
+.roadbook-strip li { flex: none; width: 220px; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; padding: 14px 16px; border-right: 1.5px solid #16130f; }
+.roadbook-km { justify-self: stretch; display: flex; justify-content: space-between; align-items: baseline; font: 400 34px/1 'Bebas Neue', sans-serif; border-bottom: 1.5px solid #16130f; padding-bottom: 4px; }
+.roadbook-km small { font: 700 11px 'Inter', sans-serif; color: #16130f99; }
+.roadbook-tulip { width: 92px; height: 92px; }
+.roadbook-tulip-route { fill: none; stroke: #16130f; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.roadbook-tulip-other { stroke: #16130f66; stroke-width: 3.5; stroke-linecap: round; }
+.roadbook-tulip-start { fill: #16130f; }
+.roadbook-note { display: flex; align-items: center; gap: 6px; font: 700 13px 'Inter', sans-serif; text-transform: uppercase; letter-spacing: .04em; }
+.roadbook-note b { background: #d6331f; color: #fff; padding: 1px 6px; border-radius: 3px; font-size: 12px; letter-spacing: .1em; }
+.roadbook-flag { width: 16px; height: 12px; background: repeating-conic-gradient(#16130f 0 25%, #fff 0 50%) 0 0 / 8px 6px; border: 1px solid #16130f; }
+.roadbook-window { position: absolute; top: 0; bottom: 0; left: 50%; width: 236px; translate: -50% 0; pointer-events: none;
+  border: 3px solid var(--accent); box-shadow: 0 0 0 100vmax #0b120738, 0 0 24px color-mix(in srgb, var(--accent) 60%, transparent), inset 0 0 18px color-mix(in srgb, var(--accent) 40%, transparent); }
+
+@media (max-width: 760px) {
+  .roadbook-roller { width: 16px; height: 196px; }
+  .roadbook-paper { height: 176px; }
+  .roadbook-strip li { width: 170px; padding: 10px 12px; }
+  .roadbook-tulip { width: 70px; height: 70px; }
+  .roadbook-km { font-size: 28px; }
+  .roadbook-window { width: 184px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lens-mud-splat, .lens-mud-drip { animation: none; }
+}

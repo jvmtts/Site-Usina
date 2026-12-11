@@ -24,7 +24,7 @@ export interface Destination {
   effect?: 'poeira' | 'agua'
   /** Cor de destaque e cor de apoio da página; o fundo escuro é o mesmo em todas. */
   /** signature: o detalhe só daquele destino (linha do tempo, faixa entre seções, abertura). */
-  theme: { accent: string; accent2: string; signature?: 'mar' | 'canion' | 'nautica' | 'serra' }
+  theme: { accent: string; accent2: string; signature?: 'mar' | 'canion' | 'nautica' | 'serra' | 'trilha' }
   /** Formulário próprio; sem ele, o botão de inscrição abre o WhatsApp. */
   signup?: { endpoint: string }
 }
@@ -106,7 +106,7 @@ export const DESTINATIONS: Destination[] = [
     cover: '/images/monte-verde-realizada.webp', card: { src: '/images/monte-verde-realizada.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '3 dias' }, { label: 'Onde', value: 'Minas Gerais' }],
     days: days([], 3), gallery: [], nextEdition: nextEdition('Monte Verde'),
-    theme: { accent: '#7dbb5f', accent2: '#9a6a40' },
+    theme: { accent: '#7dbb5f', accent2: '#9a6a40', signature: 'trilha' },
   },
   {
     slug: 'serra-negra', ord: '6ª', name: 'Serra Negra', titleLines: ['Serra Negra'],

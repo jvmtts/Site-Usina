@@ -16,6 +16,8 @@ import ChartGrid from '../expeditions/ChartGrid'
 import ChartBand from '../expeditions/ChartBand'
 import DashGauges from '../expeditions/DashGauges'
 import MudBand from '../expeditions/MudBand'
+import LensMud from '../expeditions/LensMud'
+import RoadbookBand from '../expeditions/RoadbookBand'
 import Lightbox from '../components/LightBox'
 
 const DustEffect = lazy(() => import('../expeditions/DustEffect'))
@@ -62,6 +64,7 @@ function Opening({ destination }: { destination: Destination }) {
         {destination.theme.signature === 'nautica' && <ChartGrid />}
         <div className="dest-open-shade" aria-hidden="true" />
         {destination.theme.signature === 'serra' && <DashGauges progress={scrollYProgress} />}
+        {destination.theme.signature === 'trilha' && <LensMud />}
         <motion.div className="dest-open-dark" aria-hidden="true" style={reduceMotion ? undefined : { opacity: dark }} />
         <motion.div className="dest-open-credit" style={reduceMotion ? undefined : { y: creditY, opacity: creditOpacity }}>
           <h1 id="dest-title" className="cinema-display">
@@ -228,6 +231,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
       {destination.theme.signature === 'canion' && <CanyonBand />}
       {destination.theme.signature === 'nautica' && <ChartBand />}
       {destination.theme.signature === 'serra' && <MudBand />}
+      {destination.theme.signature === 'trilha' && <RoadbookBand />}
       {status === 'realizada' ? <Gallery photos={gallery} onOpen={open} /> : <Carousel photos={gallery} onOpen={open} />}
       <Lightbox
         images={(viewer?.photos ?? []).map(src => ({ src, alt: '' }))}

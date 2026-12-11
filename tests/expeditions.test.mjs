@@ -15,7 +15,7 @@ test('seis destinos na ordem cronológica, slugs únicos', () => {
 test('só a Serra Negra é próxima e só ela tem poeira', () => {
   assert.deepEqual(DESTINATIONS.filter(d => d.status === 'proxima').map(d => d.slug), ['serra-negra'])
   assert.deepEqual(DESTINATIONS.filter(d => d.effect).map(d => [d.slug, d.effect]), [['angra-paraty', 'agua'], ['serra-negra', 'poeira']])
-  assert.deepEqual(DESTINATIONS.filter(d => d.theme.signature).map(d => [d.slug, d.theme.signature]), [['angra-paraty', 'mar'], ['capitolio', 'canion'], ['sao-sebastiao-ilhabela', 'nautica'], ['campos-do-jordao', 'serra']])
+  assert.deepEqual(DESTINATIONS.filter(d => d.theme.signature).map(d => [d.slug, d.theme.signature]), [['angra-paraty', 'mar'], ['capitolio', 'canion'], ['sao-sebastiao-ilhabela', 'nautica'], ['campos-do-jordao', 'serra'], ['monte-verde', 'trilha']])
 })
 
 test('toda imagem referenciada existe em public/', () => {
@@ -111,7 +111,7 @@ test('cada destino tem sua cor; Angra e Serra Negra têm formulário com o Basin
   assert.equal(getDestination('monte-verde').signup, undefined)
 })
 
-import { wakeX, tackX } from '../src/expeditions/wake.ts'
+import { wakeX, tackX, gpsX } from '../src/expeditions/wake.ts'
 
 test('rastro da Angra passa pelo centro de cada boia e alterna o lado entre elas', () => {
   const l = { w: 400, h: 1000, cx: 200, amp: 40, stops: [200, 600] }
@@ -127,4 +127,12 @@ test('rota de veleiro em zigue-zague passa por cada ponto e bordeja no meio', ()
   assert.equal(Math.round(tackX(l, 100)), 240)
   assert.equal(Math.round(tackX(l, 50)), 220)
   assert.equal(Math.round(tackX(l, 400)), 160)
+})
+
+test('rastro de GPS treme em volta da trilha mas passa por cada ponto do dia', () => {
+  const l = { w: 400, h: 1000, cx: 200, amp: 40, stops: [200, 600] }
+  for (const y of [0, 200, 600, 1000]) assert.equal(Math.round(gpsX(l, y)), 200)
+  const off = [50, 120, 300, 450, 800].map(y => Math.abs(gpsX(l, y) - wakeX(l, y)))
+  assert.ok(off.some(d => d > 1), 'treme')
+  assert.ok(off.every(d => d <= 6), 'sem sair da trilha')
 })
