@@ -9,6 +9,7 @@ import { playCurtain, releaseOpen } from '../expeditions/openTransition'
 import { settleWithin } from '../expeditions/settleWithin'
 import NotFound from './NotFound'
 import WakeLine from '../expeditions/WakeLine'
+import SeaBand from '../expeditions/SeaBand'
 import Lightbox from '../components/LightBox'
 
 const DustEffect = lazy(() => import('../expeditions/DustEffect'))
@@ -55,7 +56,9 @@ function Opening({ destination }: { destination: Destination }) {
         <motion.div className="dest-open-dark" aria-hidden="true" style={reduceMotion ? undefined : { opacity: dark }} />
         <motion.div className="dest-open-credit" style={reduceMotion ? undefined : { y: creditY, opacity: creditOpacity }}>
           <h1 id="dest-title" className="cinema-display">
-            {destination.titleLines.map(line => <span className="dest-line" key={line}><i>{line}</i></span>)}
+            {destination.titleLines.map(line => (
+              <span className="dest-line" key={line}><i>{line.split('×').map((part, i) => i ? <span key={i}><b className="dest-x">×</b>{part}</span> : part)}</i></span>
+            ))}
           </h1>
           <dl className="dest-facts">
             {destination.facts.map(f => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
@@ -212,6 +215,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
           </div>
         </div>
       )}
+      {destination.theme.line === 'esteira' && <SeaBand />}
       {status === 'realizada' ? <Gallery photos={gallery} onOpen={open} /> : <Carousel photos={gallery} onOpen={open} />}
       <Lightbox
         images={(viewer?.photos ?? []).map(src => ({ src, alt: '' }))}
