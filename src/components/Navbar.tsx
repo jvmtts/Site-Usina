@@ -145,7 +145,8 @@ export default function Navbar({ revealed = true }: NavbarProps) {
   const reduceMotion = useReducedMotion()
   const isHero =
     location.pathname === '/' ||
-    location.pathname === '/expedicoes'
+    location.pathname === '/expedicoes' ||
+    location.pathname.startsWith('/expedicoes/')
   // The open menu is dark, so the header switches to its light-on-dark look over it.
   const transparent = (isHero && !scrolled) || open
   const isLinkActive = (path: string) =>

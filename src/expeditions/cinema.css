@@ -1,0 +1,61 @@
+/* Base comum das páginas de expedição: fundo, granulação, tipografia de display e botão pop. */
+.cinema {
+  --cin-bg: #050505;
+  --cin-t1: #f3efe8;
+  --cin-t2: #9d978e;
+  --cin-line: #ffffff1c;
+  --cin-in: cubic-bezier(.23, 1, .32, 1);
+  --cin-cut: cubic-bezier(.76, 0, .24, 1);
+  background: var(--cin-bg);
+  color: var(--cin-t1);
+  font-family: 'Inter', sans-serif;
+  overflow-x: clip;
+}
+
+.cinema-grain {
+  position: fixed;
+  inset: -50%;
+  pointer-events: none;
+  z-index: 60;
+  opacity: .065;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  animation: cinema-grain 1s steps(6) infinite;
+}
+
+@keyframes cinema-grain {
+  0% { transform: translate(0, 0) }
+  33% { transform: translate(-3%, 2%) }
+  66% { transform: translate(2%, -3%) }
+  100% { transform: translate(0, 0) }
+}
+
+.cinema-display {
+  font-family: 'Bebas Neue', sans-serif;
+  font-weight: 400;
+  line-height: .86;
+  letter-spacing: .005em;
+}
+
+.cinema-pop {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 16px;
+  color: #160a02;
+  background: var(--color-brand);
+  padding: 17px 28px;
+  border-radius: 12px;
+  text-decoration: none;
+  box-shadow: 0 5px 0 var(--color-brand-d), 0 16px 34px -12px #ff7b0090;
+  transition: transform .12s var(--cin-in), box-shadow .12s var(--cin-in);
+}
+.cinema-pop:hover { transform: translateY(-1px); box-shadow: 0 6px 0 var(--color-brand-d), 0 20px 40px -12px #ff7b00aa; }
+.cinema-pop:active { transform: translateY(5px); box-shadow: 0 0 0 var(--color-brand-d), 0 6px 14px -8px #ff7b0080; }
+
+.cinema :focus-visible { outline: 2px solid var(--cin-t1); outline-offset: 4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cinema-grain { animation: none; }
+  .cinema *, .cinema *::before, .cinema *::after { transition-duration: .01ms !important; }
+}

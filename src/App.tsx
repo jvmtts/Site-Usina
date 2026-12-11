@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useState } from 'react'
 import {
   BrowserRouter as Router,
-  Link,
   Navigate,
   Route,
   Routes,
@@ -15,6 +14,7 @@ import { CatalogProvider } from './catalog/CatalogProvider'
 import { ShopProvider } from './shop/ShopProvider'
 import RouteSweep, { ROUTE_SWEEP_LOGO } from './components/RouteSweep'
 import Home from './pages/Home'
+import NotFound from './pages/NotFound'
 import { EXPEDITION_PATH, LEGACY_REDIRECTS } from './config/routes'
 import { scrollToSection } from './utils/scrollToSection'
 
@@ -22,7 +22,7 @@ const pageImports = {
   '/expedicoes': () => import('./pages/Expeditions'),
   '/catalogo': () => import('./pages/Catalog'),
   '/contato': () => import('./pages/Contact'),
-  [EXPEDITION_PATH]: () => import('./pages/UpcomingExpedition'),
+  [EXPEDITION_PATH]: () => import('./pages/ExpeditionDestination'),
 }
 
 const Expeditions = lazy(pageImports['/expedicoes'])
@@ -31,7 +31,7 @@ const Contact = lazy(pageImports['/contato'])
 const AccountPage = lazy(() => import('./shop/AccountPage'))
 const CartPage = lazy(() => import('./shop/CartPage'))
 const Legal = lazy(() => import('./pages/Legal'))
-const UpcomingExpedition = lazy(pageImports[EXPEDITION_PATH])
+const ExpeditionDestination = lazy(pageImports[EXPEDITION_PATH])
 const MAIN_ROUTES = new Set(['/', '/expedicoes', '/catalogo', '/contato', EXPEDITION_PATH])
 
 type RoutePhase = 'idle' | 'covering' | 'revealing'
@@ -109,19 +109,6 @@ function RouteLoading() {
   )
 }
 
-function NotFound() {
-  return (
-    <section className="route-not-found" aria-labelledby="not-found-title">
-      <div className="wrap">
-        <span className="eyebrow">Erro 404</span>
-        <h1 id="not-found-title" className="display">Este caminho não existe.</h1>
-        <p>O endereço pode ter mudado ou a página não está mais disponível.</p>
-        <Link to="/" className="btn-dark">Voltar para a Home</Link>
-      </div>
-    </section>
-  )
-}
-
 interface AnimatedRoutesProps {
   location: Location
   insideSweep: boolean
@@ -163,10 +150,10 @@ function AnimatedRoutes({
             )}
           />
           <Route path="/expedicoes" element={<Expeditions />} />
-          <Route path={EXPEDITION_PATH} element={<UpcomingExpedition />} />
           {Object.entries(LEGACY_REDIRECTS).map(([from, to]) => (
             <Route key={from} path={from} element={<Navigate to={to} replace />} />
           ))}
+          <Route path="/expedicoes/:slug" element={<ExpeditionDestination />} />
           <Route path="/catalogo/*" element={<Catalog />} />
           <Route path="/conta/*" element={<AccountPage />} />
           <Route path="/carrinho" element={<CartPage />} />
