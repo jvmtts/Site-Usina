@@ -1,6 +1,6 @@
 import { useRef } from 'react'
 import { motion, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from 'framer-motion'
-import { contour } from './TopoLines'
+import { contour } from './topo'
 
 const PEAKS = [
   { cx: 150, cy: 40, rings: 6 }, { cx: 470, cy: 250, rings: 7 }, { cx: 820, cy: 20, rings: 6 },
