@@ -6,6 +6,7 @@ import './ExpeditionDestination.css'
 import { getDestination, PROVISIONAL, type Destination, type ExpeditionDay } from '../config/expeditions'
 import { NEXT_EDITION_ID } from '../config/routes'
 import { playCurtain, releaseOpen } from '../expeditions/openTransition'
+import { settleWithin } from '../expeditions/settleWithin'
 import NotFound from './NotFound'
 
 const DustEffect = lazy(() => import('../expeditions/DustEffect'))
@@ -27,7 +28,8 @@ function Opening({ destination }: { destination: Destination }) {
     if (!img) return
     let alive = true
     const show = () => { if (alive) { setReady(true); releaseOpen() } }
-    img.decode().then(show, show)
+    // Prazo: com a foto travada na rede, o título aparece mesmo assim.
+    settleWithin(img.decode(), 1500).then(show)
     return () => { alive = false }
   }, [destination.cover])
 

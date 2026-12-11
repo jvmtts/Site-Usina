@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, Menu, X } from 'lucide-react'
 import { upcomingExpedition } from '../config/upcomingExpedition'
+import { isDestinationPath } from '../config/expeditions'
 import HeaderActions from '../shop/HeaderActions'
 
 const links = [
@@ -146,7 +147,7 @@ export default function Navbar({ revealed = true }: NavbarProps) {
   const isHero =
     location.pathname === '/' ||
     location.pathname === '/expedicoes' ||
-    location.pathname.startsWith('/expedicoes/')
+    isDestinationPath(location.pathname)
   // The open menu is dark, so the header switches to its light-on-dark look over it.
   const transparent = (isHero && !scrolled) || open
   const isLinkActive = (path: string) =>

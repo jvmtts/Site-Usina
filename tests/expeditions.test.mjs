@@ -61,3 +61,19 @@ test('bandInset recorta a faixa da linha', () => {
   assert.equal(bandInset({ top: -40, bottom: 60 }, 800), 'inset(0px 0px 740px 0px)')
   assert.equal(HIDDEN_BAND, 'inset(50% 0px 50% 0px)')
 })
+
+import { isDestinationPath } from '../src/config/expeditions.ts'
+import { settleWithin } from '../src/expeditions/settleWithin.ts'
+
+test('só páginas de destino existentes contam como hero escuro', () => {
+  assert.equal(isDestinationPath('/expedicoes/capitolio'), true)
+  assert.equal(isDestinationPath('/expedicoes/xyz'), false)
+  assert.equal(isDestinationPath('/expedicoes'), false)
+})
+
+test('settleWithin solta no prazo mesmo se a promessa nunca termina', async () => {
+  const t0 = Date.now()
+  await settleWithin(new Promise(() => {}), 50)
+  assert.ok(Date.now() - t0 < 500)
+  await settleWithin(Promise.reject(new Error('x')), 5000)
+})

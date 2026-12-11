@@ -1,4 +1,6 @@
 // Camadas fixas fora da árvore do React: sobrevivem à troca de rota entre o índice e o destino.
+import { settleWithin } from './settleWithin'
+
 const CUT = 'cubic-bezier(.76,0,.24,1)'
 const FULL = 'inset(0px 0px 0px 0px)'
 const SAFETY_MS = 1500
@@ -36,7 +38,7 @@ export async function playOpen(from: string, src: string, position?: string): Pr
   el.append(img)
   layer = el
   // Não deixa o clique sem resposta se a foto demorar: abre com o que já tiver carregado.
-  await Promise.race([img.decode().catch(() => undefined), new Promise(r => setTimeout(r, 400))])
+  await settleWithin(img.decode(), 400)
   const timing = { duration: 1000, easing: CUT, fill: 'forwards' as const }
   img.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], timing)
   await el.animate([{ clipPath: from }, { clipPath: FULL }], timing).finished.catch(() => undefined)
