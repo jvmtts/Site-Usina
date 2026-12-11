@@ -53,3 +53,11 @@ test('URLs antigas apontam para as páginas novas', () => {
   assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026/inscricao'], `${expeditionPath('campos-do-jordao')}#proxima-edicao`)
   assert.equal(REGISTRATION_TARGET, '/expedicoes/serra-negra#proxima-edicao')
 })
+
+import { bandInset, HIDDEN_BAND } from '../src/expeditions/reelBand.ts'
+
+test('bandInset recorta a faixa da linha', () => {
+  assert.equal(bandInset({ top: 200, bottom: 320 }, 800), 'inset(200px 0px 480px 0px)')
+  assert.equal(bandInset({ top: -40, bottom: 60 }, 800), 'inset(0px 0px 740px 0px)')
+  assert.equal(HIDDEN_BAND, 'inset(50% 0px 50% 0px)')
+})
