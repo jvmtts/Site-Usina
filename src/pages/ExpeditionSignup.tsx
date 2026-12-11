@@ -1,17 +1,19 @@
 import { useState, useRef, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ArrowLeft, ArrowRight, Plus, Minus, Trash2, Check,
-  User, ChevronDown, Upload, X, AlertCircle
+  ChevronDown, Upload, X, AlertCircle
 } from 'lucide-react'
 
-import { EXPEDITION_PATH, REGISTRATION_SECTION_ID } from '../config/routes'
-import './ExpedicaoFlow.css'
+import { expeditionPath, REGISTRATION_SECTION_ID } from '../config/routes'
+import { getDestination, type Destination, type ExpeditionMode } from '../config/expeditions'
+import NotFound from './NotFound'
+import '../expeditions/cinema.css'
+import './ExpeditionSignup.css'
 
-const FORM_HERO_IMAGE = '/images/Formulario/MonteVerde.png'
 const BASIN_ENDPOINT = 'https://usebasin.com/f/52f4bd4c726f'
-const PROTOCOL_REQUEST_KEY = 'usina:monte-verde-2026:protocolo:solicitacao'
+const protocolRequestKey = (slug: string) => `usina:${slug}:protocolo:solicitacao`
 const SUBMISSION_TIMEOUT_MS = 180_000
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -160,11 +162,11 @@ const isValidNomeCompleto = (nome: string) => /^[A-Za-zÀ-ÖØ-öø-ÿ]+(\s[A-Za
 const inputStyle: React.CSSProperties = {
   width: '100%',
   padding: '0.875rem 1rem',
-  border: '1.5px solid #DEDEDE',
-  background: '#fff',
+  border: '1.5px solid var(--sg-line)',
+  background: 'var(--sg-surface)',
   fontFamily: "'Inter', sans-serif",
   fontSize: '0.9rem',
-  color: '#0A0A0A',
+  color: 'var(--sg-t1)',
   outline: 'none',
   transition: 'border-color 0.2s, box-shadow 0.2s',
   borderRadius: 0,
@@ -176,7 +178,7 @@ const labelStyle: React.CSSProperties = {
   fontWeight: 700,
   letterSpacing: '0.15em',
   textTransform: 'uppercase' as const,
-  color: '#777',
+  color: 'var(--sg-t2)',
   display: 'block',
   marginBottom: '0.5rem',
 }
@@ -192,21 +194,6 @@ const errorTextStyle: React.CSSProperties = {
 }
 
 const requiredStar = <span style={{ color: '#FF7B00' }}>*</span>
-
-/* ── Ícone customizado: UTV / Quadriciclo ───────────────────────── */
-function UtvIcon({ size = 14 }: { size?: number }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="5.5" cy="17.5" r="2.5" />
-      <circle cx="18.5" cy="17.5" r="2.5" />
-      <path d="M5.5 17.5h3.2l1.6-4.5h3.4l1.6 4.5h3.2" />
-      <path d="M9.3 8.5h5.4l1 4.5" />
-      <path d="M9.3 8.5l-1 4.5" />
-      <path d="M7 6.7h3" />
-      <path d="M14 6.7h3" />
-    </svg>
-  )
-}
 
 /* ── Shake wrapper (usado por Input/Select para indicar erro) ─────── */
 function ShakeWrap({ error, shakeNonce, children }: { error?: boolean; shakeNonce?: number; children: React.ReactNode }) {
@@ -297,7 +284,7 @@ function Input({ value, onChange, placeholder = '', type = 'text', mask, icon, e
     onChange(rawValue)
   }
 
-  const borderColor = error ? '#ef4444' : focused ? '#FF7B00' : '#DEDEDE'
+  const borderColor = error ? '#ef4444' : focused ? '#FF7B00' : 'var(--sg-line)'
   const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : focused ? '0 0 0 3px rgba(255,123,0,0.08)' : 'none'
 
   return (
@@ -341,7 +328,7 @@ function Select({ value, onChange, options, placeholder = 'Selecione', error, sh
     return () => document.removeEventListener('mousedown', handleOutsideClick)
   }, [])
 
-  const borderColor = error ? '#ef4444' : (focused || isOpen) ? '#FF7B00' : '#DEDEDE'
+  const borderColor = error ? '#ef4444' : (focused || isOpen) ? '#FF7B00' : 'var(--sg-line)'
   const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : (focused || isOpen) ? '0 0 0 3px rgba(255,123,0,0.08)' : 'none'
 
   return (
@@ -354,13 +341,13 @@ function Select({ value, onChange, options, placeholder = 'Selecione', error, sh
           style={{
             ...inputStyle, cursor: 'pointer',
             borderColor, boxShadow,
-            color: value ? '#0A0A0A' : '#999',
+            color: value ? 'var(--sg-t1)' : 'var(--sg-t2)',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between', userSelect: 'none'
           }}
         >
           <span>{value || placeholder}</span>
           <motion.div animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.2 }} style={{ display: 'flex', alignItems: 'center' }}>
-            <ChevronDown size={14} style={{ color: '#999' }} />
+            <ChevronDown size={14} style={{ color: 'var(--sg-t2)' }} />
           </motion.div>
         </div>
 
@@ -370,19 +357,19 @@ function Select({ value, onChange, options, placeholder = 'Selecione', error, sh
               initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -4 }}
               transition={{ duration: 0.15, ease: 'easeOut' }}
               style={{
-                position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 100, background: '#fff',
+                position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 100, background: 'var(--sg-surface)',
                 border: '1.5px solid #FF7B00', borderTop: 'none', margin: 0, padding: 0, listStyle: 'none',
-                maxHeight: '210px', overflowY: 'auto', boxShadow: '0 4px 12px rgba(0,0,0,0.05)',
+                maxHeight: '210px', overflowY: 'auto', boxShadow: '0 4px 12px var(--sg-line)',
               }}
             >
               {options.map(o => (
                 <li key={o} onClick={() => { onChange(o); setIsOpen(false); setFocused(false) }}
                   style={{
                     padding: '0.85rem 1rem', fontSize: '0.85rem', fontFamily: "'Inter', sans-serif",
-                    color: '#0A0A0A', cursor: 'pointer', transition: 'background 0.15s, color 0.15s',
+                    color: 'var(--sg-t1)', cursor: 'pointer', transition: 'background 0.15s, color 0.15s',
                   }}
                   onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,123,0,0.06)'; e.currentTarget.style.color = '#FF7B00' }}
-                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#0A0A0A' }}
+                  onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--sg-t1)' }}
                 >
                   {o}
                 </li>
@@ -413,7 +400,7 @@ function CountrySelect({ value, onChange, error, shakeNonce }: { value: string, 
 
   const filtered = paises.filter(p => p.nome.toLowerCase().includes(search.toLowerCase()))
   const currentCountry = paises.find(p => p.nome === value)
-  const borderColor = error ? '#ef4444' : isOpen ? '#FF7B00' : '#DEDEDE'
+  const borderColor = error ? '#ef4444' : isOpen ? '#FF7B00' : 'var(--sg-line)'
   const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : isOpen ? '0 0 0 3px rgba(255,123,0,0.08)' : 'none'
 
   return (
@@ -433,9 +420,9 @@ function CountrySelect({ value, onChange, error, shakeNonce }: { value: string, 
           ) : (
             <span style={{ fontSize: '1.1rem', display: 'block', lineHeight: 1 }}>🌎</span>
           )}
-          <span style={{ flex: 1, color: value ? '#0A0A0A' : '#999' }}>{value || 'Selecione...'}</span>
+          <span style={{ flex: 1, color: value ? 'var(--sg-t1)' : 'var(--sg-t2)' }}>{value || 'Selecione...'}</span>
           <motion.div animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.2 }} style={{ display: 'flex', alignItems: 'center' }}>
-            <ChevronDown size={14} style={{ color: '#999', pointerEvents: 'none' }} />
+            <ChevronDown size={14} style={{ color: 'var(--sg-t2)', pointerEvents: 'none' }} />
           </motion.div>
         </div>
 
@@ -447,11 +434,11 @@ function CountrySelect({ value, onChange, error, shakeNonce }: { value: string, 
               transition={{ duration: 0.15, ease: 'easeOut' }}
               style={{
                 position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 100,
-                background: '#fff', border: '1.5px solid #FF7B00', borderTop: 'none',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column'
+                background: 'var(--sg-surface)', border: '1.5px solid #FF7B00', borderTop: 'none',
+                boxShadow: '0 4px 12px var(--sg-line)', display: 'flex', flexDirection: 'column'
               }}
             >
-              <div style={{ padding: '0.5rem', borderBottom: '1px solid #EBEBEB' }}>
+              <div style={{ padding: '0.5rem', borderBottom: '1px solid var(--sg-line)' }}>
                 <input
                   autoFocus
                   type="text"
@@ -460,7 +447,7 @@ function CountrySelect({ value, onChange, error, shakeNonce }: { value: string, 
                   onChange={e => setSearch(e.target.value)}
                   style={{
                     width: '100%', padding: '0.6rem 0.75rem',
-                    border: '1px solid #DEDEDE', background: '#FAFAFA',
+                    border: '1px solid var(--sg-line)', background: 'var(--sg-surface-2)',
                     outline: 'none', fontSize: '0.85rem', fontFamily: "'Inter', sans-serif"
                   }}
                 />
@@ -472,11 +459,11 @@ function CountrySelect({ value, onChange, error, shakeNonce }: { value: string, 
                     onClick={() => { onChange(p.nome); setIsOpen(false); setSearch('') }}
                     style={{
                       padding: '0.85rem 1rem', fontSize: '0.85rem', fontFamily: "'Inter', sans-serif",
-                      color: '#0A0A0A', cursor: 'pointer', transition: 'background 0.15s, color 0.15s',
+                      color: 'var(--sg-t1)', cursor: 'pointer', transition: 'background 0.15s, color 0.15s',
                       display: 'flex', alignItems: 'center', gap: '0.75rem'
                     }}
                     onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,123,0,0.06)'; e.currentTarget.style.color = '#FF7B00' }}
-                    onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#0A0A0A' }}
+                    onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--sg-t1)' }}
                   >
                     {p.code !== 'un' ? (
                       <img src={`https://flagcdn.com/w20/${p.code}.png`} alt={p.nome} style={{ width: '20px', borderRadius: '2px', display: 'block' }} />
@@ -484,7 +471,7 @@ function CountrySelect({ value, onChange, error, shakeNonce }: { value: string, 
                     {p.nome}
                   </li>
                 )) : (
-                  <li style={{ padding: '0.85rem 1rem', color: '#999', fontSize: '0.85rem', fontFamily: "'Inter', sans-serif" }}>
+                  <li style={{ padding: '0.85rem 1rem', color: 'var(--sg-t2)', fontSize: '0.85rem', fontFamily: "'Inter', sans-serif" }}>
                     Nenhum país encontrado
                   </li>
                 )}
@@ -514,10 +501,10 @@ function SeloEstado({ uf, regiao, size = 34 }: { uf: string; regiao: string; siz
     <span
       style={{
         width: size, height: size, flexShrink: 0, borderRadius: '6px',
-        background: CORES_REGIAO[regiao] ?? '#777',
+        background: CORES_REGIAO[regiao] ?? 'var(--sg-t2)',
         display: 'flex', alignItems: 'center', justifyContent: 'center',
         fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: size * 0.34,
-        color: '#fff', letterSpacing: '0.02em',
+        color: 'var(--sg-surface)', letterSpacing: '0.02em',
       }}
     >
       {uf}
@@ -547,7 +534,7 @@ function StateSelect({ value, onChange, error, shakeNonce }: { value: string; on
   const termo = search.trim().toLowerCase()
   const filtered = estados.filter(s => s.nome.toLowerCase().includes(termo) || s.uf.toLowerCase().includes(termo))
   const current = estados.find(s => s.uf === value)
-  const borderColor = error ? '#ef4444' : isOpen ? '#FF7B00' : '#DEDEDE'
+  const borderColor = error ? '#ef4444' : isOpen ? '#FF7B00' : 'var(--sg-line)'
   const boxShadow = error ? '0 0 0 3px rgba(239,68,68,0.08)' : isOpen ? '0 0 0 3px rgba(255,123,0,0.08)' : 'none'
 
   return (
@@ -565,17 +552,17 @@ function StateSelect({ value, onChange, error, shakeNonce }: { value: string; on
             <SeloEstado uf={current.uf} regiao={current.regiao} size={26} />
           ) : (
             <span style={{
-              width: 26, height: 26, flexShrink: 0, borderRadius: '6px', border: '1.5px dashed #DEDEDE',
-              display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#BBB', fontSize: '0.9rem',
+              width: 26, height: 26, flexShrink: 0, borderRadius: '6px', border: '1.5px dashed var(--sg-line)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--sg-t3)', fontSize: '0.9rem',
             }}>
               —
             </span>
           )}
-          <span style={{ flex: 1, color: value ? '#0A0A0A' : '#999' }}>
+          <span style={{ flex: 1, color: value ? 'var(--sg-t1)' : 'var(--sg-t2)' }}>
             {current ? `${current.nome} (${current.uf})` : 'Selecione o estado...'}
           </span>
           <motion.div animate={{ rotate: isOpen ? 180 : 0 }} transition={{ duration: 0.2 }} style={{ display: 'flex', alignItems: 'center' }}>
-            <ChevronDown size={14} style={{ color: '#999', pointerEvents: 'none' }} />
+            <ChevronDown size={14} style={{ color: 'var(--sg-t2)', pointerEvents: 'none' }} />
           </motion.div>
         </div>
 
@@ -586,11 +573,11 @@ function StateSelect({ value, onChange, error, shakeNonce }: { value: string; on
               transition={{ duration: 0.15, ease: 'easeOut' }}
               style={{
                 position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 100,
-                background: '#fff', border: '1.5px solid #FF7B00', borderTop: 'none',
-                boxShadow: '0 4px 12px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column'
+                background: 'var(--sg-surface)', border: '1.5px solid #FF7B00', borderTop: 'none',
+                boxShadow: '0 4px 12px var(--sg-line)', display: 'flex', flexDirection: 'column'
               }}
             >
-              <div style={{ padding: '0.5rem', borderBottom: '1px solid #EBEBEB' }}>
+              <div style={{ padding: '0.5rem', borderBottom: '1px solid var(--sg-line)' }}>
                 <input
                   autoFocus
                   type="text"
@@ -599,7 +586,7 @@ function StateSelect({ value, onChange, error, shakeNonce }: { value: string; on
                   onChange={e => setSearch(e.target.value)}
                   style={{
                     width: '100%', padding: '0.6rem 0.75rem',
-                    border: '1px solid #DEDEDE', background: '#FAFAFA',
+                    border: '1px solid var(--sg-line)', background: 'var(--sg-surface-2)',
                     outline: 'none', fontSize: '0.85rem', fontFamily: "'Inter', sans-serif"
                   }}
                 />
@@ -611,17 +598,17 @@ function StateSelect({ value, onChange, error, shakeNonce }: { value: string; on
                     onClick={() => { onChange(s.uf); setIsOpen(false); setSearch('') }}
                     style={{
                       padding: '0.6rem 1rem', fontSize: '0.85rem', fontFamily: "'Inter', sans-serif",
-                      color: '#0A0A0A', cursor: 'pointer', transition: 'background 0.15s, color 0.15s',
+                      color: 'var(--sg-t1)', cursor: 'pointer', transition: 'background 0.15s, color 0.15s',
                       display: 'flex', alignItems: 'center', gap: '0.75rem'
                     }}
                     onMouseEnter={e => { e.currentTarget.style.background = 'rgba(255,123,0,0.06)'; e.currentTarget.style.color = '#FF7B00' }}
-                    onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = '#0A0A0A' }}
+                    onMouseLeave={e => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--sg-t1)' }}
                   >
                     <SeloEstado uf={s.uf} regiao={s.regiao} size={26} />
                     {s.nome}
                   </li>
                 )) : (
-                  <li style={{ padding: '0.85rem 1rem', color: '#999', fontSize: '0.85rem', fontFamily: "'Inter', sans-serif" }}>
+                  <li style={{ padding: '0.85rem 1rem', color: 'var(--sg-t2)', fontSize: '0.85rem', fontFamily: "'Inter', sans-serif" }}>
                     Nenhum estado encontrado
                   </li>
                 )}
@@ -639,7 +626,7 @@ function FileInput({ label, required = false, value, onChange, error }: {
 }) {
   const ref = useRef<HTMLInputElement>(null)
   const [hover, setHover] = useState(false)
-  const borderColor = error ? '#ef4444' : (hover || value) ? '#FF7B00' : '#DEDEDE'
+  const borderColor = error ? '#ef4444' : (hover || value) ? '#FF7B00' : 'var(--sg-line)'
   return (
     <Field label={label} required={required}>
       <div
@@ -647,19 +634,19 @@ function FileInput({ label, required = false, value, onChange, error }: {
         style={{
           border: `1.5px dashed ${borderColor}`, padding: '1.25rem',
           display: 'flex', alignItems: 'center', gap: '0.75rem', cursor: 'pointer', transition: 'border-color 0.2s, background 0.2s',
-          background: value ? 'rgba(255,123,0,0.04)' : error ? 'rgba(239,68,68,0.03)' : '#FAFAFA',
+          background: value ? 'rgba(255,123,0,0.04)' : error ? 'rgba(239,68,68,0.03)' : 'var(--sg-surface-2)',
         }}
       >
         {value ? (
           <>
             <Check size={16} style={{ color: '#FF7B00', flexShrink: 0 }} />
-            <span style={{ fontSize: '0.85rem', color: '#0A0A0A', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value.name}</span>
-            <button type="button" onClick={e => { e.stopPropagation(); onChange(null) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#999', padding: 0, display: 'flex' }}><X size={14} /></button>
+            <span style={{ fontSize: '0.85rem', color: 'var(--sg-t1)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{value.name}</span>
+            <button type="button" onClick={e => { e.stopPropagation(); onChange(null) }} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--sg-t2)', padding: 0, display: 'flex' }}><X size={14} /></button>
           </>
         ) : (
           <>
-            <Upload size={16} style={{ color: '#999', flexShrink: 0 }} />
-            <span style={{ fontSize: '0.85rem', color: '#999' }}>Clique para enviar ou arraste o arquivo</span>
+            <Upload size={16} style={{ color: 'var(--sg-t2)', flexShrink: 0 }} />
+            <span style={{ fontSize: '0.85rem', color: 'var(--sg-t2)' }}>Clique para enviar ou arraste o arquivo</span>
           </>
         )}
       </div>
@@ -674,14 +661,14 @@ function QuantityStepper({ label, value, onChange, min = 0, max = 10 }: {
   return (
     <div>
       <label style={labelStyle}>{label}</label>
-      <div style={{ display: 'flex', alignItems: 'center', border: '1.5px solid #DEDEDE', width: 'fit-content' }}>
+      <div style={{ display: 'flex', alignItems: 'center', border: '1.5px solid var(--sg-line)', width: 'fit-content' }}>
         <button type="button" onClick={() => onChange(Math.max(min, value - 1))}
-          style={{ width: '2.5rem', height: '2.5rem', border: 'none', borderRight: '1.5px solid #DEDEDE', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#555' }}>
+          style={{ width: '2.5rem', height: '2.5rem', border: 'none', borderRight: '1.5px solid var(--sg-line)', background: 'var(--sg-surface)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--sg-t2)' }}>
           <Minus size={14} />
         </button>
-        <span style={{ width: '2.75rem', textAlign: 'center', fontFamily: "'Space Mono', monospace", fontSize: '0.9rem', fontWeight: 700, color: '#0A0A0A' }}>{value}</span>
+        <span style={{ width: '2.75rem', textAlign: 'center', fontFamily: "'Space Mono', monospace", fontSize: '0.9rem', fontWeight: 700, color: 'var(--sg-t1)' }}>{value}</span>
         <button type="button" onClick={() => onChange(Math.min(max, value + 1))}
-          style={{ width: '2.5rem', height: '2.5rem', border: 'none', borderLeft: '1.5px solid #DEDEDE', background: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#555' }}>
+          style={{ width: '2.5rem', height: '2.5rem', border: 'none', borderLeft: '1.5px solid var(--sg-line)', background: 'var(--sg-surface)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--sg-t2)' }}>
           <Plus size={14} />
         </button>
       </div>
@@ -697,7 +684,7 @@ function BlocoAcompanhante({ titulo, data, onChange, onRemove, rgObrigatorio = f
     <motion.div
       initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }}
       transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-      style={{ border: '1px solid #EBEBEB', padding: '1.75rem', background: '#F7F7F5' }}
+      style={{ border: '1px solid var(--sg-line)', padding: '1.75rem', background: 'var(--sg-surface-2)' }}
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem' }}>
         <span style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const, color: '#FF7B00' }}>
@@ -705,8 +692,8 @@ function BlocoAcompanhante({ titulo, data, onChange, onRemove, rgObrigatorio = f
         </span>
         {onRemove && (
           <button type="button" onClick={onRemove}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#999', display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: "'Space Mono', monospace", fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, transition: 'color 0.2s' }}
-            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = '#ef4444' }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = '#999' }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--sg-t2)', display: 'flex', alignItems: 'center', gap: '0.4rem', fontFamily: "'Space Mono', monospace", fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, transition: 'color 0.2s' }}
+            onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = '#ef4444' }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = 'var(--sg-t2)' }}
           >
             <Trash2 size={13} /> Remover
           </button>
@@ -726,31 +713,48 @@ function BlocoAcompanhante({ titulo, data, onChange, onRemove, rgObrigatorio = f
 }
 
 /* ── Step indicator e Linhas de Revisão ──────────────────────────── */
-function StepIndicator({ current }: { current: number }) {
-  const steps = [
-    { icon: <User size={14} />, label: 'Dados Pessoais' },
-    { icon: <UtvIcon size={16} />, label: 'Veículo' },
-    { icon: <Check size={14} />, label: 'Revisão' },
-  ]
+/* ── Veículos animados do indicador de etapas ────────────────────── */
+function JetIcon({ size = 30 }: { size?: number }) {
   return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-      {steps.map((step, i) => (
-        <div key={i} style={{ display: 'flex', alignItems: 'center' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.4rem' }}>
-            <motion.div
-              animate={{ background: i < current ? '#FF7B00' : i === current ? '#0A0A0A' : '#F0F0F0', color: i <= current ? '#fff' : '#999' }}
-              transition={{ duration: 0.3 }}
-              style={{ width: '2.25rem', height: '2.25rem', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-            >
-              {i < current ? <Check size={14} /> : step.icon}
-            </motion.div>
-            <span style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.55rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase' as const, whiteSpace: 'nowrap' as const, color: i === current ? '#0A0A0A' : i < current ? '#FF7B00' : '#BBB' }}>
-              {step.label}
-            </span>
-          </div>
-          {i < steps.length - 1 && <motion.div animate={{ background: i < current ? '#FF7B00' : '#EBEBEB' }} transition={{ duration: 0.4 }} style={{ width: 'clamp(3rem, 8vw, 6rem)', height: '1.5px', marginBottom: '1.4rem' }} />}
-        </div>
-      ))}
+    <svg width={size} height={size * .6} viewBox="0 0 50 30" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 20h30l10-6-6-2H24l-4-5h-6l2 5H8z" fill="currentColor" fillOpacity=".18" />
+      <path d="M20 7l-3-3" />
+      <path className="sg-wave" d="M2 26c4 0 4-2 8-2s4 2 8 2 4-2 8-2 4 2 8 2 4-2 8-2" />
+    </svg>
+  )
+}
+
+function QuadIcon({ size = 30 }: { size?: number }) {
+  return (
+    <svg width={size} height={size * .7} viewBox="0 0 44 30" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M9 18l5-8h14l6 8" fill="currentColor" fillOpacity=".18" />
+      <path d="M18 10l-2-5h-4" />
+      <g className="sg-wheel"><circle cx="9" cy="22" r="5.5" /><path d="M9 16.5v11M3.5 22h11" /></g>
+      <g className="sg-wheel"><circle cx="35" cy="22" r="5.5" /><path d="M35 16.5v11M29.5 22h11" /></g>
+    </svg>
+  )
+}
+
+/** Trilha das etapas: o veículo do destino anda até a etapa atual. */
+function StepIndicator({ current, mode }: { current: number; mode: ExpeditionMode }) {
+  const steps = ['Dados pessoais', 'Veículo', 'Revisão']
+  const pct = (current / (steps.length - 1)) * 100
+  const Vehicle = mode === 'por mar' ? JetIcon : QuadIcon
+  return (
+    <div className="sg-steps" role="group" aria-label={`Etapa ${current + 1} de ${steps.length}: ${steps[current]}`}>
+      <div className="sg-steps-track">
+        <motion.div className="sg-steps-fill" animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 70, damping: 18 }} />
+        <motion.div className="sg-steps-vehicle" animate={{ left: `${pct}%` }} transition={{ type: 'spring', stiffness: 70, damping: 18 }}>
+          <span className="sg-steps-bob"><Vehicle /></span>
+        </motion.div>
+      </div>
+      <ol className="sg-steps-labels">
+        {steps.map((label, i) => (
+          <li key={label} className={i < current ? 'is-done' : i === current ? 'is-now' : undefined}>
+            {i < current && <Check size={12} aria-hidden="true" />} {label}
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }
@@ -758,9 +762,9 @@ function StepIndicator({ current }: { current: number }) {
 function RevisaoLinha({ label, value }: { label: string; value: string }) {
   if (!value) return null
   return (
-    <div style={{ display: 'flex', borderBottom: '1px solid #F0F0F0', padding: '0.6rem 0' }}>
-      <span style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: '#999', width: '45%', flexShrink: 0 }}>{label}</span>
-      <span style={{ fontSize: '0.875rem', color: '#0A0A0A', fontWeight: 500 }}>{value}</span>
+    <div style={{ display: 'flex', borderBottom: '1px solid var(--sg-line)', padding: '0.6rem 0' }}>
+      <span style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase' as const, color: 'var(--sg-t2)', width: '45%', flexShrink: 0 }}>{label}</span>
+      <span style={{ fontSize: '0.875rem', color: 'var(--sg-t1)', fontWeight: 500 }}>{value}</span>
     </div>
   )
 }
@@ -770,12 +774,12 @@ function BtnVoltar({ onClick }: { onClick: () => void }) {
     <motion.button
       type="button" onClick={onClick} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }}
       style={{
-        display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: 'none', border: '1.5px solid #DEDEDE',
+        display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: 'none', border: '1.5px solid var(--sg-line)',
         padding: '0.875rem 1.75rem', cursor: 'pointer', fontFamily: "'Space Mono', monospace", fontSize: '0.65rem',
-        fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const, color: '#555', transition: 'all 0.2s',
+        fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const, color: 'var(--sg-t2)', transition: 'all 0.2s',
       }}
-      onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = '#0A0A0A'; el.style.color = '#0A0A0A' }}
-      onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = '#DEDEDE'; el.style.color = '#555' }}
+      onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = 'var(--sg-t1)'; el.style.color = 'var(--sg-t1)' }}
+      onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = 'var(--sg-line)'; el.style.color = 'var(--sg-t2)' }}
     >
       <ArrowLeft size={14} /> Voltar
     </motion.button>
@@ -783,7 +787,9 @@ function BtnVoltar({ onClick }: { onClick: () => void }) {
 }
 
 /* ══════════════════════════════════════════════════════════════════ */
-export default function ExpedicaoForm() {
+function ExpedicaoForm({ destination }: { destination: Destination }) {
+  const PROTOCOL_REQUEST_KEY = protocolRequestKey(destination.slug)
+  const eventName = `Expedição ${destination.name}`
   const [step, setStep]       = useState(0)
   const [data, setData]       = useState<DadosFormulario>(initialData)
   const [enviado, setEnviado] = useState(false)
@@ -964,9 +970,9 @@ export default function ExpedicaoForm() {
   /* ── Envio para o Basin ──────────────────────────────────────── */
   // Monta os campos de texto (sempre enviados)
   const montarCamposTexto = (formData: FormData, numeroProtocolo: string) => {
-    formData.append('_subject', `Nova inscrição ${numeroProtocolo} — ${data.nome} (Expedição Monte Verde 2026)`)
+    formData.append('_subject', `Nova inscrição ${numeroProtocolo} — ${data.nome} (${eventName})`)
     formData.append('Protocolo da inscrição', numeroProtocolo)
-    formData.append('Evento', 'Expedição Monte Verde — 6 a 8 de novembro de 2026')
+    formData.append('Evento', `${eventName} — ${destination.nextEdition.dateLabel}`)
 
     formData.append('Tipo de Inscrição', data.tipoInscricao === 'individual' ? 'Piloto Individual' : 'Piloto + Acompanhante')
     formData.append('Nome', data.nome)
@@ -1051,7 +1057,7 @@ export default function ExpedicaoForm() {
       const protocolResponse = await fetch('/api/protocol', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ requestId }),
+        body: JSON.stringify({ requestId, expedition: destination.slug }),
         signal: controller.signal,
       })
       if (!protocolResponse.ok) throw new Error('Falha ao gerar protocolo')
@@ -1102,7 +1108,7 @@ export default function ExpedicaoForm() {
   /* ── Tela de sucesso ─────────────────────────────────────────── */
   if (enviado) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#fff', padding: '2rem' }}>
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--sg-surface)', padding: '2rem' }}>
         <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }} style={{ textAlign: 'center', maxWidth: '480px' }}>
           <div style={{ position: 'relative', width: '5rem', height: '5rem', margin: '0 auto 2rem' }}>
             <motion.div
@@ -1115,95 +1121,39 @@ export default function ExpedicaoForm() {
               <Check size={28} color="#fff" />
             </motion.div>
           </div>
-          <motion.h2 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.35, ease: [0.16, 1, 0.3, 1] }} style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 900, fontSize: 'clamp(2rem,5vw,3rem)', color: '#0A0A0A', lineHeight: 0.95, letterSpacing: '-0.025em', marginBottom: '1.25rem' }}>INSCRIÇÃO ENVIADA!</motion.h2>
-          <p style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: '#777', marginBottom: '0.35rem' }}>Seu protocolo</p>
+          <motion.h2 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.35, ease: [0.16, 1, 0.3, 1] }} style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 900, fontSize: 'clamp(2rem,5vw,3rem)', color: 'var(--sg-t1)', lineHeight: 0.95, letterSpacing: '-0.025em', marginBottom: '1.25rem' }}>INSCRIÇÃO ENVIADA!</motion.h2>
+          <p style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--sg-t2)', marginBottom: '0.35rem' }}>Seu protocolo</p>
           <p aria-label={`Protocolo ${protocolo}`} style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 900, fontSize: 'clamp(2rem,5vw,3rem)', color: '#FF7B00', lineHeight: 1, marginBottom: '0.5rem' }}>{protocolo}</p>
-          <p style={{ fontSize: '0.85rem', color: '#777', marginBottom: '1.5rem' }}>Guarde este número para identificar sua inscrição.</p>
-          <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.5, ease: [0.16, 1, 0.3, 1] }} style={{ color: '#777', fontSize: '1rem', lineHeight: 1.8, marginBottom: '2rem' }}>Recebemos sua inscrição para a <strong style={{ color: '#0A0A0A' }}>Expedição Monte Verde</strong>, de 6 a 8 de novembro de 2026. Nossa equipe entrará em contato em breve com os detalhes e o valor final conforme o número de acompanhantes.</motion.p>
-          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: 0.75 }} style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const, color: '#BBB' }}>Você já pode fechar esta guia</motion.p>
+          <p style={{ fontSize: '0.85rem', color: 'var(--sg-t2)', marginBottom: '1.5rem' }}>Guarde este número para identificar sua inscrição.</p>
+          <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.5, ease: [0.16, 1, 0.3, 1] }} style={{ color: 'var(--sg-t2)', fontSize: '1rem', lineHeight: 1.8, marginBottom: '2rem' }}>Recebemos sua inscrição para a <strong style={{ color: 'var(--sg-t1)' }}>{eventName}</strong> ({destination.nextEdition.dateLabel}). Nossa equipe entrará em contato em breve com os detalhes e o valor final conforme o número de acompanhantes.</motion.p>
+          <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: 0.75 }} style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const, color: 'var(--sg-t3)' }}>Você já pode fechar esta guia</motion.p>
         </motion.div>
       </div>
     )
   }
 
   return (
-    <div className="monte-verde-registration" style={{ background: '#fff', minHeight: '100vh' }}>
+    <div className="cinema sg">
+      <div className="cinema-grain" aria-hidden="true" />
 
-      {/* ── HERO ─────────────────────────────────────────────── */}
-      <section className="form-poster-hero" aria-labelledby="monte-verde-form-title">
-        <h1 id="monte-verde-form-title" className="sr-only">Inscrição para a Expedição Monte Verde, de 6 a 8 de novembro de 2026</h1>
-        <div style={{ position: 'absolute', inset: 0 }}>
-          <img
-            src={FORM_HERO_IMAGE}
-            alt="Expedição Monte Verde"
-            className="form-poster-hero__image"
-            loading="eager"
-            fetchPriority="high"
-          />
-          <div className="form-poster-hero__shade" />
-        </div>
-
-        <Link
-          to={EXPEDITION_PATH}
-          className="mono"
-          style={{
-            position: 'absolute', top: 'clamp(1.25rem, 3vh, 2rem)', left: 'clamp(1.25rem, 4vw, 2.5rem)', zIndex: 2,
-            display: 'inline-flex', alignItems: 'center', gap: '0.5rem', color: 'rgba(255,255,255,0.6)',
-            fontSize: '0.65rem', letterSpacing: '0.12em', textTransform: 'uppercase' as const, textDecoration: 'none',
-            transition: 'color 0.2s',
-          }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = '#fff' }}
-          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = 'rgba(255,255,255,0.6)' }}
-        >
-          <ArrowLeft size={13} /> Sobre a expedição
-        </Link>
-
-        <div style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: '1400px', margin: '0 auto', padding: '0 clamp(1.5rem, 5vw, 7rem)', display: 'flex', justifyContent: 'center' }}>
-          
-          {/* Os logos permanecem com os mesmos tamanhos e nas mesmas extremidades */}
-          <div className="form-poster-hero__brands">
-            
-            {/* Logo da Usina do Jet animado */}
-            <motion.img 
-              initial={{ opacity: 0, scale: 0.9, x: -40 }} 
-              animate={{ opacity: 1, scale: 1, x: 0 }} 
-              transition={{ duration: 0.9, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-              src="/images/Formulario/logo%20usina%201000px%20x%201000px.png"
-              alt="Usina do Jet" 
-              style={{ width: 'clamp(140px, 20vw, 220px)', height: 'auto', objectFit: 'contain', flexShrink: 0 }} 
-            />
-
-            <div className="form-poster-hero__clearance" aria-hidden />
-
-            {/* Logo do Alisson Guedes Jet animado */}
-            <motion.img 
-              initial={{ opacity: 0, scale: 0.9, x: 40 }} 
-              animate={{ opacity: 1, scale: 1, x: 0 }} 
-              transition={{ duration: 0.9, delay: 0.15, ease: [0.16, 1, 0.3, 1] }}
-              src="/images/Formulario/logo%20alisson%201000px%20x%201000px.png"
-              alt="Alisson Guedes Jet" 
-              style={{ width: 'clamp(170px, 26vw, 270px)', height: 'auto', objectFit: 'contain', flexShrink: 0 }} 
-            />
-
-          </div>
-        </div>
-      </section>
-
-      <section className="form-event-strip" aria-label="Identificação do formulário">
-        <div className="form-event-strip__inner">
-          <strong className="mono">Expedição Monte Verde</strong>
-          <span className="form-event-strip__divider" aria-hidden />
-          <span>06 · 08 NOV 2026</span>
-          <span className="form-event-strip__detail">Monte Verde · Saída de São Paulo</span>
+      {/* ── TOPO ─────────────────────────────────────────────── */}
+      <section className="sg-hero" aria-labelledby="sg-title">
+        <img className="sg-hero-img" src={destination.cover} alt="" fetchPriority="high" style={{ objectPosition: destination.coverPosition ?? 'center' }} />
+        <div className="sg-hero-shade" aria-hidden="true" />
+        <Link to={expeditionPath(destination.slug)} className="sg-back">← {destination.name}</Link>
+        <div className="sg-hero-credit">
+          <p className="sg-kicker">Inscrição</p>
+          <h1 id="sg-title" className="cinema-display"><span><i>{destination.name}</i></span></h1>
+          <p className="sg-when">{destination.nextEdition.dateLabel} · {destination.state}</p>
         </div>
       </section>
 
       {/* ── FORMULÁRIO ───────────────────────────────────────── */}
-      <section id={REGISTRATION_SECTION_ID} className="monte-verde-form-fields" aria-label="Formulário de inscrição" style={{ padding: 'clamp(3rem,6vh,5rem) clamp(1.5rem,5vw,7rem) clamp(6rem,10vh,8rem)', scrollMarginTop: '6rem' }}>
+      <section id={REGISTRATION_SECTION_ID} className="sg-fields" aria-label="Formulário de inscrição" style={{ padding: 'clamp(3rem,6vh,5rem) clamp(1.5rem,5vw,7rem) clamp(6rem,10vh,8rem)', scrollMarginTop: '6rem' }}>
         <div ref={topRef} style={{ maxWidth: '720px', margin: '0 auto', scrollMarginTop: '6rem' }}>
 
           <div style={{ marginBottom: '3rem' }}>
-            <StepIndicator current={step} />
+            <StepIndicator current={step} mode={destination.mode} />
           </div>
 
           <AnimatePresence mode="wait">
@@ -1217,9 +1167,9 @@ export default function ExpedicaoForm() {
                   <p style={{ ...labelStyle, marginBottom: '1rem' }}>Tipo de Inscrição {requiredStar}</p>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '1rem' }}>
                     {[{ value: 'individual', label: 'Piloto Individual', sub: 'Apenas o piloto' }, { value: 'dupla', label: 'Piloto + Acompanhante', sub: 'Piloto e acompanhantes' }].map(opt => (
-                      <button key={opt.value} type="button" onClick={() => { set('tipoInscricao', opt.value); setErrors(p => ({ ...p, tipoInscricao: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.tipoInscricao === opt.value ? '#FF7B00' : errors.tipoInscricao ? '#ef4444' : '#EBEBEB'}`, background: data.tipoInscricao === opt.value ? 'rgba(255,123,0,0.05)' : '#fff' }}>
-                        <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.tipoInscricao === opt.value ? '#FF7B00' : '#0A0A0A', marginBottom: '0.3rem' }}>{opt.label}</p>
-                        <p style={{ fontSize: '0.78rem', color: '#999', fontFamily: "'Inter', sans-serif" }}>{opt.sub}</p>
+                      <button key={opt.value} type="button" onClick={() => { set('tipoInscricao', opt.value); setErrors(p => ({ ...p, tipoInscricao: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.tipoInscricao === opt.value ? '#FF7B00' : errors.tipoInscricao ? '#ef4444' : 'var(--sg-line)'}`, background: data.tipoInscricao === opt.value ? 'rgba(255,123,0,0.05)' : 'var(--sg-surface)' }}>
+                        <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.tipoInscricao === opt.value ? '#FF7B00' : 'var(--sg-t1)', marginBottom: '0.3rem' }}>{opt.label}</p>
+                        <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif" }}>{opt.sub}</p>
                       </button>
                     ))}
                   </div>
@@ -1232,7 +1182,7 @@ export default function ExpedicaoForm() {
                   </AnimatePresence>
                   <AnimatePresence>
                     {data.tipoInscricao && (
-                      <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ marginTop: '0.875rem', padding: '0.875rem 1rem', background: 'rgba(255,123,0,0.06)', border: '1px solid rgba(255,123,0,0.2)', fontSize: '0.82rem', color: '#777', lineHeight: 1.6, fontFamily: "'Inter', sans-serif" }}>💡 O valor varia conforme o número de acompanhantes — nossa equipe entrará em contato com o valor final.</motion.p>
+                      <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ marginTop: '0.875rem', padding: '0.875rem 1rem', background: 'rgba(255,123,0,0.06)', border: '1px solid rgba(255,123,0,0.2)', fontSize: '0.82rem', color: 'var(--sg-t2)', lineHeight: 1.6, fontFamily: "'Inter', sans-serif" }}>💡 O valor varia conforme o número de acompanhantes — nossa equipe entrará em contato com o valor final.</motion.p>
                     )}
                   </AnimatePresence>
                 </div>
@@ -1305,7 +1255,7 @@ export default function ExpedicaoForm() {
                   {data.tipoInscricao === 'dupla' && (
                     <motion.div key="acomp-principal" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }} style={{ overflow: 'visible', marginBottom: '1rem' }} ref={el => { fieldRefs.current['acompanhante'] = el }}>
                       <p style={{ ...labelStyle, color: '#FF7B00', marginBottom: '0.35rem', fontSize: '0.65rem' }}>— Acompanhante</p>
-                      <p style={{ fontSize: '0.78rem', color: '#999', fontFamily: "'Inter', sans-serif", marginBottom: '1rem' }}>Você pode adicionar até {LIMITE_ACOMPANHANTES_ADICIONAIS} acompanhantes adicionais, além do principal. O RG do acompanhante principal é obrigatório; para os adicionais, é opcional (ex: filhos que ainda não possuem documento).</p>
+                      <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif", marginBottom: '1rem' }}>Você pode adicionar até {LIMITE_ACOMPANHANTES_ADICIONAIS} acompanhantes adicionais, além do principal. O RG do acompanhante principal é obrigatório; para os adicionais, é opcional (ex: filhos que ainda não possuem documento).</p>
                       <BlocoAcompanhante titulo="Acompanhante Principal" data={data.acompanhante} onChange={setAcomp} rgObrigatorio />
                       <AnimatePresence>
                         {errors.acompanhante && (
@@ -1330,11 +1280,11 @@ export default function ExpedicaoForm() {
                         ))}
                       </AnimatePresence>
                       {data.acompanhantesAdicionais.length < LIMITE_ACOMPANHANTES_ADICIONAIS ? (
-                        <motion.button type="button" onClick={addAdicional} whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }} style={{ marginTop: '1rem', width: '100%', padding: '0.875rem', border: '1.5px dashed #DEDEDE', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'border-color 0.2s, color 0.2s', color: '#999', fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const }} onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = '#FF7B00'; el.style.color = '#FF7B00' }} onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = '#DEDEDE'; el.style.color = '#999' }}>
+                        <motion.button type="button" onClick={addAdicional} whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }} style={{ marginTop: '1rem', width: '100%', padding: '0.875rem', border: '1.5px dashed var(--sg-line)', background: 'transparent', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', transition: 'border-color 0.2s, color 0.2s', color: 'var(--sg-t2)', fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const }} onMouseEnter={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = '#FF7B00'; el.style.color = '#FF7B00' }} onMouseLeave={e => { const el = e.currentTarget as HTMLElement; el.style.borderColor = 'var(--sg-line)'; el.style.color = 'var(--sg-t2)' }}>
                           <Plus size={14} /> Adicionar acompanhante adicional ({data.acompanhantesAdicionais.length}/{LIMITE_ACOMPANHANTES_ADICIONAIS})
                         </motion.button>
                       ) : (
-                        <div style={{ marginTop: '1rem', width: '100%', padding: '0.875rem', border: '1.5px dashed #DEDEDE', background: '#FAFAFA', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: '#BBB', fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const }}>
+                        <div style={{ marginTop: '1rem', width: '100%', padding: '0.875rem', border: '1.5px dashed var(--sg-line)', background: 'var(--sg-surface-2)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem', color: 'var(--sg-t3)', fontFamily: "'Space Mono', monospace", fontSize: '0.65rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase' as const }}>
                           Limite de {LIMITE_ACOMPANHANTES_ADICIONAIS} acompanhantes adicionais atingido
                         </div>
                       )}
@@ -1369,7 +1319,7 @@ export default function ExpedicaoForm() {
                     )}
                   </AnimatePresence>
 
-                  <motion.button type="button" onClick={nextStep} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '1rem 2.5rem', background: '#FF7B00', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, transition: 'background 0.2s' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#E06B00' }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#FF7B00' }}>
+                  <motion.button type="button" onClick={nextStep} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '1rem 2.5rem', background: '#FF7B00', color: 'var(--sg-surface)', border: 'none', cursor: 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, transition: 'background 0.2s' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#E06B00' }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#FF7B00' }}>
                     Próximo <ArrowRight size={15} />
                   </motion.button>
                 </div>
@@ -1389,9 +1339,9 @@ export default function ExpedicaoForm() {
                       { value: 'sim', label: 'Sim, tenho veículo próprio', sub: 'Vou levar meu UTV, Quadriciclo ou 4x4' },
                       { value: 'nao', label: 'Não, preciso alugar um', sub: 'Nossa equipe vai te orientar sobre a locação' },
                     ].map(opt => (
-                      <button key={opt.value} type="button" onClick={() => { set('temVeiculo', opt.value); setErrors(p => ({ ...p, temVeiculo: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.temVeiculo === opt.value ? '#FF7B00' : errors.temVeiculo ? '#ef4444' : '#EBEBEB'}`, background: data.temVeiculo === opt.value ? 'rgba(255,123,0,0.05)' : '#fff' }}>
-                        <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.temVeiculo === opt.value ? '#FF7B00' : '#0A0A0A', marginBottom: '0.3rem' }}>{opt.label}</p>
-                        <p style={{ fontSize: '0.78rem', color: '#999', fontFamily: "'Inter', sans-serif" }}>{opt.sub}</p>
+                      <button key={opt.value} type="button" onClick={() => { set('temVeiculo', opt.value); setErrors(p => ({ ...p, temVeiculo: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.temVeiculo === opt.value ? '#FF7B00' : errors.temVeiculo ? '#ef4444' : 'var(--sg-line)'}`, background: data.temVeiculo === opt.value ? 'rgba(255,123,0,0.05)' : 'var(--sg-surface)' }}>
+                        <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.temVeiculo === opt.value ? '#FF7B00' : 'var(--sg-t1)', marginBottom: '0.3rem' }}>{opt.label}</p>
+                        <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif" }}>{opt.sub}</p>
                       </button>
                     ))}
                   </div>
@@ -1451,9 +1401,9 @@ export default function ExpedicaoForm() {
                             { value: 'utv', label: 'UTV', sub: 'Alugar 1 UTV' },
                             { value: 'personalizado', label: 'Personalizado', sub: 'Mais de um, ou os dois tipos' },
                           ].map(opt => (
-                            <button key={opt.value} type="button" onClick={() => { set('tipoLocacao', opt.value); setErrors(p => ({ ...p, tipoLocacao: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.tipoLocacao === opt.value ? '#FF7B00' : errors.tipoLocacao ? '#ef4444' : '#EBEBEB'}`, background: data.tipoLocacao === opt.value ? 'rgba(255,123,0,0.05)' : '#fff' }}>
-                              <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.tipoLocacao === opt.value ? '#FF7B00' : '#0A0A0A', marginBottom: '0.3rem' }}>{opt.label}</p>
-                              <p style={{ fontSize: '0.78rem', color: '#999', fontFamily: "'Inter', sans-serif" }}>{opt.sub}</p>
+                            <button key={opt.value} type="button" onClick={() => { set('tipoLocacao', opt.value); setErrors(p => ({ ...p, tipoLocacao: '' })) }} style={{ padding: '1.25rem', cursor: 'pointer', textAlign: 'left', transition: 'all 0.25s', border: `2px solid ${data.tipoLocacao === opt.value ? '#FF7B00' : errors.tipoLocacao ? '#ef4444' : 'var(--sg-line)'}`, background: data.tipoLocacao === opt.value ? 'rgba(255,123,0,0.05)' : 'var(--sg-surface)' }}>
+                              <p style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 700, fontSize: '0.9rem', color: data.tipoLocacao === opt.value ? '#FF7B00' : 'var(--sg-t1)', marginBottom: '0.3rem' }}>{opt.label}</p>
+                              <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif" }}>{opt.sub}</p>
                             </button>
                           ))}
                         </div>
@@ -1469,7 +1419,7 @@ export default function ExpedicaoForm() {
                       <AnimatePresence>
                         {data.tipoLocacao === 'personalizado' && (
                           <motion.div key="personalizado-fields" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }} style={{ overflow: 'hidden' }}>
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2rem', padding: '1.25rem', background: '#F7F7F5', border: '1px solid #EBEBEB', marginBottom: '1rem' }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '2rem', padding: '1.25rem', background: 'var(--sg-surface-2)', border: '1px solid var(--sg-line)', marginBottom: '1rem' }}>
                               <QuantityStepper label="Quadriciclos" value={data.qtdQuadriciclos} onChange={v => set('qtdQuadriciclos', v)} />
                               <QuantityStepper label="UTVs" value={data.qtdUtvs} onChange={v => set('qtdUtvs', v)} />
                               <div style={{ flex: 1, minWidth: '220px' }}>
@@ -1493,11 +1443,11 @@ export default function ExpedicaoForm() {
                 {/* Caixa de confirmação — sempre visível, independente da resposta acima */}
                 <div style={{ marginTop: '1.5rem', marginBottom: '2.5rem' }} ref={el => { fieldRefs.current['confirmacao'] = el }}>
                   <ShakeWrap error={!!errors.confirmacao} shakeNonce={shakeNonce}>
-                    <div onClick={() => { set('confirmacao', !data.confirmacao); setErrors(p => ({ ...p, confirmacao: '' })) }} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.875rem', cursor: 'pointer', padding: '1.25rem', transition: 'all 0.2s', border: `1.5px solid ${data.confirmacao ? '#FF7B00' : errors.confirmacao ? '#ef4444' : '#EBEBEB'}`, background: data.confirmacao ? 'rgba(255,123,0,0.04)' : '#fff' }}>
-                      <div style={{ width: '1.1rem', height: '1.1rem', flexShrink: 0, marginTop: '2px', border: `2px solid ${data.confirmacao ? '#FF7B00' : '#DEDEDE'}`, background: data.confirmacao ? '#FF7B00' : '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>
+                    <div onClick={() => { set('confirmacao', !data.confirmacao); setErrors(p => ({ ...p, confirmacao: '' })) }} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.875rem', cursor: 'pointer', padding: '1.25rem', transition: 'all 0.2s', border: `1.5px solid ${data.confirmacao ? '#FF7B00' : errors.confirmacao ? '#ef4444' : 'var(--sg-line)'}`, background: data.confirmacao ? 'rgba(255,123,0,0.04)' : 'var(--sg-surface)' }}>
+                      <div style={{ width: '1.1rem', height: '1.1rem', flexShrink: 0, marginTop: '2px', border: `2px solid ${data.confirmacao ? '#FF7B00' : 'var(--sg-line)'}`, background: data.confirmacao ? '#FF7B00' : 'var(--sg-surface)', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s' }}>
                         {data.confirmacao && <Check size={10} color="#fff" strokeWidth={3} />}
                       </div>
-                      <span style={{ fontSize: '0.875rem', color: '#555', lineHeight: 1.7, fontFamily: "'Inter', sans-serif" }}>Confirmo que as informações fornecidas são verdadeiras e que estou ciente das regras do evento.<span style={{ color: '#FF7B00' }}> *</span></span>
+                      <span style={{ fontSize: '0.875rem', color: 'var(--sg-t2)', lineHeight: 1.7, fontFamily: "'Inter', sans-serif" }}>Confirmo que as informações fornecidas são verdadeiras e que estou ciente das regras do evento.<span style={{ color: '#FF7B00' }}> *</span></span>
                     </div>
                   </ShakeWrap>
                   <AnimatePresence>
@@ -1519,7 +1469,7 @@ export default function ExpedicaoForm() {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <BtnVoltar onClick={prevStep} />
-                  <motion.button type="button" onClick={nextStep} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '1rem 2.5rem', background: '#FF7B00', color: '#fff', border: 'none', cursor: 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, transition: 'background 0.2s' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#E06B00' }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#FF7B00' }}>
+                  <motion.button type="button" onClick={nextStep} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', padding: '1rem 2.5rem', background: '#FF7B00', color: 'var(--sg-surface)', border: 'none', cursor: 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, transition: 'background 0.2s' }} onMouseEnter={e => { (e.currentTarget as HTMLElement).style.background = '#E06B00' }} onMouseLeave={e => { (e.currentTarget as HTMLElement).style.background = '#FF7B00' }}>
                     Próximo <ArrowRight size={15} />
                   </motion.button>
                 </div>
@@ -1531,9 +1481,9 @@ export default function ExpedicaoForm() {
                 <div style={{ marginBottom: '2rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                     <p style={{ ...labelStyle, color: '#FF7B00', fontSize: '0.65rem', margin: 0 }}>— Dados Pessoais</p>
-                    <button type="button" onClick={() => setStep(0)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#999', fontFamily: "'Space Mono', monospace", fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, textDecoration: 'underline' }}>Editar</button>
+                    <button type="button" onClick={() => setStep(0)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--sg-t2)', fontFamily: "'Space Mono', monospace", fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, textDecoration: 'underline' }}>Editar</button>
                   </div>
-                  <div style={{ border: '1px solid #EBEBEB', padding: '1.25rem' }}>
+                  <div style={{ border: '1px solid var(--sg-line)', padding: '1.25rem' }}>
                     <RevisaoLinha label="Tipo" value={data.tipoInscricao === 'individual' ? 'Piloto Individual' : 'Piloto + Acompanhante'} />
                     <RevisaoLinha label="Nome" value={data.nome} />
                     <RevisaoLinha label="Email" value={data.email} />
@@ -1552,9 +1502,9 @@ export default function ExpedicaoForm() {
                 <div style={{ marginBottom: '2rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                     <p style={{ ...labelStyle, color: '#FF7B00', fontSize: '0.65rem', margin: 0 }}>— Veículo</p>
-                    <button type="button" onClick={() => setStep(1)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#999', fontFamily: "'Space Mono', monospace", fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, textDecoration: 'underline' }}>Editar</button>
+                    <button type="button" onClick={() => setStep(1)} style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--sg-t2)', fontFamily: "'Space Mono', monospace", fontSize: '0.6rem', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' as const, textDecoration: 'underline' }}>Editar</button>
                   </div>
-                  <div style={{ border: '1px solid #EBEBEB', padding: '1.25rem' }}>
+                  <div style={{ border: '1px solid var(--sg-line)', padding: '1.25rem' }}>
                     <RevisaoLinha label="Veículo próprio" value={data.temVeiculo === 'sim' ? 'Sim' : data.temVeiculo === 'nao' ? 'Não — locação' : ''} />
                     {(data.temVeiculo === 'sim' || data.temVeiculo === 'nao') && (
                       <>
@@ -1585,7 +1535,7 @@ export default function ExpedicaoForm() {
                 </div>
 
                 <div style={{ padding: '1.25rem', background: 'rgba(255,123,0,0.06)', border: '1px solid rgba(255,123,0,0.2)', marginBottom: '2rem' }}>
-                  <p style={{ fontSize: '0.875rem', color: '#555', lineHeight: 1.7, fontFamily: "'Inter', sans-serif" }}>✅ Ao finalizar, nossa equipe entrará em contato com o <strong style={{ color: '#0A0A0A' }}>valor final</strong> baseado no número de acompanhantes e com as instruções de pagamento.</p>
+                  <p style={{ fontSize: '0.875rem', color: 'var(--sg-t2)', lineHeight: 1.7, fontFamily: "'Inter', sans-serif" }}>✅ Ao finalizar, nossa equipe entrará em contato com o <strong style={{ color: 'var(--sg-t1)' }}>valor final</strong> baseado no número de acompanhantes e com as instruções de pagamento.</p>
                 </div>
 
                 <AnimatePresence>
@@ -1598,7 +1548,7 @@ export default function ExpedicaoForm() {
 
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <BtnVoltar onClick={prevStep} />
-                  <motion.button type="button" onClick={handleEnviar} disabled={enviando} whileHover={enviando ? {} : { scale: 1.02 }} whileTap={enviando ? {} : { scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '1rem 2.5rem', background: enviando ? '#E06B00' : '#FF7B00', color: '#fff', border: 'none', cursor: enviando ? 'default' : 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, opacity: enviando ? 0.8 : 1, transition: 'background 0.2s' }}>
+                  <motion.button type="button" onClick={handleEnviar} disabled={enviando} whileHover={enviando ? {} : { scale: 1.02 }} whileTap={enviando ? {} : { scale: 0.97 }} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem', padding: '1rem 2.5rem', background: enviando ? '#E06B00' : '#FF7B00', color: 'var(--sg-surface)', border: 'none', cursor: enviando ? 'default' : 'pointer', fontFamily: "'Space Mono', monospace", fontWeight: 700, fontSize: '0.75rem', letterSpacing: '0.15em', textTransform: 'uppercase' as const, opacity: enviando ? 0.8 : 1, transition: 'background 0.2s' }}>
                     {enviando ? (
                       <><div style={{ width: '14px', height: '14px', border: '2px solid rgba(255,255,255,0.3)', borderTop: '2px solid #fff', borderRadius: '50%', animation: 'spin 0.7s linear infinite' }} /><style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>Enviando...</>
                     ) : <>Finalizar Inscrição <Check size={15} /></>}
@@ -1612,4 +1562,11 @@ export default function ExpedicaoForm() {
       </section>
     </div>
   )
+}
+
+export default function ExpeditionSignup() {
+  const { slug = '' } = useParams()
+  const destination = getDestination(slug)
+  if (!destination || destination.status !== 'proxima') return <NotFound />
+  return <ExpedicaoForm key={destination.slug} destination={destination} />
 }

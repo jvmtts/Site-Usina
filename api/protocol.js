@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto'
 
-const EXPEDITION_KEY = 'monte-verde-2026'
+// Destinos com inscrição aberta: os de status 'proxima' em src/config/expeditions.ts (um teste confere).
+export const OPEN_SIGNUPS = ['serra-negra']
 const EXISTING_REGISTRATIONS = 0
 const RESERVATION_TTL_SECONDS = 30 * 24 * 60 * 60
 const RATE_WINDOW_SECONDS = 60 * 60
@@ -20,14 +21,12 @@ return number
 
 const REQUEST_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
-function getRequestId(body) {
+function readBody(body) {
   try {
     const data = typeof body === 'string' ? JSON.parse(body) : body
-    return data && !Array.isArray(data) && typeof data.requestId === 'string'
-      ? data.requestId
-      : ''
+    return data && !Array.isArray(data) ? data : {}
   } catch {
-    return ''
+    return {}
   }
 }
 
@@ -46,9 +45,14 @@ export default async function handler(request, response) {
     return response.status(405).json({ error: 'Método não permitido.' })
   }
 
-  const requestId = getRequestId(request.body)
+  const body = readBody(request.body)
+  const requestId = typeof body.requestId === 'string' ? body.requestId : ''
   if (!REQUEST_ID_PATTERN.test(requestId)) {
     return response.status(400).json({ error: 'Identificador da solicitação inválido.' })
+  }
+  const expedition = body.expedition
+  if (!OPEN_SIGNUPS.includes(expedition)) {
+    return response.status(400).json({ error: 'Inscrições fechadas para esta expedição.' })
   }
 
   const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL
@@ -58,7 +62,7 @@ export default async function handler(request, response) {
   }
 
   const ipHash = createHmac('sha256', token).update(getClientIp(request.headers)).digest('hex').slice(0, 24)
-  const prefix = `usina:protocolo:${EXPEDITION_KEY}`
+  const prefix = `usina:protocolo:${expedition}`
   const command = [
     'EVAL',
     RESERVE_SCRIPT,

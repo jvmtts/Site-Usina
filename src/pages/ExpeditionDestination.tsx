@@ -1,10 +1,10 @@
 import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import '../expeditions/cinema.css'
 import './ExpeditionDestination.css'
 import { getDestination, PROVISIONAL, type Destination, type ExpeditionDay } from '../config/expeditions'
-import { NEXT_EDITION_ID } from '../config/routes'
+import { NEXT_EDITION_ID, signupPath } from '../config/routes'
 import { playCurtain, releaseOpen } from '../expeditions/openTransition'
 import { settleWithin } from '../expeditions/settleWithin'
 import NotFound from './NotFound'
@@ -253,7 +253,11 @@ function NextEditionBlock({ destination }: { destination: Destination }) {
         <p>{status === 'proxima' ? 'Primeira edição' : `Próxima edição de ${name}`}</p>
         <h2 id="dest-next-title" className={`cinema-display${provisional ? ' is-provisional' : ''}`}>{nextEdition.dateLabel}</h2>
         <div className="dest-next-actions">
-          <a className="cinema-pop" href={nextEdition.signupUrl} target="_blank" rel="noopener noreferrer">Quero me inscrever</a>
+          {status === 'proxima' ? (
+            <Link className="cinema-pop" to={signupPath(destination.slug)}>Quero me inscrever</Link>
+          ) : (
+            <a className="cinema-pop" href={nextEdition.signupUrl} target="_blank" rel="noopener noreferrer">Quero me inscrever</a>
+          )}
           <span>{nextEdition.spotsLabel}</span>
         </div>
       </div>

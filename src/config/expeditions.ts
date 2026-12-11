@@ -112,10 +112,12 @@ export function getDestination(slug: string): Destination | undefined {
   return DESTINATIONS.find(d => d.slug === slug)
 }
 
-/** Página de um destino que existe: o Navbar só fica transparente nela, não no 404 de um slug errado. */
+/** Página escura de um destino (ou da inscrição aberta dele): o Navbar só fica transparente nelas, não num 404. */
 export function isDestinationPath(pathname: string): boolean {
-  const [, section, slug, ...rest] = pathname.split('/')
-  return section === 'expedicoes' && !!slug && !rest.length && !!getDestination(slug)
+  const [, section, slug, sub, ...rest] = pathname.split('/')
+  const d = section === 'expedicoes' && slug ? getDestination(slug) : undefined
+  if (!d || rest.length) return false
+  return sub === undefined || (sub === 'inscricao' && d.status === 'proxima')
 }
 
 /**

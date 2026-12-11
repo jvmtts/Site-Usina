@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { existsSync } from 'node:fs'
 import { DESTINATIONS, getDestination, splitIntoDays, PROVISIONAL } from '../src/config/expeditions.ts'
-import { LEGACY_REDIRECTS, expeditionPath, REGISTRATION_TARGET } from '../src/config/routes.ts'
+import { LEGACY_REDIRECTS, expeditionPath, signupPath, REGISTRATION_TARGET } from '../src/config/routes.ts'
 
 const onDisk = p => existsSync(new URL('../public' + decodeURI(p), import.meta.url))
 
@@ -51,7 +51,8 @@ test('URLs antigas apontam para as páginas novas', () => {
   assert.equal(LEGACY_REDIRECTS['/inscricao'], REGISTRATION_TARGET)
   assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026'], expeditionPath('campos-do-jordao'))
   assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026/inscricao'], `${expeditionPath('campos-do-jordao')}#proxima-edicao`)
-  assert.equal(REGISTRATION_TARGET, '/expedicoes/serra-negra#proxima-edicao')
+  assert.equal(REGISTRATION_TARGET, '/expedicoes/serra-negra/inscricao')
+  assert.equal(signupPath('serra-negra'), '/expedicoes/serra-negra/inscricao')
 })
 
 import { rectInset } from '../src/expeditions/reelBand.ts'
@@ -77,6 +78,8 @@ test('só páginas de destino existentes contam como hero escuro', () => {
   assert.equal(isDestinationPath('/expedicoes/capitolio'), true)
   assert.equal(isDestinationPath('/expedicoes/xyz'), false)
   assert.equal(isDestinationPath('/expedicoes'), false)
+  assert.equal(isDestinationPath('/expedicoes/serra-negra/inscricao'), true)
+  assert.equal(isDestinationPath('/expedicoes/capitolio/inscricao'), false)
 })
 
 test('settleWithin solta no prazo mesmo se a promessa nunca termina', async () => {
@@ -84,4 +87,10 @@ test('settleWithin solta no prazo mesmo se a promessa nunca termina', async () =
   await settleWithin(new Promise(() => {}), 50)
   assert.ok(Date.now() - t0 < 500)
   await settleWithin(Promise.reject(new Error('x')), 5000)
+})
+
+import { OPEN_SIGNUPS } from '../api/protocol.js'
+
+test('protocolo só aceita os destinos com inscrição aberta (status próxima)', () => {
+  assert.deepEqual(OPEN_SIGNUPS, DESTINATIONS.filter(d => d.status === 'proxima').map(d => d.slug))
 })

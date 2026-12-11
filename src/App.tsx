@@ -32,6 +32,7 @@ const AccountPage = lazy(() => import('./shop/AccountPage'))
 const CartPage = lazy(() => import('./shop/CartPage'))
 const Legal = lazy(() => import('./pages/Legal'))
 const ExpeditionDestination = lazy(pageImports[EXPEDITION_PATH])
+const ExpeditionSignup = lazy(() => import('./pages/ExpeditionSignup'))
 const MAIN_ROUTES = new Set(['/', '/expedicoes', '/catalogo', '/contato', EXPEDITION_PATH])
 
 type RoutePhase = 'idle' | 'covering' | 'revealing'
@@ -154,6 +155,7 @@ function AnimatedRoutes({
             <Route key={from} path={from} element={<Navigate to={to} replace />} />
           ))}
           <Route path="/expedicoes/:slug" element={<ExpeditionDestination />} />
+          <Route path="/expedicoes/:slug/inscricao" element={<ExpeditionSignup />} />
           <Route path="/catalogo/*" element={<Catalog />} />
           <Route path="/conta/*" element={<AccountPage />} />
           <Route path="/carrinho" element={<CartPage />} />
