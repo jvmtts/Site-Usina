@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import '../expeditions/cinema.css'
@@ -7,6 +7,8 @@ import { getDestination, PROVISIONAL, type Destination, type ExpeditionDay } fro
 import { NEXT_EDITION_ID } from '../config/routes'
 import { playCurtain, releaseOpen } from '../expeditions/openTransition'
 import NotFound from './NotFound'
+
+const DustEffect = lazy(() => import('../expeditions/DustEffect'))
 
 function Opening({ destination }: { destination: Destination }) {
   const sectionRef = useRef<HTMLElement>(null)
@@ -32,14 +34,19 @@ function Opening({ destination }: { destination: Destination }) {
   return (
     <section ref={sectionRef} className={`dest-open${ready ? ' is-ready' : ''}`} aria-labelledby="dest-title">
       <div className="dest-open-sticky">
-        <motion.img
-          ref={imgRef}
-          className="dest-open-img"
-          src={destination.cover}
-          alt=""
-          fetchPriority="high"
-          style={{ objectPosition: destination.coverPosition ?? 'center', ...(reduceMotion ? {} : { scale, y }) }}
-        />
+        <motion.div className="dest-open-media" style={reduceMotion ? undefined : { scale, y }}>
+          <img
+            ref={imgRef}
+            className="dest-open-img"
+            src={destination.cover}
+            alt=""
+            fetchPriority="high"
+            style={{ objectPosition: destination.coverPosition ?? 'center' }}
+          />
+          {destination.effect === 'poeira' && (
+            <Suspense fallback={null}><DustEffect src={destination.cover} /></Suspense>
+          )}
+        </motion.div>
         <div className="dest-open-shade" aria-hidden="true" />
         <motion.div className="dest-open-dark" aria-hidden="true" style={reduceMotion ? undefined : { opacity: dark }} />
         <motion.div className="dest-open-credit" style={reduceMotion ? undefined : { y: creditY, opacity: creditOpacity }}>
