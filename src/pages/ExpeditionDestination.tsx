@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import '../expeditions/cinema.css'
@@ -67,29 +67,31 @@ function Opening({ destination }: { destination: Destination }) {
 
 type OpenPhotos = (photos: string[], index: number) => void
 
-function TimelineDay({ day, index, photo, root, onOpen }: {
+function TimelineDay({ day, index, photo, onOpen }: {
   day: ExpeditionDay
   index: number
   photo: string
-  root: RefObject<HTMLOListElement | null>
   onOpen: OpenPhotos
 }) {
   const ref = useRef<HTMLLIElement>(null)
-  const inView = useInView(ref, { once: true, amount: .4, root })
+  // Acende quando o dia chega perto do meio da tela, junto com a linha que desce.
+  const inView = useInView(ref, { once: true, margin: '0px 0px -35% 0px' })
   const provisional = day.text === PROVISIONAL
   return (
-    <li ref={ref} className={`dest-tl-item${inView ? ' is-in' : ''}`} style={{ '--d': `${Math.min(index, 3) * 260}ms` } as CSSProperties}>
-      <div className="dest-tl-node" aria-hidden="true"><span className="dest-tl-seg" /><span className="dest-tl-dot" /></div>
-      <p className="dest-tl-label cinema-display">{day.label}</p>
-      <button type="button" className="dest-tl-photo" onClick={() => onOpen(day.photos.length ? day.photos : [photo], 0)} aria-label={`Abrir fotos do ${day.label}`}>
+    <li ref={ref} className={`dest-vt-day ${index % 2 ? 'is-right' : 'is-left'}${inView ? ' is-in' : ''}`}>
+      <button type="button" className="dest-vt-photo" onClick={() => onOpen(day.photos.length ? day.photos : [photo], 0)} aria-label={`Abrir fotos do ${day.label}`}>
         <img src={photo} alt="" loading="lazy" draggable={false} />
       </button>
-      <p className="dest-tl-text">{provisional ? <em>Roteiro {PROVISIONAL}</em> : day.text}</p>
+      <span className="dest-vt-dot" aria-hidden="true" />
+      <div className="dest-vt-copy">
+        <p className="dest-vt-label cinema-display">{day.label}</p>
+        <p className="dest-vt-text">{provisional ? <em>Roteiro {PROVISIONAL}</em> : day.text}</p>
+      </div>
     </li>
   )
 }
 
-/** Linha do tempo: um trilho horizontal, um dia por parada, a linha se desenha conforme cada dia entra. */
+/** Linha do tempo de cima para baixo: a linha desce com a rolagem e cada dia entra pelo seu lado. */
 function Timeline({ days, fallbackPhoto, heading, lead, onOpen }: {
   days: ExpeditionDay[]
   fallbackPhoto: string
@@ -97,32 +99,42 @@ function Timeline({ days, fallbackPhoto, heading, lead, onOpen }: {
   lead: string
   onOpen: OpenPhotos
 }) {
-  const rail = useRef<HTMLOListElement>(null)
-  const step = (dir: 1 | -1) => {
-    const el = rail.current
-    const item = el?.querySelector('li')
-    if (el && item) el.scrollBy({ left: dir * (item.offsetWidth + 24), behavior: 'smooth' })
-  }
+  const wrap = useRef<HTMLDivElement>(null)
+  const { scrollYProgress } = useScroll({ target: wrap, offset: ['start 65%', 'end 65%'] })
   return (
     <>
       <div className="dest-tl-head">
-        <div>
-          <h2 className="cinema-display">{heading}</h2>
-          <p className="dest-lead">{lead}</p>
-        </div>
-        {days.length > 3 && (
-          <div className="dest-carousel-nav">
-            <button type="button" onClick={() => step(-1)} aria-label="Dia anterior">←</button>
-            <button type="button" onClick={() => step(1)} aria-label="Próximo dia">→</button>
-          </div>
-        )}
+        <h2 className="cinema-display">{heading}</h2>
+        <p className="dest-lead">{lead}</p>
       </div>
-      <ol ref={rail} className="dest-tl-rail">
-        {days.map((day, i) => (
-          <TimelineDay key={day.label} day={day} index={i} photo={day.photos[0] ?? fallbackPhoto} root={rail} onOpen={onOpen} />
-        ))}
-      </ol>
+      <div ref={wrap} className="dest-vt">
+        <div className="dest-vt-line" aria-hidden="true"><motion.span style={{ scaleY: scrollYProgress }} /></div>
+        <ol>
+          {days.map((day, i) => (
+            <TimelineDay key={day.label} day={day} index={i} photo={day.photos[0] ?? fallbackPhoto} onOpen={onOpen} />
+          ))}
+        </ol>
+      </div>
     </>
+  )
+}
+
+function GalleryFigure({ src, index, onOpen }: { src: string; index: number; onOpen: () => void }) {
+  const ref = useRef<HTMLElement>(null)
+  const inView = useInView(ref, { once: true, amount: .18 })
+  return (
+    <figure ref={ref} className={inView ? 'is-in' : undefined} style={{ transitionDelay: `${(index % 3) * 90}ms` }}>
+      <button type="button" onClick={onOpen} aria-label={`Abrir foto ${index + 1}`}><img src={src} alt="" loading="lazy" /></button>
+    </figure>
+  )
+}
+
+function Gallery({ photos, onOpen }: { photos: string[]; onOpen: OpenPhotos }) {
+  if (!photos.length) return null
+  return (
+    <div className="dest-gallery">
+      {photos.map((src, i) => <GalleryFigure key={src} src={src} index={i} onOpen={() => onOpen(photos, i)} />)}
+    </div>
   )
 }
 
@@ -197,7 +209,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
           </div>
         </div>
       )}
-      <Carousel photos={gallery} onOpen={open} />
+      {status === 'realizada' ? <Gallery photos={gallery} onOpen={open} /> : <Carousel photos={gallery} onOpen={open} />}
       <Lightbox
         images={(viewer?.photos ?? []).map(src => ({ src, alt: '' }))}
         index={viewer ? viewer.index : null}
