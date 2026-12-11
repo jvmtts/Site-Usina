@@ -24,7 +24,7 @@ export interface Destination {
   effect?: 'poeira' | 'agua'
   /** Cor de destaque e cor de apoio da página; o fundo escuro é o mesmo em todas. */
   /** signature: o detalhe só daquele destino (linha do tempo, faixa entre seções, abertura). */
-  theme: { accent: string; accent2: string; signature?: 'mar' | 'canion' }
+  theme: { accent: string; accent2: string; signature?: 'mar' | 'canion' | 'nautica' }
   /** Formulário próprio; sem ele, o botão de inscrição abre o WhatsApp. */
   signup?: { endpoint: string }
 }
@@ -87,7 +87,7 @@ export const DESTINATIONS: Destination[] = [
     card: { src: '/images/S%C3%A3o-Sebasti%C3%A3o/SAO%20SEBAS%20X%20ILHABELA%20FOTOS%20SITE.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '4 dias, 3 noites' }, { label: 'Grupo', value: '16 pessoas' }, { label: 'Onde', value: 'São Paulo' }],
     days: days(saoSebastiao, 4), gallery: saoSebastiao, nextEdition: nextEdition('São Sebastião × Ilhabela'),
-    theme: { accent: '#ff8a3d', accent2: '#4a95e6' },
+    theme: { accent: '#ff8a3d', accent2: '#4a95e6', signature: 'nautica' }, signup: { endpoint: 'https://usebasin.com/f/553ba505d7ca' },
   },
   {
     slug: 'campos-do-jordao', ord: '4ª', name: 'Campos do Jordão', titleLines: ['Campos', 'do Jordão'],

@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, useTransform, type MotionValue } from 'framer-motion'
-import { wakeX, type Layout } from './wake'
+import { tackX, wakeX, type Layout } from './wake'
 
-type Variant = 'mar' | 'canion'
+type Variant = 'mar' | 'canion' | 'nautica'
 
 /** Cânion: a trilha serpenteia um pouco mais, mas a sinuosidade some em cada marco do dia. */
 function lineX(l: Layout, y: number, variant: Variant): number {
+  if (variant === 'nautica') return tackX(l, y)
   const x = wakeX(l, y)
   if (variant !== 'canion' || !l.amp) return x
   const near = Math.abs(x - l.cx) / l.amp
@@ -21,6 +22,7 @@ function wakePath(l: Layout, variant: Variant, dx = 0): string {
 /**
  * Linha do tempo com a assinatura do destino, descendo com a rolagem e passando pelos pontos dos dias.
  * Angra (mar): rastro de espuma do jet entre boias. Capitólio (cânion): trilha de curvas de nível.
+ * São Sebastião (náutica): rota de veleiro bordejando, tracejada como numa carta.
  * Fica por cima da linha reta, que some via CSS.
  */
 export default function WakeLine({ progress, variant }: { progress: MotionValue<number>; variant: Variant }) {
@@ -63,15 +65,16 @@ export default function WakeLine({ progress, variant }: { progress: MotionValue<
             <path d={wakePath(l, variant, -7)} className="dest-vt-wake-foam" />
             <path d={wakePath(l, variant, 7)} className="dest-vt-wake-foam is-late" />
           </>
-        ) : (
+        ) : variant === 'nautica' ? null : (
           // Curvas de nível: linhas paralelas cada vez mais apagadas dos dois lados da trilha.
           [-24, -14, 14, 24].map(dx => <path key={dx} d={wakePath(l, variant, dx)} className={`dest-vt-wake-contour${Math.abs(dx) > 20 ? ' is-far' : ''}`} />)
         )}
         <path d={core} className="dest-vt-wake-core" />
       </g>
-      {variant === 'mar'
-        ? <motion.circle r="5" cx={headX} cy={reach} className="dest-vt-wake-head" />
-        : <motion.g style={{ x: headX, y: reach }}><path d="M0 -8 L7 5 L-7 5 Z" className="dest-vt-wake-peak" /></motion.g>}
+      {variant === 'mar' && <motion.circle r="5" cx={headX} cy={reach} className="dest-vt-wake-head" />}
+      {variant === 'canion' && <motion.g style={{ x: headX, y: reach }}><path d="M0 -8 L7 5 L-7 5 Z" className="dest-vt-wake-peak" /></motion.g>}
+      {/* Agulha de bússola apontando o rumo, sempre para baixo. */}
+      {variant === 'nautica' && <motion.g style={{ x: headX, y: reach }}><path d="M0 9 L5 -3 L0 -9 L-5 -3 Z" className="dest-vt-wake-needle" /></motion.g>}
     </svg>
   )
 }

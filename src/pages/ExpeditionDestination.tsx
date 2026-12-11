@@ -12,6 +12,8 @@ import WakeLine from '../expeditions/WakeLine'
 import SeaBand from '../expeditions/SeaBand'
 import CanyonBand from '../expeditions/CanyonBand'
 import TopoLines from '../expeditions/TopoLines'
+import ChartGrid from '../expeditions/ChartGrid'
+import ChartBand from '../expeditions/ChartBand'
 import Lightbox from '../components/LightBox'
 
 const DustEffect = lazy(() => import('../expeditions/DustEffect'))
@@ -55,6 +57,7 @@ function Opening({ destination }: { destination: Destination }) {
           )}
         </motion.div>
         {destination.theme.signature === 'canion' && <TopoLines />}
+        {destination.theme.signature === 'nautica' && <ChartGrid />}
         <div className="dest-open-shade" aria-hidden="true" />
         <motion.div className="dest-open-dark" aria-hidden="true" style={reduceMotion ? undefined : { opacity: dark }} />
         <motion.div className="dest-open-credit" style={reduceMotion ? undefined : { y: creditY, opacity: creditOpacity }}>
@@ -100,7 +103,7 @@ function TimelineDay({ day, index, photo, onOpen }: {
 
 /** Linha do tempo de cima para baixo: a linha desce com a rolagem e cada dia entra pelo seu lado. */
 function Timeline({ days, fallbackPhoto, heading, lead, onOpen, signature }: {
-  signature?: 'mar' | 'canion'
+  signature?: Destination['theme']['signature']
   days: ExpeditionDay[]
   fallbackPhoto: string
   heading: string
@@ -220,6 +223,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
       )}
       {destination.theme.signature === 'mar' && <SeaBand />}
       {destination.theme.signature === 'canion' && <CanyonBand />}
+      {destination.theme.signature === 'nautica' && <ChartBand />}
       {status === 'realizada' ? <Gallery photos={gallery} onOpen={open} /> : <Carousel photos={gallery} onOpen={open} />}
       <Lightbox
         images={(viewer?.photos ?? []).map(src => ({ src, alt: '' }))}

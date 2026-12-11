@@ -15,7 +15,7 @@ test('seis destinos na ordem cronológica, slugs únicos', () => {
 test('só a Serra Negra é próxima e só ela tem poeira', () => {
   assert.deepEqual(DESTINATIONS.filter(d => d.status === 'proxima').map(d => d.slug), ['serra-negra'])
   assert.deepEqual(DESTINATIONS.filter(d => d.effect).map(d => [d.slug, d.effect]), [['angra-paraty', 'agua'], ['serra-negra', 'poeira']])
-  assert.deepEqual(DESTINATIONS.filter(d => d.theme.signature).map(d => [d.slug, d.theme.signature]), [['angra-paraty', 'mar'], ['capitolio', 'canion']])
+  assert.deepEqual(DESTINATIONS.filter(d => d.theme.signature).map(d => [d.slug, d.theme.signature]), [['angra-paraty', 'mar'], ['capitolio', 'canion'], ['sao-sebastiao-ilhabela', 'nautica']])
 })
 
 test('toda imagem referenciada existe em public/', () => {
@@ -106,10 +106,11 @@ test('cada destino tem sua cor; Angra e Serra Negra têm formulário com o Basin
   assert.equal(getDestination('angra-paraty').signup.endpoint, 'https://usebasin.com/f/2566ad740c53')
   assert.equal(getDestination('serra-negra').signup.endpoint, 'https://usebasin.com/f/52f4bd4c726f')
   assert.equal(getDestination('capitolio').signup.endpoint, 'https://usebasin.com/f/c79cfed65ef0')
-  assert.equal(getDestination('sao-sebastiao-ilhabela').signup, undefined)
+  assert.equal(getDestination('sao-sebastiao-ilhabela').signup.endpoint, 'https://usebasin.com/f/553ba505d7ca')
+  assert.equal(getDestination('campos-do-jordao').signup, undefined)
 })
 
-import { wakeX } from '../src/expeditions/wake.ts'
+import { wakeX, tackX } from '../src/expeditions/wake.ts'
 
 test('rastro da Angra passa pelo centro de cada boia e alterna o lado entre elas', () => {
   const l = { w: 400, h: 1000, cx: 200, amp: 40, stops: [200, 600] }
@@ -117,4 +118,12 @@ test('rastro da Angra passa pelo centro de cada boia e alterna o lado entre elas
   assert.equal(Math.round(wakeX(l, 100)), 240)
   assert.equal(Math.round(wakeX(l, 400)), 160)
   assert.equal(Math.round(wakeX(l, 800)), 240)
+})
+
+test('rota de veleiro em zigue-zague passa por cada ponto e bordeja no meio', () => {
+  const l = { w: 400, h: 1000, cx: 200, amp: 40, stops: [200, 600] }
+  for (const y of [0, 200, 600, 1000]) assert.equal(Math.round(tackX(l, y)), 200)
+  assert.equal(Math.round(tackX(l, 100)), 240)
+  assert.equal(Math.round(tackX(l, 50)), 220)
+  assert.equal(Math.round(tackX(l, 400)), 160)
 })

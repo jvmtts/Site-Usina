@@ -311,3 +311,53 @@
   .dest-topo path { animation: none; stroke-dashoffset: 0; }
   .dest-topo-peak, .canyon-head-ring { animation: none; }
 }
+
+/* São Sebastião: rota de veleiro tracejada, pontos de passagem e agulha de bússola. */
+.is-nautica .dest-vt-wake-core { stroke-dasharray: 12 7; stroke-width: 2.2; }
+.is-nautica .dest-vt-wake-glow { stroke: color-mix(in srgb, var(--accent) 25%, transparent); stroke-width: 8; }
+.dest-vt-wake-needle { fill: var(--accent); stroke: #fff; stroke-width: 1.2; filter: drop-shadow(0 0 6px var(--accent)); }
+.has-wake.is-nautica .dest-vt-dot { border-radius: 50%; box-shadow: inset 0 0 0 2px var(--accent2); }
+.has-wake.is-nautica .dest-vt-dot::before {
+  content: ""; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; translate: -50% -50%;
+  background: linear-gradient(var(--accent2), var(--accent2)) center / 1.5px 100% no-repeat, linear-gradient(var(--accent2), var(--accent2)) center / 100% 1.5px no-repeat;
+  opacity: .5; transition: opacity .4s var(--cin-in), transform .6s var(--cin-in);
+}
+.has-wake.is-nautica .dest-vt-day.is-in .dest-vt-dot { background: var(--accent2); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent2) 22%, transparent); animation: none; transform: scale(1); }
+.has-wake.is-nautica .dest-vt-day.is-in .dest-vt-dot::before { opacity: 1; transform: rotate(45deg); }
+.has-wake.is-nautica .dest-vt-dot::after { border-color: var(--accent2); }
+.has-wake.is-nautica .dest-vt-day.is-in .dest-vt-dot::after { animation: dest-ping 3s var(--cin-in) .2s infinite; }
+
+/* São Sebastião: grade de coordenadas e rosa dos ventos sobre a foto da abertura. */
+.dest-chart { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.chart-grid { stroke: #ffffff40; stroke-width: 1; stroke-dasharray: 1; stroke-dashoffset: 1; animation: topo-draw 2s var(--cin-in) forwards; }
+.chart-label { fill: #ffffffa6; font: 500 13px 'Inter', sans-serif; letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+.dest-chart-rose { transform-origin: 1210px 300px; animation: rose-turn 140s linear infinite; opacity: .7; }
+@keyframes rose-turn { to { transform: rotate(360deg); } }
+.rose-ring { fill: none; stroke: #ffffffb0; stroke-width: 1.2; }
+.rose-ring.is-thin { stroke: #ffffff55; }
+.rose-ticks { stroke: #ffffff90; stroke-width: 1; }
+.rose-point { fill: #ffffff22; stroke: #ffffffb0; stroke-width: 1; }
+.rose-point.is-minor { fill: #ffffff10; }
+.rose-point.is-north { fill: var(--accent); stroke: var(--accent); }
+.rose-n { fill: var(--accent); font: 700 18px 'Bebas Neue', sans-serif; text-anchor: middle; }
+
+/* São Sebastião: faixa em carta náutica do canal. */
+.chart-band {
+  position: relative; height: clamp(200px, 30vh, 300px); margin: 10vh calc(-1 * clamp(20px, 5vw, 72px)) 0; overflow: hidden;
+  background: radial-gradient(60% 80% at 50% 50%, color-mix(in srgb, var(--accent2) 14%, transparent), transparent 75%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+}
+.chart-band svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.chart-land { fill: color-mix(in srgb, var(--accent) 30%, #120c08); stroke: color-mix(in srgb, var(--accent) 80%, #fff); stroke-width: 1.4; }
+.chart-isobath { fill: none; stroke: color-mix(in srgb, var(--accent2) 70%, transparent); stroke-width: 1; stroke-dasharray: 6 5; }
+.chart-isobath.is-near { stroke-dasharray: 2 4; }
+.chart-sounding { fill: color-mix(in srgb, var(--accent2) 80%, #fff); font: italic 500 13px 'Inter', sans-serif; opacity: .7; }
+.chart-place { fill: var(--cin-t1); font: italic 600 15px 'Inter', sans-serif; letter-spacing: .06em; }
+.chart-course-base { fill: none; stroke: #ffffff30; stroke-width: 2; stroke-dasharray: 2 9; }
+.chart-course { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-dasharray: 12 7; filter: drop-shadow(0 0 6px var(--accent)); }
+.chart-port { fill: var(--cin-bg); stroke: var(--accent); stroke-width: 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  .chart-grid { animation: none; stroke-dashoffset: 0; }
+  .dest-chart-rose { animation: none; }
+}
