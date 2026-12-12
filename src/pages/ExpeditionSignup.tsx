@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect, type CSSProperties } from 'react'
+import { useState, useRef, useEffect, lazy, Suspense, type CSSProperties } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { motion, AnimatePresence } from 'framer-motion'
+import { motion, AnimatePresence, useScroll } from 'framer-motion'
 import {
   ArrowLeft, ArrowRight, Plus, Minus, Trash2, Check,
   ChevronDown, Upload, X, AlertCircle
@@ -9,8 +9,18 @@ import {
 import { expeditionPath, REGISTRATION_SECTION_ID } from '../config/routes'
 import { getDestination, type Destination, type ExpeditionMode } from '../config/expeditions'
 import NotFound from './NotFound'
+import { routePath, routeY, type Signature } from '../expeditions/formRoute'
+import FormBackdrop from '../expeditions/FormBackdrop'
+import UtvTop from '../expeditions/UtvTop'
+import TopoLines from '../expeditions/TopoLines'
+import ChartGrid from '../expeditions/ChartGrid'
+import DashGauges from '../expeditions/DashGauges'
+import LensMud from '../expeditions/LensMud'
 import '../expeditions/cinema.css'
+import './ExpeditionDestination.css'
 import './ExpeditionSignup.css'
+
+const DustEffect = lazy(() => import('../expeditions/DustEffect'))
 
 const protocolRequestKey = (slug: string) => `usina:${slug}:protocolo:solicitacao`
 const SUBMISSION_TIMEOUT_MS = 180_000
@@ -790,16 +800,43 @@ function QuadIcon({ size = 30 }: { size?: number }) {
   )
 }
 
-/** Trilha das etapas: o veículo do destino anda até a etapa atual. */
-function StepIndicator({ current, mode }: { current: number; mode: ExpeditionMode }) {
+/** UTV visto de cima, virado para a direita, para a rota de Campos. */
+function UtvIcon() {
+  return <svg width="40" height="30" viewBox="-24 -18 48 36" aria-hidden="true"><g transform="rotate(-90) scale(.75)"><UtvTop /></g></svg>
+}
+
+const STEP_X = [0, 500, 1000]
+
+/**
+ * Rota das etapas no jeito do destino: rastro de jet na onda (Angra), trilha de curvas de nível (Capitólio),
+ * bordejo de veleiro (São Sebastião), marcas de pneu (Campos), estrada de terra com carimbo de PC (Serra Negra).
+ * O veículo anda pela rota até a etapa atual.
+ */
+function StepIndicator({ current, mode, signature = 'serra' }: { current: number; mode: ExpeditionMode; signature?: Signature }) {
   const steps = ['Dados pessoais', mode === 'por mar' ? 'Jet e habilitação' : 'Veículo', 'Revisão']
-  const pct = (current / (steps.length - 1)) * 100
-  const Vehicle = mode === 'por mar' ? JetIcon : QuadIcon
+  const pct = current / (steps.length - 1)
+  const Vehicle = signature === 'serra' ? UtvIcon : mode === 'por mar' ? JetIcon : QuadIcon
+  const spring = { type: 'spring', stiffness: 70, damping: 18 } as const
+  const clip = `sg-route-${signature}`
+  const extra = signature === 'canion' ? [-9, 9, -16, 16] : signature === 'serra' ? [-7, 7] : signature === 'mar' ? [-5, 5] : []
   return (
-    <div className="sg-steps" role="group" aria-label={`Etapa ${current + 1} de ${steps.length}: ${steps[current]}`}>
-      <div className="sg-steps-track">
-        <motion.div className="sg-steps-fill" animate={{ width: `${pct}%` }} transition={{ type: 'spring', stiffness: 70, damping: 18 }} />
-        <motion.div className="sg-steps-vehicle" animate={{ left: `${pct}%` }} transition={{ type: 'spring', stiffness: 70, damping: 18 }}>
+    <div className={`sg-steps is-${signature}`} role="group" aria-label={`Etapa ${current + 1} de ${steps.length}: ${steps[current]}`}>
+      <div className="sg-route">
+        <svg viewBox="0 0 1000 60" preserveAspectRatio="none" className="sg-route-svg" aria-hidden="true">
+          <defs><clipPath id={clip}><motion.rect x="-10" y="0" height="60" initial={false} animate={{ width: pct * 1000 + 10 }} transition={spring} /></clipPath></defs>
+          <path d={routePath(signature)} className="sg-route-base" />
+          <g clipPath={`url(#${clip})`}>
+            <path d={routePath(signature)} className="sg-route-glow" />
+            {extra.map(dy => <path key={dy} d={routePath(signature, dy)} className={`sg-route-side${Math.abs(dy) > 12 ? ' is-far' : ''}`} />)}
+            <path d={routePath(signature)} className="sg-route-line" />
+          </g>
+        </svg>
+        {STEP_X.map((x, i) => (
+          <span key={x} className={`sg-mark${i < current ? ' is-done' : i === current ? ' is-now' : ''}`} style={{ left: `${x / 10}%`, top: `${routeY(signature, x) / 60 * 100}%` }}>
+            {signature === 'poeira' && <b>PC {String(i + 1).padStart(2, '0')}</b>}
+          </span>
+        ))}
+        <motion.div className="sg-steps-vehicle" initial={false} animate={{ left: `${pct * 100}%`, top: `${routeY(signature, pct * 1000) / 60 * 100}%` }} transition={spring}>
           <span className="sg-steps-bob"><Vehicle /></span>
         </motion.div>
       </div>
@@ -810,6 +847,22 @@ function StepIndicator({ current, mode }: { current: number; mode: ExpeditionMod
           </li>
         ))}
       </ol>
+    </div>
+  )
+}
+
+const STAMP: Record<Signature, string> = {
+  mar: 'A bordo', canion: 'Rota traçada', nautica: 'Rumo confirmado', serra: 'Na trilha', trilha: 'Na trilha', poeira: 'PC confirmado',
+}
+
+/** Carimbo da tela de sucesso: batido na tela com o veículo e a frase do destino. */
+function SuccessStamp({ signature = 'serra', mode }: { signature?: Signature; mode: ExpeditionMode }) {
+  const Vehicle = signature === 'serra' ? UtvIcon : mode === 'por mar' ? JetIcon : QuadIcon
+  return (
+    <div className={`sg-stamp is-${signature}`}>
+      <Vehicle />
+      <b>{STAMP[signature]}</b>
+      <small>Inscrição recebida</small>
     </div>
   )
 }
@@ -849,6 +902,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
   const [step, setStep]       = useState(0)
   const [data, setData]       = useState<DadosFormulario>(initialData)
   const [enviado, setEnviado] = useState(false)
+  const { scrollYProgress } = useScroll()
   const [enviando, setEnviando] = useState(false)
   const [erroEnvio, setErroEnvio] = useState('')
   const [protocolo, setProtocolo] = useState('')
@@ -1212,19 +1266,10 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
   /* ── Tela de sucesso ─────────────────────────────────────────── */
   if (enviado) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--sg-surface)', padding: '2rem' }}>
-        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }} style={{ textAlign: 'center', maxWidth: '480px' }}>
-          <div style={{ position: 'relative', width: '5rem', height: '5rem', margin: '0 auto 2rem' }}>
-            <motion.div
-              initial={{ scale: 0.8, opacity: 0.5 }}
-              animate={{ scale: [0.8, 1.6, 1.8], opacity: [0.35, 0.12, 0] }}
-              transition={{ duration: 2.2, delay: 0.5, repeat: Infinity, ease: 'easeOut' }}
-              style={{ position: 'absolute', inset: 0, background: 'var(--accent)', borderRadius: '2px' }}
-            />
-            <motion.div initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ duration: 0.5, delay: 0.2, type: 'spring', stiffness: 200 }} style={{ position: 'relative', width: '100%', height: '100%', background: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Check size={28} color="#fff" />
-            </motion.div>
-          </div>
+      <div className={`cinema sg sg-success is-${destination.slug}`} style={{ '--accent': destination.theme.accent, '--accent2': destination.theme.accent2 } as CSSProperties}>
+        <FormBackdrop signature={destination.theme.signature} />
+        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }} style={{ position: 'relative', textAlign: 'center', maxWidth: '480px' }}>
+          <SuccessStamp signature={destination.theme.signature} mode={destination.mode} />
           <motion.h2 initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: 0.35, ease: [0.16, 1, 0.3, 1] }} style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 900, fontSize: 'clamp(2rem,5vw,3rem)', color: 'var(--sg-t1)', lineHeight: 0.95, letterSpacing: '-0.025em', marginBottom: '1.25rem' }}>INSCRIÇÃO ENVIADA!</motion.h2>
           <p style={{ fontFamily: "'Space Mono', monospace", fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.15em', textTransform: 'uppercase', color: 'var(--sg-t2)', marginBottom: '0.35rem' }}>Seu protocolo</p>
           <p aria-label={`Protocolo ${protocolo}`} style={{ fontFamily: "'Montserrat', sans-serif", fontWeight: 900, fontSize: 'clamp(2rem,5vw,3rem)', color: 'var(--accent)', lineHeight: 1, marginBottom: '0.5rem' }}>{protocolo}</p>
@@ -1243,7 +1288,12 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
       {/* ── TOPO ─────────────────────────────────────────────── */}
       <section className="sg-hero" aria-labelledby="sg-title">
         <img className="sg-hero-img" src={destination.cover} alt="" fetchPriority="high" style={{ objectPosition: destination.coverPosition ?? 'center' }} />
+        {destination.effect && <Suspense fallback={null}><DustEffect src={destination.cover} kind={destination.effect} /></Suspense>}
+        {destination.theme.signature === 'canion' && <TopoLines />}
+        {destination.theme.signature === 'nautica' && <ChartGrid />}
+        {destination.theme.signature === 'trilha' && <LensMud />}
         <div className="sg-hero-shade" aria-hidden="true" />
+        {destination.theme.signature === 'serra' && <DashGauges progress={scrollYProgress} />}
         <Link to={expeditionPath(destination.slug)} className="sg-back">← {destination.name}</Link>
         <div className="sg-hero-credit">
           <p className="sg-kicker">Inscrição</p>
@@ -1254,10 +1304,11 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
 
       {/* ── FORMULÁRIO ───────────────────────────────────────── */}
       <section id={REGISTRATION_SECTION_ID} className="sg-fields" aria-label="Formulário de inscrição" style={{ padding: 'clamp(3rem,6vh,5rem) clamp(1.5rem,5vw,7rem) clamp(6rem,10vh,8rem)', scrollMarginTop: '6rem' }}>
+        <FormBackdrop signature={destination.theme.signature} />
         <div ref={topRef} style={{ maxWidth: '720px', margin: '0 auto', scrollMarginTop: '6rem' }}>
 
           <div style={{ marginBottom: '3rem' }}>
-            <StepIndicator current={step} mode={destination.mode} />
+            <StepIndicator current={step} mode={destination.mode} signature={destination.theme.signature} />
           </div>
 
           <AnimatePresence mode="wait">

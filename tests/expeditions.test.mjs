@@ -112,6 +112,7 @@ test('cada destino tem sua cor; Angra e Serra Negra têm formulário com o Basin
 })
 
 import { wakeX, tackX, gpsX } from '../src/expeditions/wake.ts'
+import { routeY, routePath } from '../src/expeditions/formRoute.ts'
 
 test('rastro da Angra passa pelo centro de cada boia e alterna o lado entre elas', () => {
   const l = { w: 400, h: 1000, cx: 200, amp: 40, stops: [200, 600] }
@@ -135,4 +136,14 @@ test('rastro de GPS treme em volta da trilha mas passa por cada ponto do dia', (
   const off = [50, 120, 300, 450, 800].map(y => Math.abs(gpsX(l, y) - wakeX(l, y)))
   assert.ok(off.some(d => d > 1), 'treme')
   assert.ok(off.every(d => d <= 6), 'sem sair da trilha')
+})
+
+test('rota das etapas do formulário fica dentro da faixa em todos os destinos', () => {
+  for (const sig of ['mar', 'canion', 'nautica', 'serra', 'trilha', 'poeira']) {
+    for (let x = 0; x <= 1000; x += 25) {
+      const y = routeY(sig, x)
+      assert.ok(y >= 8 && y <= 52, `${sig} em x=${x}: ${y}`)
+    }
+    assert.match(routePath(sig), /^M0 [\d.]+/)
+  }
 })

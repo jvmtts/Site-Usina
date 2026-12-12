@@ -1,3 +1,4 @@
+import type { Signature } from '../expeditions/formRoute'
 export type ExpeditionMode = 'por mar' | 'serra' | 'off-road'
 export interface ExpeditionDay { label: string; text: string; photos: string[] }
 export interface NextEdition { dateLabel: string; spotsLabel: string; signupUrl: string }
@@ -24,7 +25,7 @@ export interface Destination {
   effect?: 'poeira' | 'agua'
   /** Cor de destaque e cor de apoio da página; o fundo escuro é o mesmo em todas. */
   /** signature: o detalhe só daquele destino (linha do tempo, faixa entre seções, abertura). */
-  theme: { accent: string; accent2: string; signature?: 'mar' | 'canion' | 'nautica' | 'serra' | 'trilha' | 'poeira' }
+  theme: { accent: string; accent2: string; signature?: Signature }
   /** Formulário próprio; sem ele, o botão de inscrição abre o WhatsApp. */
   signup?: { endpoint: string }
 }
