@@ -10,7 +10,8 @@ export default {
       // Conta Azul ids stay on the server; visitors only get the showcase.
       const { erpIds: _erpIds, ...data } = await publicCatalog(storage()) ?? {}
       if (data.products) return Response.json(data, { headers: {
-        ...headers, 'Vercel-CDN-Cache-Control': 'public, s-maxage=10',
+        // O estoque é coletado a cada 15 min; 5 min de CDN poupa o Redis sem atrasar a vitrine de verdade.
+        ...headers, 'Vercel-CDN-Cache-Control': 'public, s-maxage=300, stale-while-revalidate=600',
       } })
     } catch { /* A vitrine fica indisponível até receber uma coleta válida. */ }
     return Response.json({ status: 'indisponivel' }, { status: 503, headers })

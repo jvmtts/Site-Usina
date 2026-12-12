@@ -234,8 +234,9 @@ export async function publicCatalogPhoto(store, id, now = Date.now()) {
   if (!Number.isFinite(collected) || collected > now || now - collected >= snapshotLifetime ||
       !Array.isArray(photos.ids) || !photos.ids.includes(id) || !allowedTypes.has(asset?.type) || typeof asset.data !== 'string') return null
   return new Response(Buffer.from(asset.data, 'base64'), { headers: {
-    'Cache-Control': 'public, max-age=60',
-    'Vercel-CDN-Cache-Control': 'public, s-maxage=60',
+    // Id = hash do conteúdo: a URL nunca muda de bytes, então a CDN guarda por um ano e o Redis não é relido a cada visita.
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'Vercel-CDN-Cache-Control': 'public, s-maxage=31536000, immutable',
     'Content-Type': asset.type,
     'Cross-Origin-Resource-Policy': 'same-origin',
     'X-Content-Type-Options': 'nosniff',

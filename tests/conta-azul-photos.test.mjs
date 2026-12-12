@@ -69,6 +69,9 @@ test('the collection publishes photo bytes under a current catalog URL and reuse
   const response = await publicCatalogPhoto(store, id, timestamp)
   assert.equal(response.headers.get('content-type'), 'image/png')
   assert.equal(response.headers.get('x-content-type-options'), 'nosniff')
+  // O id é o hash do conteúdo: a mesma URL nunca muda de bytes, então a CDN guarda por um ano e o Redis não é relido.
+  assert.match(response.headers.get('vercel-cdn-cache-control'), /s-maxage=31536000.*immutable/)
+  assert.match(response.headers.get('cache-control'), /max-age=31536000.*immutable/)
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), png)
 
   currentPhoto = { ...photo, url_imagem: photo.url_imagem.replace('first', 'second') }
