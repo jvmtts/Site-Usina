@@ -14,16 +14,16 @@ function Hero() {
   const { scrollYProgress } = useScroll({ target: ref, offset: ['start start', 'end start'] })
   const y = useTransform(scrollYProgress, p => `${p * 18}%`)
   const dark = useTransform(scrollYProgress, p => p * .7)
-  const { video, poster, posterPosition } = INDEX_HERO
+  const { video, slides } = INDEX_HERO
 
   return (
     <section ref={ref} className="exp-hero" aria-labelledby="exp-title">
       <motion.div className="exp-hero-media" style={reduceMotion ? undefined : { y }}>
         {video ? (
-          <video src={video} poster={poster} autoPlay muted loop playsInline preload="metadata" />
-        ) : (
-          <img src={poster} alt="" fetchPriority="high" style={{ objectPosition: posterPosition }} />
-        )}
+          <video src={video} poster={slides[0]} autoPlay muted loop playsInline preload="metadata" />
+        ) : slides.map((src, i) => (
+          <img key={src} src={src} alt="" fetchPriority={i ? 'low' : 'high'} className="exp-slide" style={{ animationDelay: `${i * 7 - 2}s` }} />
+        ))}
       </motion.div>
       <div className="exp-hero-shade" aria-hidden="true" />
       <motion.div className="exp-hero-dark" aria-hidden="true" style={reduceMotion ? undefined : { opacity: dark }} />

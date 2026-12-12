@@ -5,8 +5,15 @@
 .exp-hero-media { position: absolute; inset: -6% 0 0; will-change: transform; }
 .exp-hero-media img,
 .exp-hero-media video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.exp-hero-media img { animation: exp-drift 16s var(--cin-in) both; }
-@keyframes exp-drift { from { transform: scale(1.1); } to { transform: scale(1); } }
+/* 4 paisagens, 7 s cada: aparece, se aproxima devagar e some na próxima. */
+.exp-slide { opacity: 0; animation: exp-slide 28s linear infinite; }
+@keyframes exp-slide {
+  0% { opacity: 0; transform: scale(1.12); }
+  7% { opacity: 1; }
+  25% { opacity: 1; }
+  32% { opacity: 0; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
 .exp-hero-shade { position: absolute; inset: 0; background: linear-gradient(180deg, #0006 0%, #0000 30%, #000d 100%); }
 .exp-hero-dark { position: absolute; inset: 0; background: var(--cin-bg); opacity: 0; }
 .exp-hero-credit {
@@ -85,5 +92,7 @@
 @media (prefers-reduced-motion: reduce) {
   .exp-card-media { clip-path: none; }
   .exp-card-info { opacity: 1; }
+  .exp-slide:not(:first-child) { display: none; }
+  .exp-slide:first-child { opacity: 1; }
   .exp-hero-media img, .exp-hero h1 i, .exp-hero-credit p { animation: none; }
 }

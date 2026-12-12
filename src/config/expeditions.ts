@@ -137,7 +137,12 @@ export function isDestinationPath(pathname: string): boolean {
  * Topo do índice. `video` fica vazio até chegar o vídeo do YouTube da Usina:
  * MP4 curto, sem áudio, ~3MB. Até lá aparece só o `poster`.
  */
-export const INDEX_HERO: { video?: string; poster: string; posterPosition?: string } = {
-  poster: '/images/Angra/FOTO%204.webp',
-  posterPosition: 'center 48%',
+/** Abertura do índice: paisagens dos destinos se dissolvendo uma na outra, até ter o vídeo. */
+export const INDEX_HERO: { video?: string; slides: string[] } = {
+  slides: [
+    '/images/Angra/FOTO%207.webp',
+    '/images/Capitolio/FOTO%207.webp',
+    '/images/S%C3%A3o-Sebasti%C3%A3o/FOTO%207.webp',
+    '/images/Angra/FOTO%208.webp',
+  ],
 }
