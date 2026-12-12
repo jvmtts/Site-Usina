@@ -93,7 +93,7 @@ export const DESTINATIONS: Destination[] = [
     slug: 'campos-do-jordao', ord: '4ª', name: 'Campos do Jordão', titleLines: ['Campos', 'do Jordão'],
     state: 'São Paulo', mode: 'serra', status: 'realizada',
     description: 'Em agosto de 2026, a Usina foi para a Serra da Mantiqueira. Foram três dias em Campos do Jordão, com trilhas, paisagens de serra e o acompanhamento da equipe.',
-    cover: campos[1], card: { src: campos[1], hasTitle: false },
+    cover: campos[1], card: { src: '/images/Campos/capa.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '3 dias' }, { label: 'Onde', value: 'São Paulo' }],
     days: days(campos, 3), gallery: campos, nextEdition: nextEdition('Campos do Jordão'),
     theme: { accent: '#d8a066', accent2: '#cfdcd6', signature: 'serra' }, signup: { endpoint: 'https://usebasin.com/f/4c202af3081c' },
@@ -103,7 +103,7 @@ export const DESTINATIONS: Destination[] = [
     state: 'Minas Gerais', mode: 'serra', status: 'realizada',
     description: 'A Usina se reuniu em Monte Verde para três dias de trilhas e encontros na serra.',
     // shortcut: arte oficial como capa até chegarem as fotos reais da viagem.
-    cover: '/images/monte-verde-realizada.webp', card: { src: '/images/monte-verde-realizada.webp', hasTitle: true },
+    cover: '/images/monte-verde-capa.webp', card: { src: '/images/monte-verde-capa.webp', hasTitle: true },
     facts: [{ label: 'Duração', value: '3 dias' }, { label: 'Onde', value: 'Minas Gerais' }],
     days: days([], 3), gallery: [], nextEdition: nextEdition('Monte Verde'),
     theme: { accent: '#7dbb5f', accent2: '#9a6a40', signature: 'trilha' },
