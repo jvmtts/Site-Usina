@@ -30,7 +30,7 @@
 
 **Interfaces:** Produces `export const NEXT_UP: readonly string[]` (slugs na ordem).
 
-- [ ] Teste: `NEXT_UP` = `['angra-paraty', 'serra-negra']`; `getDestination('serra-negra').nextEdition.dateLabel` = `'27 e 28 de fevereiro de 2027'`; `REGISTRATION_TARGET` = `signupPath('angra-paraty')`; teste de "provisória" passa a excluir Serra Negra. Rodar: falha.
+- [ ] Teste: `NEXT_UP` = `['angra-paraty', 'serra-negra']`; `getDestination('serra-negra').nextEdition.dateLabel` = `'26 a 28 de fevereiro de 2027'`; `REGISTRATION_TARGET` = `signupPath('angra-paraty')`; teste de "provisória" passa a excluir Serra Negra. Rodar: falha.
 - [ ] Implementar config e rotas. Rodar `npm run test:expeditions`: passa.
 
 ### Task 2: Índice, home e menu usam as próximas

@@ -50,59 +50,29 @@ function coverImage(src: string, position?: string) {
   return img
 }
 
-/** Volta ao índice: a capa do destino cobre a tela e espera o índice dizer onde fica o card. */
-export async function holdClose(slug: string, src: string, position?: string): Promise<void> {
+/** Volta ao índice: a página do destino desliza um pouco para baixo e some; o índice para no card deste destino. */
+export async function leaveTo(slug: string, page: HTMLElement | null): Promise<void> {
   releaseOpen()
   closing = slug
-  if (reduced()) return
-  const el = fixedLayer(80)
-  el.append(coverImage(src, position))
-  layer = el
-  // Sem índice montado a tempo (rede lenta, erro), a camada não fica presa.
-  safety = window.setTimeout(releaseOpen, SAFETY_MS * 2)
-  await el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' }).finished.catch(() => undefined)
+  // Fundo escuro na troca: sem ele, entre uma página e outra aparece o fundo claro do site.
+  document.documentElement.style.backgroundColor = '#050505'
+  if (reduced() || !page) return
+  await page.animate(
+    [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(32px)' }],
+    { duration: 280, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' },
+  ).finished.catch(() => undefined)
 }
 
-/** Slug do destino de onde se está voltando; vale até `playClose` ou `releaseOpen`. */
+/** Slug do destino de onde se está voltando, se houver. */
 export function pendingClose(): string | null {
   return closing
 }
 
-// Mesma curva do CUT (.76,0,.24,1), para a volta casar com a abertura.
-const cut = (t: number) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-
-/**
- * Inverso da abertura: a capa encolhe da tela cheia até o card, já virando a imagem do card.
- * O alvo é medido a cada quadro: se algo acima do card se mexer no meio, a capa acompanha.
- */
-export async function playClose(target: () => DOMRect, cardSrc: string): Promise<void> {
+/** O índice já parou no card: a volta terminou. */
+export function finishClose(): void {
   closing = null
-  const el = layer
-  if (!el) return
-  window.clearTimeout(safety)
-  // Aba em segundo plano pausa os quadros: o prazo garante que a camada sai.
-  safety = window.setTimeout(releaseOpen, SAFETY_MS)
-  const card = coverImage(cardSrc)
-  card.style.opacity = '0'
-  el.append(card)
-  const duration = 650
-  const start = performance.now()
-  await new Promise<void>(done => {
-    const frame = (now: number) => {
-      const t = Math.min(1, (now - start) / duration)
-      const e = cut(t)
-      const r = target()
-      const w = window.innerWidth, h = window.innerHeight
-      el.style.clipPath = `inset(${r.top * e}px ${(w - r.right) * e}px ${(h - r.bottom) * e}px ${r.left * e}px)`
-      card.style.opacity = String(Math.min(1, t * 1.6))
-      if (t < 1) requestAnimationFrame(frame)
-      else done()
-    }
-    requestAnimationFrame(frame)
-  })
-  // O card embaixo é a mesma imagem no mesmo lugar: a camada sai sem fusão.
-  el.remove()
-  if (layer === el) layer = null
+  // Depois da entrada do índice (.35s).
+  window.setTimeout(() => { document.documentElement.style.backgroundColor = '' }, 500)
 }
 
 export function releaseOpen(): void {

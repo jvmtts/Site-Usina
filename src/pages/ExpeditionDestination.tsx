@@ -5,7 +5,7 @@ import '../expeditions/cinema.css'
 import './ExpeditionDestination.css'
 import { getDestination, PROVISIONAL, type Destination, type ExpeditionDay } from '../config/expeditions'
 import { NEXT_EDITION_ID, signupPath } from '../config/routes'
-import { holdClose, releaseOpen } from '../expeditions/openTransition'
+import { leaveTo, releaseOpen } from '../expeditions/openTransition'
 import { settleWithin } from '../expeditions/settleWithin'
 import NotFound from './NotFound'
 import WakeLine from '../expeditions/WakeLine'
@@ -272,18 +272,22 @@ export default function ExpeditionDestination() {
   const navigate = useNavigate()
   const destination = getDestination(slug)
   const [leaving, setLeaving] = useState(false)
+  const pageRef = useRef<HTMLDivElement>(null)
+  // Índice carregado de antemão: o '← Expedições' troca de página sem esperar a rede.
+  useEffect(() => { void import('./Expeditions').catch(() => undefined) }, [])
 
   if (!destination) return <NotFound />
 
   const goBack = async () => {
     if (leaving) return
     setLeaving(true)
-    await holdClose(destination.slug, destination.cover, destination.coverPosition)
+    // O índice carrega enquanto a página some: chega pronto, já no card.
+    await Promise.all([leaveTo(destination.slug, pageRef.current), import('./Expeditions')])
     navigate('/expedicoes')
   }
 
   return (
-    <div className={`cinema dest-page is-${destination.slug}`} style={{ '--accent': destination.theme.accent, '--accent2': destination.theme.accent2 } as CSSProperties}>
+    <div ref={pageRef} className={`cinema dest-page is-${destination.slug}`} style={{ '--accent': destination.theme.accent, '--accent2': destination.theme.accent2 } as CSSProperties}>
       <div className="cinema-grain" aria-hidden="true" />
       <button type="button" className="dest-back" onClick={goBack}>← Expedições</button>
       <Opening destination={destination} />

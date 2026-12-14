@@ -17,6 +17,7 @@ import Home from './pages/Home'
 import NotFound from './pages/NotFound'
 import { EXPEDITION_PATH, LEGACY_REDIRECTS } from './config/routes'
 import { scrollToSection } from './utils/scrollToSection'
+import { pendingClose } from './expeditions/openTransition'
 
 const pageImports = {
   '/expedicoes': () => import('./pages/Expeditions'),
@@ -50,6 +51,8 @@ function ScrollToTop({ pathname, hash }: Pick<Location, 'pathname' | 'hash'>) {
       sessionStorage.getItem(CATALOG_RESTORE_KEY) === 'true'
 
     if (shouldRestoreCatalog) return
+    // Volta de um destino: o índice rola sozinho até o card de onde se saiu.
+    if (pathname === '/expedicoes' && pendingClose()) return
 
     if (!pathname.startsWith('/catalogo')) {
       sessionStorage.removeItem(CATALOG_SCROLL_KEY)

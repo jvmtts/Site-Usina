@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import '../expeditions/cinema.css'
@@ -6,7 +6,7 @@ import './Expeditions.css'
 import { DESTINATIONS, INDEX_HERO, NEXT_UP, PROVISIONAL, type Destination } from '../config/expeditions'
 import { expeditionPath } from '../config/routes'
 import { rectInset } from '../expeditions/reelBand'
-import { pendingClose, playClose, playOpen, releaseOpen } from '../expeditions/openTransition'
+import { finishClose, pendingClose, playOpen, releaseOpen } from '../expeditions/openTransition'
 
 function Hero() {
   const ref = useRef<HTMLElement>(null)
@@ -35,11 +35,13 @@ function Hero() {
   )
 }
 
-function Card({ destination, index, instant, onOpen }: {
+function Card({ destination, index, instant, landing, onOpen }: {
   destination: Destination
   index: number
   /** Volta de um destino: card já pronto, sem entrada. */
   instant: boolean
+  /** O card de onde se voltou: assenta com um brilho. */
+  landing: boolean
   onOpen: (d: Destination, media: HTMLElement) => void
 }) {
   const ref = useRef<HTMLButtonElement>(null)
@@ -54,7 +56,7 @@ function Card({ destination, index, instant, onOpen }: {
       ref={ref}
       type="button"
       data-slug={d.slug}
-      className={`exp-card${soon ? ' is-soon' : ''}${inView || instant ? ' is-in' : ''}`}
+      className={`exp-card${soon ? ' is-soon' : ''}${inView || instant ? ' is-in' : ''}${landing ? ' is-landing' : ''}`}
       style={{ transitionDelay: `${(index % 2) * 110}ms` }}
       onClick={() => media.current && onOpen(d, media.current)}
     >
@@ -82,18 +84,13 @@ export default function Expeditions() {
 
   const [returning] = useState(pendingClose)
 
-  useEffect(() => {
-    const d = returning && DESTINATIONS.find(x => x.slug === returning)
-    const media = returning && document.querySelector<HTMLElement>(`[data-slug="${returning}"] .exp-card-media`)
-    // Sem volta pendente: tira qualquer camada que tenha sobrado.
-    if (!d || !media) { releaseOpen(); return }
-    // Um quadro depois: o ScrollToTop do App roda depois deste efeito e levaria a página ao topo.
-    const frame = requestAnimationFrame(() => {
-      media.scrollIntoView({ block: 'center', behavior: 'instant' })
-      playClose(() => media.getBoundingClientRect(), d.card.src)
-    })
-    return () => cancelAnimationFrame(frame)
+  // Antes da primeira pintura: o índice já aparece parado no card de onde se voltou.
+  useLayoutEffect(() => {
+    if (!returning) { releaseOpen(); return }
+    document.querySelector(`[data-slug="${returning}"]`)?.scrollIntoView({ block: 'center', behavior: 'instant' })
   }, [returning])
+  // Só depois: o ScrollToTop do App (que roda após este layout) ainda precisa ver a volta pendente.
+  useEffect(() => { if (returning) finishClose() }, [returning])
 
   const open = async (d: Destination, media: HTMLElement) => {
     if (opening.current) return
@@ -111,12 +108,12 @@ export default function Expeditions() {
       <div className="cinema-grain" aria-hidden="true" />
       <Hero />
       <section className="exp-section" aria-label="Próximas expedições">
-        {next.map((d, i) => <Card key={d.slug} destination={d} index={i} instant={!!returning} onOpen={open} />)}
+        {next.map((d, i) => <Card key={d.slug} destination={d} index={i} instant={!!returning} landing={d.slug === returning} onOpen={open} />)}
       </section>
       <section className="exp-section" aria-labelledby="exp-past-title">
         <h2 id="exp-past-title" className="exp-section-title cinema-display">Por onde já passamos</h2>
         <div className="exp-grid">
-          {past.map((d, i) => <Card key={d.slug} destination={d} index={i} instant={!!returning} onOpen={open} />)}
+          {past.map((d, i) => <Card key={d.slug} destination={d} index={i} instant={!!returning} landing={d.slug === returning} onOpen={open} />)}
         </div>
       </section>
     </div>

@@ -115,7 +115,7 @@ export const DESTINATIONS: Destination[] = [
     description: 'A próxima expedição off-road da Usina vai para Serra Negra.',
     cover: '/images/serra-negra-capa.webp', card: { src: '/images/serra-negra-capa.webp', hasTitle: false },
     facts: [{ label: 'Tipo', value: 'Off-road' }, { label: 'Onde', value: 'São Paulo' }],
-    days: [], gallery: ['/images/serra-negra-capa.webp'], nextEdition: { ...nextEdition('Serra Negra'), dateLabel: '27 e 28 de fevereiro de 2027' },
+    days: [], gallery: ['/images/serra-negra-capa.webp'], nextEdition: { ...nextEdition('Serra Negra'), dateLabel: '26 a 28 de fevereiro de 2027' },
     effect: 'poeira',
     theme: { accent: '#ff7b00', accent2: '#c86b3c', signature: 'poeira' }, signup: { endpoint: 'https://usebasin.com/f/52f4bd4c726f' },
   },

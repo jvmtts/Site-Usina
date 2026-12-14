@@ -92,6 +92,17 @@
 
 /* Volta de um destino: nada reencena, só a capa encolhendo até o card. */
 .exp-index.is-return .exp-hero h1 i, .exp-index.is-return .exp-hero-credit p { animation: none; }
+.exp-index.is-return { animation: exp-return .35s var(--cin-in) both; }
+@keyframes exp-return { from { opacity: 0; } }
+/* O card de onde se voltou assenta e solta um brilho, mostrando de onde a pessoa veio. */
+.exp-card.is-landing .exp-card-media { animation: exp-land .9s var(--cin-in) .1s both; }
+.exp-card.is-landing .exp-card-media::before {
+  content: ""; position: absolute; inset: 0; z-index: 2; pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--color-brand); background: #ffffff1f;
+  animation: exp-land-glow 1.1s var(--cin-in) .1s both;
+}
+@keyframes exp-land { from { transform: scale(1.04); } }
+@keyframes exp-land-glow { to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .exp-card-media { clip-path: none; }
@@ -99,4 +110,6 @@
   .exp-slide:not(:first-child) { display: none; }
   .exp-slide:first-child { opacity: 1; }
   .exp-hero-media img, .exp-hero h1 i, .exp-hero-credit p { animation: none; }
+  .exp-index.is-return, .exp-card.is-landing .exp-card-media { animation: none; }
+  .exp-card.is-landing .exp-card-media::before { display: none; }
 }

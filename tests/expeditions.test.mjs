@@ -33,9 +33,9 @@ test('fatos reais preservados', () => {
   assert.equal(getDestination('angra-paraty').days.length, 4)
 })
 
-test('próximas expedições: Angra × Paraty e depois Serra Negra, no fim de fevereiro de 2027', () => {
+test('próximas expedições: Angra × Paraty e depois Serra Negra, de 26 a 28 de fevereiro de 2027', () => {
   assert.deepEqual(NEXT_UP, ['angra-paraty', 'serra-negra'])
-  assert.equal(getDestination('serra-negra').nextEdition.dateLabel, '27 e 28 de fevereiro de 2027')
+  assert.equal(getDestination('serra-negra').nextEdition.dateLabel, '26 a 28 de fevereiro de 2027')
 })
 
 test('próxima edição sem dado real fica marcada como provisória', () => {
