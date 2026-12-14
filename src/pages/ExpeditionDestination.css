@@ -443,15 +443,17 @@
 .has-wake.is-trilha .dest-vt-dot::after { border-color: var(--accent); border-radius: 4px; }
 
 /* Monte Verde: lama acertando a lente na abertura. */
-.dest-lens-mud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; filter: drop-shadow(0 2px 3px #0008); }
-.lens-mud-core { stop-color: color-mix(in srgb, var(--accent2) 42%, #120a04); stop-opacity: .82; }
-.lens-mud-mid { stop-color: color-mix(in srgb, var(--accent2) 55%, #1a0f06); stop-opacity: .9; }
-.lens-mud-edge { stop-color: color-mix(in srgb, var(--accent2) 30%, #070402); stop-opacity: .95; }
-.lens-mud-shine { fill: #fff; opacity: .22; filter: blur(1.5px); }
-.lens-mud-drip { fill: color-mix(in srgb, var(--accent2) 40%, #0e0803); opacity: .85; transform-box: fill-box; transform-origin: top; animation: lens-drip 4s cubic-bezier(.5, 0, .8, .6) both; }
-.lens-mud-splat { transform-box: fill-box; transform-origin: center; animation: lens-hit .45s cubic-bezier(.2, 1.6, .4, 1) both; }
-@keyframes lens-hit { from { transform: scale(.1); opacity: 0; } 40% { opacity: 1; } }
-@keyframes lens-drip { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+/* Monte Verde: neblina de vale sobre a capa, que se desfaz com a rolagem. */
+.dest-fog { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.dest-fog-veil { position: absolute; inset: 0; background: linear-gradient(to bottom, #dfe6ea52, #dfe6ea30 55%, #dfe6ea18); }
+.dest-fog-layer { position: absolute; left: 0; width: 200%; display: flex; will-change: transform; animation: fog-drift var(--drift) linear infinite; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 30%, #000 70%, transparent); }
+.dest-fog-layer.is-far { top: 0; height: 60%; opacity: .7; --drift: 150s; }
+.dest-fog-layer.is-mid { top: 28%; height: 55%; opacity: .8; --drift: 105s; animation-direction: reverse; }
+.dest-fog-layer.is-near { bottom: -12%; height: 70%; opacity: 1; --drift: 75s; }
+.dest-fog-tile { flex: none; display: block; width: 50%; height: 100%; }
+@keyframes fog-drift { to { transform: translateX(-50%); } }
+.dest-fog.is-still { opacity: .45; }
+.dest-fog.is-still .dest-fog-layer { animation: none; }
 
 /* Monte Verde: rolo de roadbook de rali com a janela de leitura no meio. */
 .roadbook-band { position: relative; display: flex; align-items: center; margin: 12vh calc(-1 * clamp(20px, 5vw, 72px)) 0; padding: 0 clamp(8px, 3vw, 40px); rotate: -1.5deg; }
@@ -483,9 +485,6 @@
   .roadbook-tulip { width: 70px; height: 70px; }
   .roadbook-km { font-size: 28px; }
   .roadbook-window { width: 184px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .lens-mud-splat, .lens-mud-drip { animation: none; }
 }
 
 /* Serra Negra: estrada de terra empoeirada e carimbo de posto de controle em cada dia. */

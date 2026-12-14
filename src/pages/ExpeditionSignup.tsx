@@ -15,7 +15,7 @@ import UtvTop from '../expeditions/UtvTop'
 import TopoLines from '../expeditions/TopoLines'
 import ChartGrid from '../expeditions/ChartGrid'
 import DashGauges from '../expeditions/DashGauges'
-import LensMud from '../expeditions/LensMud'
+import ValleyFog from '../expeditions/ValleyFog'
 import '../expeditions/cinema.css'
 import './ExpeditionDestination.css'
 import './ExpeditionSignup.css'
@@ -1291,7 +1291,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
         {destination.effect && <Suspense fallback={null}><DustEffect src={destination.cover} kind={destination.effect} /></Suspense>}
         {destination.theme.signature === 'canion' && <TopoLines />}
         {destination.theme.signature === 'nautica' && <ChartGrid />}
-        {destination.theme.signature === 'trilha' && <LensMud />}
+        {destination.theme.signature === 'trilha' && <ValleyFog progress={scrollYProgress} />}
         <div className="sg-hero-shade" aria-hidden="true" />
         {destination.theme.signature === 'serra' && <DashGauges progress={scrollYProgress} />}
         <Link to={expeditionPath(destination.slug)} className="sg-back">← {destination.name}</Link>

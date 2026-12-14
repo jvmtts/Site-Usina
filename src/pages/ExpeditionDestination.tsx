@@ -16,7 +16,7 @@ import ChartGrid from '../expeditions/ChartGrid'
 import ChartBand from '../expeditions/ChartBand'
 import DashGauges from '../expeditions/DashGauges'
 import MudBand from '../expeditions/MudBand'
-import LensMud from '../expeditions/LensMud'
+import ValleyFog from '../expeditions/ValleyFog'
 import RoadbookBand from '../expeditions/RoadbookBand'
 import JumpBand from '../expeditions/JumpBand'
 import Lightbox from '../components/LightBox'
@@ -63,9 +63,9 @@ function Opening({ destination }: { destination: Destination }) {
         </motion.div>
         {destination.theme.signature === 'canion' && <TopoLines />}
         {destination.theme.signature === 'nautica' && <ChartGrid />}
+        {destination.theme.signature === 'trilha' && <ValleyFog progress={scrollYProgress} />}
         <div className="dest-open-shade" aria-hidden="true" />
         {destination.theme.signature === 'serra' && <DashGauges progress={scrollYProgress} />}
-        {destination.theme.signature === 'trilha' && <LensMud />}
         <motion.div className="dest-open-dark" aria-hidden="true" style={reduceMotion ? undefined : { opacity: dark }} />
         <motion.div className="dest-open-credit" style={reduceMotion ? undefined : { y: creditY, opacity: creditOpacity }}>
           <h1 id="dest-title" className="cinema-display">
