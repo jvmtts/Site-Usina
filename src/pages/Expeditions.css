@@ -29,14 +29,15 @@
 }
 .exp-hero h1 { font-size: clamp(76px, 15vw, 240px); margin: 0; }
 .exp-hero h1 span { display: block; overflow: hidden; padding-top: .14em; margin-top: -.14em; }
-.exp-hero h1 i { display: block; font-style: normal; animation: exp-rise 1.2s var(--cin-in) .15s both; }
+.exp-hero h1 i { display: block; font-style: normal; animation: exp-rise .8s var(--cin-in) .1s both; }
 @keyframes exp-rise { from { transform: translateY(105%); } to { transform: none; } }
-.exp-hero-credit p { max-width: 32ch; margin: 0; line-height: 1.5; color: #ffffffc8; animation: exp-fade .9s var(--cin-in) .6s both; }
+.exp-hero-credit p { max-width: 32ch; margin: 0; line-height: 1.5; color: #ffffffc8; animation: exp-fade .6s var(--cin-in) .35s both; }
 @keyframes exp-fade { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
 /* Cards */
 .exp-section { padding: 12vh clamp(20px, 5vw, 72px) 0; }
 .exp-section:last-child { padding-bottom: 16vh; }
+.exp-card.is-soon + .exp-card.is-soon { margin-top: clamp(40px, 7vh, 80px); }
 .exp-section-title { font-size: clamp(44px, 6vw, 96px); margin: 0 0 5vh; }
 .exp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 4vw, 56px) clamp(16px, 2vw, 28px); }
 
@@ -54,16 +55,16 @@
 /* Recorte na mídia, não no botão: no botão ele zeraria a área que o useInView mede. */
 .exp-card-media {
   position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px; background: #111;
-  clip-path: inset(100% 0 0 0); transition: clip-path 1.2s var(--cin-cut); transition-delay: inherit;
+  clip-path: inset(100% 0 0 0); transition: clip-path .8s var(--cin-cut); transition-delay: inherit;
 }
 .exp-card.is-in .exp-card-media { clip-path: inset(0); }
-.exp-card-info { opacity: 0; transition: opacity .8s var(--cin-in) .35s; }
+.exp-card-info { opacity: 0; transition: opacity .5s var(--cin-in) .2s; }
 .exp-card.is-in .exp-card-info { opacity: 1; }
 .exp-card.is-soon .exp-card-media { aspect-ratio: 21 / 9; }
 .exp-card-media img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
   transform: scale(1.12);
-  transition: transform 1.6s var(--cin-in), filter .6s var(--cin-in);
+  transition: transform 1s var(--cin-in), filter .6s var(--cin-in);
 }
 .exp-card.is-in .exp-card-media img { transform: scale(1); }
 .exp-card.is-in:hover .exp-card-media img,
@@ -88,6 +89,9 @@
   .exp-card-info { grid-template-columns: 2.2em 1fr; }
   .exp-card-meta { grid-column: 2; text-align: left; }
 }
+
+/* Volta de um destino: nada reencena, só a capa encolhendo até o card. */
+.exp-index.is-return .exp-hero h1 i, .exp-index.is-return .exp-hero-credit p { animation: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .exp-card-media { clip-path: none; }

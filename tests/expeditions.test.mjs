@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { existsSync } from 'node:fs'
-import { DESTINATIONS, getDestination, splitIntoDays, PROVISIONAL } from '../src/config/expeditions.ts'
+import { DESTINATIONS, getDestination, splitIntoDays, PROVISIONAL, NEXT_UP } from '../src/config/expeditions.ts'
 import { LEGACY_REDIRECTS, expeditionPath, signupPath, REGISTRATION_TARGET } from '../src/config/routes.ts'
 
 const onDisk = p => existsSync(new URL('../public' + decodeURI(p), import.meta.url))
@@ -33,8 +33,13 @@ test('fatos reais preservados', () => {
   assert.equal(getDestination('angra-paraty').days.length, 4)
 })
 
+test('próximas expedições: Angra × Paraty e depois Serra Negra, no fim de fevereiro de 2027', () => {
+  assert.deepEqual(NEXT_UP, ['angra-paraty', 'serra-negra'])
+  assert.equal(getDestination('serra-negra').nextEdition.dateLabel, '27 e 28 de fevereiro de 2027')
+})
+
 test('próxima edição sem dado real fica marcada como provisória', () => {
-  for (const d of DESTINATIONS) assert.match(d.nextEdition.dateLabel, new RegExp(PROVISIONAL))
+  for (const d of DESTINATIONS.filter(d => d.slug !== 'serra-negra')) assert.match(d.nextEdition.dateLabel, new RegExp(PROVISIONAL))
   assert.match(getDestination('serra-negra').nextEdition.signupUrl, /^https:\/\/wa\.me\//)
 })
 
@@ -52,7 +57,7 @@ test('URLs antigas apontam para as páginas novas', () => {
   assert.equal(LEGACY_REDIRECTS['/inscricao'], REGISTRATION_TARGET)
   assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026'], expeditionPath('campos-do-jordao'))
   assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026/inscricao'], `${expeditionPath('campos-do-jordao')}#proxima-edicao`)
-  assert.equal(REGISTRATION_TARGET, '/expedicoes/serra-negra/inscricao')
+  assert.equal(REGISTRATION_TARGET, '/expedicoes/angra-paraty/inscricao')
   assert.equal(signupPath('serra-negra'), '/expedicoes/serra-negra/inscricao')
 })
 

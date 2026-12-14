@@ -115,11 +115,14 @@ export const DESTINATIONS: Destination[] = [
     description: 'A próxima expedição off-road da Usina vai para Serra Negra.',
     cover: '/images/serra-negra-capa.webp', card: { src: '/images/serra-negra-capa.webp', hasTitle: false },
     facts: [{ label: 'Tipo', value: 'Off-road' }, { label: 'Onde', value: 'São Paulo' }],
-    days: [], gallery: ['/images/serra-negra-capa.webp'], nextEdition: nextEdition('Serra Negra'),
+    days: [], gallery: ['/images/serra-negra-capa.webp'], nextEdition: { ...nextEdition('Serra Negra'), dateLabel: '27 e 28 de fevereiro de 2027' },
     effect: 'poeira',
     theme: { accent: '#ff7b00', accent2: '#c86b3c', signature: 'poeira' }, signup: { endpoint: 'https://usebasin.com/f/52f4bd4c726f' },
   },
 ]
+
+/** Próximas expedições, na ordem em que acontecem. `status` diz só se a viagem já aconteceu. */
+export const NEXT_UP: readonly string[] = ['angra-paraty', 'serra-negra']
 
 export function getDestination(slug: string): Destination | undefined {
   return DESTINATIONS.find(d => d.slug === slug)

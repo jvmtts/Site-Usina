@@ -26,7 +26,7 @@ function NavCta({ transparent = false, compact = false, mobile = false }: NavCta
     <Link
       to={REGISTRATION_TARGET}
       className={mobile ? undefined : 'hidden lg:inline-flex'}
-      aria-label="Garantir vaga na Expedição Serra Negra"
+      aria-label="Garantir vaga na Expedição Angra × Paraty"
       onMouseEnter={() => setActive(true)}
       onMouseLeave={() => setActive(false)}
       onFocus={() => setActive(true)}

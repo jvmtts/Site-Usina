@@ -1,12 +1,12 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import '../expeditions/cinema.css'
 import './Expeditions.css'
-import { DESTINATIONS, INDEX_HERO, PROVISIONAL, type Destination } from '../config/expeditions'
+import { DESTINATIONS, INDEX_HERO, NEXT_UP, PROVISIONAL, type Destination } from '../config/expeditions'
 import { expeditionPath } from '../config/routes'
 import { rectInset } from '../expeditions/reelBand'
-import { playOpen, releaseOpen } from '../expeditions/openTransition'
+import { pendingClose, playClose, playOpen, releaseOpen } from '../expeditions/openTransition'
 
 function Hero() {
   const ref = useRef<HTMLElement>(null)
@@ -35,27 +35,31 @@ function Hero() {
   )
 }
 
-function Card({ destination, index, onOpen }: {
+function Card({ destination, index, instant, onOpen }: {
   destination: Destination
   index: number
+  /** Volta de um destino: card já pronto, sem entrada. */
+  instant: boolean
   onOpen: (d: Destination, media: HTMLElement) => void
 }) {
   const ref = useRef<HTMLButtonElement>(null)
   const media = useRef<HTMLDivElement>(null)
   const inView = useInView(ref, { once: true, amount: .2 })
   const d = destination
-  const soon = d.status === 'proxima'
+  const soon = NEXT_UP.includes(d.slug)
+  const date = d.nextEdition.dateLabel.includes(PROVISIONAL) ? 'Próxima expedição' : d.nextEdition.dateLabel
 
   return (
     <button
       ref={ref}
       type="button"
-      className={`exp-card${soon ? ' is-soon' : ''}${inView ? ' is-in' : ''}`}
+      data-slug={d.slug}
+      className={`exp-card${soon ? ' is-soon' : ''}${inView || instant ? ' is-in' : ''}`}
       style={{ transitionDelay: `${(index % 2) * 110}ms` }}
       onClick={() => media.current && onOpen(d, media.current)}
     >
       <div ref={media} className="exp-card-media">
-        <img src={d.card.src} alt="" loading={index < 3 ? 'eager' : 'lazy'} />
+        <img src={d.card.src} alt="" loading={index < 3 || instant ? 'eager' : 'lazy'} />
         {!d.card.hasTitle && (
           <span className="exp-card-title cinema-display" aria-hidden="true">{d.name}</span>
         )}
@@ -64,7 +68,7 @@ function Card({ destination, index, onOpen }: {
         <span className="exp-card-ord">{d.ord}</span>
         <span className="exp-card-name">{d.name}</span>
         <span className="exp-card-meta">
-          <b>{soon ? 'Próxima expedição' : `Próxima data ${PROVISIONAL}`}</b>
+          <b>{soon ? date : `Próxima data ${PROVISIONAL}`}</b>
           {d.state}, {d.mode}
         </span>
       </span>
@@ -76,8 +80,20 @@ export default function Expeditions() {
   const navigate = useNavigate()
   const opening = useRef(false)
 
-  // Fecha a cortina do "← Expedições" e qualquer camada que tenha sobrado.
-  useEffect(() => { releaseOpen() }, [])
+  const [returning] = useState(pendingClose)
+
+  useEffect(() => {
+    const d = returning && DESTINATIONS.find(x => x.slug === returning)
+    const media = returning && document.querySelector<HTMLElement>(`[data-slug="${returning}"] .exp-card-media`)
+    // Sem volta pendente: tira qualquer camada que tenha sobrado.
+    if (!d || !media) { releaseOpen(); return }
+    // Um quadro depois: o ScrollToTop do App roda depois deste efeito e levaria a página ao topo.
+    const frame = requestAnimationFrame(() => {
+      media.scrollIntoView({ block: 'center', behavior: 'instant' })
+      playClose(() => media.getBoundingClientRect(), d.card.src)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [returning])
 
   const open = async (d: Destination, media: HTMLElement) => {
     if (opening.current) return
@@ -87,20 +103,20 @@ export default function Expeditions() {
     navigate(expeditionPath(d.slug))
   }
 
-  const next = DESTINATIONS.filter(d => d.status === 'proxima')
-  const past = DESTINATIONS.filter(d => d.status === 'realizada')
+  const next = NEXT_UP.map(slug => DESTINATIONS.find(d => d.slug === slug)!)
+  const past = DESTINATIONS.filter(d => !NEXT_UP.includes(d.slug))
 
   return (
-    <div className="cinema exp-index">
+    <div className={`cinema exp-index${returning ? ' is-return' : ''}`}>
       <div className="cinema-grain" aria-hidden="true" />
       <Hero />
-      <section className="exp-section" aria-label="Próxima expedição">
-        {next.map((d, i) => <Card key={d.slug} destination={d} index={i} onOpen={open} />)}
+      <section className="exp-section" aria-label="Próximas expedições">
+        {next.map((d, i) => <Card key={d.slug} destination={d} index={i} instant={!!returning} onOpen={open} />)}
       </section>
       <section className="exp-section" aria-labelledby="exp-past-title">
         <h2 id="exp-past-title" className="exp-section-title cinema-display">Por onde já passamos</h2>
         <div className="exp-grid">
-          {past.map((d, i) => <Card key={d.slug} destination={d} index={i} onOpen={open} />)}
+          {past.map((d, i) => <Card key={d.slug} destination={d} index={i} instant={!!returning} onOpen={open} />)}
         </div>
       </section>
     </div>

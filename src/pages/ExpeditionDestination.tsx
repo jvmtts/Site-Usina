@@ -5,7 +5,7 @@ import '../expeditions/cinema.css'
 import './ExpeditionDestination.css'
 import { getDestination, PROVISIONAL, type Destination, type ExpeditionDay } from '../config/expeditions'
 import { NEXT_EDITION_ID, signupPath } from '../config/routes'
-import { playCurtain, releaseOpen } from '../expeditions/openTransition'
+import { holdClose, releaseOpen } from '../expeditions/openTransition'
 import { settleWithin } from '../expeditions/settleWithin'
 import NotFound from './NotFound'
 import WakeLine from '../expeditions/WakeLine'
@@ -278,7 +278,7 @@ export default function ExpeditionDestination() {
   const goBack = async () => {
     if (leaving) return
     setLeaving(true)
-    await playCurtain()
+    await holdClose(destination.slug, destination.cover, destination.coverPosition)
     navigate('/expedicoes')
   }
 

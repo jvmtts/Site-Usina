@@ -1,9 +1,9 @@
 export const expeditionPath = (slug: string) => `/expedicoes/${slug}`
 export const signupPath = (slug: string) => `${expeditionPath(slug)}/inscricao`
-export const EXPEDITION_PATH = expeditionPath('serra-negra')
+export const EXPEDITION_PATH = expeditionPath('angra-paraty')
 export const NEXT_EDITION_ID = 'proxima-edicao'
 export const REGISTRATION_SECTION_ID = 'formulario'
-export const REGISTRATION_TARGET = signupPath('serra-negra')
+export const REGISTRATION_TARGET = signupPath('angra-paraty')
 
 // Endereços antigos que já foram divulgados continuam abrindo a página certa.
 export const LEGACY_REDIRECTS: Record<string, string> = {

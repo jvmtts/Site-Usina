@@ -6,7 +6,7 @@ const FULL = 'inset(0px 0px 0px 0px)'
 const SAFETY_MS = 1500
 
 let layer: HTMLDivElement | null = null
-let curtain: HTMLDivElement | null = null
+let closing: string | null = null
 let safety: number | undefined
 
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -31,35 +31,83 @@ export async function playOpen(from: string, src: string, position?: string): Pr
   if (reduced()) return
   releaseOpen()
   const el = fixedLayer(80)
-  const img = new Image()
-  img.alt = ''
-  img.src = src
-  Object.assign(img.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover', objectPosition: position ?? 'center' })
+  const img = coverImage(src, position)
   el.append(img)
   layer = el
   // Não deixa o clique sem resposta se a foto demorar: abre com o que já tiver carregado.
   await settleWithin(img.decode(), 400)
-  const timing = { duration: 1000, easing: CUT, fill: 'forwards' as const }
+  const timing = { duration: 700, easing: CUT, fill: 'forwards' as const }
   img.animate([{ transform: 'scale(1.12)' }, { transform: 'scale(1)' }], timing)
   await el.animate([{ clipPath: from }, { clipPath: FULL }], timing).finished.catch(() => undefined)
   safety = window.setTimeout(releaseOpen, SAFETY_MS)
 }
 
-/** Fusão para preto antes de voltar ao índice. */
-export async function playCurtain(): Promise<void> {
-  if (reduced()) return
+function coverImage(src: string, position?: string) {
+  const img = new Image()
+  img.alt = ''
+  img.src = src
+  Object.assign(img.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', objectFit: 'cover', objectPosition: position ?? 'center' })
+  return img
+}
+
+/** Volta ao índice: a capa do destino cobre a tela e espera o índice dizer onde fica o card. */
+export async function holdClose(slug: string, src: string, position?: string): Promise<void> {
   releaseOpen()
-  const el = fixedLayer(85)
-  el.style.background = '#000'
-  curtain = el
-  await el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: CUT, fill: 'forwards' }).finished.catch(() => undefined)
+  closing = slug
+  if (reduced()) return
+  const el = fixedLayer(80)
+  el.append(coverImage(src, position))
+  layer = el
+  // Sem índice montado a tempo (rede lenta, erro), a camada não fica presa.
+  safety = window.setTimeout(releaseOpen, SAFETY_MS * 2)
+  await el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease-out' }).finished.catch(() => undefined)
+}
+
+/** Slug do destino de onde se está voltando; vale até `playClose` ou `releaseOpen`. */
+export function pendingClose(): string | null {
+  return closing
+}
+
+// Mesma curva do CUT (.76,0,.24,1), para a volta casar com a abertura.
+const cut = (t: number) => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
+
+/**
+ * Inverso da abertura: a capa encolhe da tela cheia até o card, já virando a imagem do card.
+ * O alvo é medido a cada quadro: se algo acima do card se mexer no meio, a capa acompanha.
+ */
+export async function playClose(target: () => DOMRect, cardSrc: string): Promise<void> {
+  closing = null
+  const el = layer
+  if (!el) return
+  window.clearTimeout(safety)
+  // Aba em segundo plano pausa os quadros: o prazo garante que a camada sai.
   safety = window.setTimeout(releaseOpen, SAFETY_MS)
+  const card = coverImage(cardSrc)
+  card.style.opacity = '0'
+  el.append(card)
+  const duration = 650
+  const start = performance.now()
+  await new Promise<void>(done => {
+    const frame = (now: number) => {
+      const t = Math.min(1, (now - start) / duration)
+      const e = cut(t)
+      const r = target()
+      const w = window.innerWidth, h = window.innerHeight
+      el.style.clipPath = `inset(${r.top * e}px ${(w - r.right) * e}px ${(h - r.bottom) * e}px ${r.left * e}px)`
+      card.style.opacity = String(Math.min(1, t * 1.6))
+      if (t < 1) requestAnimationFrame(frame)
+      else done()
+    }
+    requestAnimationFrame(frame)
+  })
+  // O card embaixo é a mesma imagem no mesmo lugar: a camada sai sem fusão.
+  el.remove()
+  if (layer === el) layer = null
 }
 
 export function releaseOpen(): void {
+  closing = null
   window.clearTimeout(safety)
   fadeAway(layer, 250)
-  fadeAway(curtain, 300)
   layer = null
-  curtain = null
 }
