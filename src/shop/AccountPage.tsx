@@ -25,7 +25,6 @@ const dates = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
 type AccessMode = 'login' | 'signup' | 'recover'
 type ConfirmType = 'email' | 'signup' | 'recovery'
 
-
 function accessPath(destination: string, recover = false) {
   const params = new URLSearchParams({ voltar: destination })
   if (recover) params.set('modo', 'recuperar')
