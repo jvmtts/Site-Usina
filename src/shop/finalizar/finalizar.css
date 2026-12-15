@@ -1,0 +1,115 @@
+/* /finalizar: dark order column on the left (the side cart grows into it), light steps on the right. */
+.finalizar {
+  --stage: #171a15;
+  --paper: #f6f6f3;
+  --ink: #141610;
+  --orange: #ff8e23;
+  --orange-deep: #ff7b00;
+  display: grid;
+  grid-template-columns: 41% minmax(0, 1fr);
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.finalizar-stage {
+  position: sticky;
+  top: 0;
+  display: flex;
+  height: 100vh;
+  height: 100dvh;
+  flex-direction: column;
+  gap: 1.6rem;
+  padding: 1.7rem clamp(1.6rem, 3.4vw, 3.4rem) 2rem;
+  overflow-y: auto;
+  background: var(--stage);
+  color: var(--paper);
+}
+
+.finalizar-stage-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.finalizar-brand {
+  color: var(--paper);
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+}
+
+.finalizar-edit {
+  padding: 0.4rem 0;
+  border: 0;
+  background: none;
+  color: rgb(246 246 243 / 72%);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.finalizar-edit:hover { color: var(--paper); }
+
+.finalizar-stage h2,
+.finalizar-form h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.finalizar-stage h2 { font-size: clamp(1.6rem, 2.4vw, 2.2rem); }
+
+.finalizar-form {
+  padding: clamp(2rem, 5vw, 4.4rem) clamp(1.4rem, 5vw, 5rem) 8rem;
+}
+
+.finalizar-form h1 { font-size: clamp(2rem, 3.6vw, 3.1rem); }
+
+.finalizar-empty {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  place-content: center;
+  justify-items: center;
+  gap: 1rem;
+  padding: 2rem;
+  background: #f6f6f3;
+  color: #141610;
+  text-align: center;
+}
+
+.finalizar-empty h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+  font-weight: 900;
+}
+
+.finalizar-empty p { margin: 0; color: #5b5e55; }
+
+.finalizar :focus-visible,
+.finalizar-empty :focus-visible {
+  outline: 2px solid var(--orange, #ff8e23);
+  outline-offset: 3px;
+}
+
+@media (max-width: 740px) {
+  .finalizar { grid-template-columns: minmax(0, 1fr); }
+
+  .finalizar-stage {
+    z-index: 5;
+    height: auto;
+    gap: 0.5rem;
+    padding: 0.9rem 1.2rem;
+  }
+
+  .finalizar-stage h2 { font-size: 1.05rem; }
+}

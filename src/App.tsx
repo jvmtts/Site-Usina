@@ -8,11 +8,13 @@ import {
   useLocation,
   type Location,
 } from 'react-router-dom'
-import { motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import { CatalogProvider } from './catalog/CatalogProvider'
-import { ShopProvider } from './shop/ShopProvider'
+import { ShopProvider, useShop } from './shop/ShopProvider'
+import { checkoutPath } from './shop/destinations'
+import CartDrawer from './shop/CartDrawer'
 import RouteSweep, { ROUTE_SWEEP_LOGO } from './components/RouteSweep'
 import Home from './pages/Home'
 import { EXPEDITION_PATH, MONTE_VERDE_ARCHIVE, MONTE_VERDE_PATH, REGISTRATION_PATH } from './config/routes'
@@ -30,6 +32,7 @@ const Catalog = lazy(pageImports['/catalogo'])
 const Contact = lazy(pageImports['/contato'])
 const AccountPage = lazy(() => import('./shop/AccountPage'))
 const CartPage = lazy(() => import('./shop/CartPage'))
+const FinalizarPage = lazy(() => import('./shop/finalizar/FinalizarPage'))
 const Legal = lazy(() => import('./pages/Legal'))
 const UpcomingExpedition = lazy(pageImports[EXPEDITION_PATH])
 const MAIN_ROUTES = new Set(['/', '/expedicoes', '/catalogo', '/contato', EXPEDITION_PATH])
@@ -140,12 +143,14 @@ function AnimatedRoutes({
   onIntroComplete,
 }: AnimatedRoutesProps) {
   const reduceMotion = useReducedMotion()
+  // Coming from the side cart, the drawer itself already became the page: no extra fade.
+  const fromDrawer = Boolean((location.state as { fromDrawer?: boolean } | null)?.fromDrawer)
 
   return (
     <motion.div
       key={location.pathname}
       className="route-frame"
-      initial={reduceMotion || insideSweep ? false : { opacity: 0, y: 6 }}
+      initial={reduceMotion || insideSweep || fromDrawer ? false : { opacity: 0, y: 6 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: reduceMotion ? 0 : 0.24, ease: [0.16, 1, 0.3, 1] }}
     >
@@ -172,6 +177,7 @@ function AnimatedRoutes({
           <Route path="/catalogo/*" element={<Catalog />} />
           <Route path="/conta/*" element={<AccountPage />} />
           <Route path="/carrinho" element={<CartPage />} />
+          <Route path={checkoutPath} element={<FinalizarPage />} />
           <Route path="/contato" element={<Contact />} />
           {['/termos-de-compra', '/trocas-e-devolucoes', '/privacidade'].map(path => (
             <Route key={path} path={path} element={<Legal />} />
@@ -187,6 +193,12 @@ function AppShell() {
   const location = useLocation()
   const { pathname, search } = location
   const reduceMotion = useReducedMotion()
+  const { cartOpen, closeCart } = useShop()
+  // The checkout fills the screen on its own, without the site menu and footer.
+  const checkout = pathname === checkoutPath
+  const fromDrawer = Boolean((location.state as { fromDrawer?: boolean } | null)?.fromDrawer)
+  // Any other page change closes the side cart; /finalizar closes it itself once on screen.
+  useEffect(() => { if (!fromDrawer) closeCart() }, [pathname, fromDrawer, closeCart])
   const [displayedLocation, setDisplayedLocation] = useState(location)
   const [routePhase, setRoutePhase] = useState<RoutePhase>('idle')
   const [introPhase, setIntroPhase] = useState<'intro' | 'content' | 'complete'>(() => {
@@ -268,7 +280,7 @@ function AppShell() {
     <div className="site-shell">
       <a className="skip-link" href="#main-content">Pular para o conteúdo</a>
       <ScrollToTop pathname={displayedLocation.pathname} hash={displayedLocation.hash} />
-      <Navbar revealed={homeContentVisible} />
+      {!checkout && <Navbar revealed={homeContentVisible} />}
       {transitioning && (
         <RouteSweep
           phase={routePhase === 'covering' ? 'covering' : 'revealing'}
@@ -286,7 +298,10 @@ function AppShell() {
           onIntroComplete={completeHomeIntro}
         />
       </main>
-      <Footer />
+      {!checkout && <Footer />}
+      <AnimatePresence>
+        {cartOpen && <CartDrawer onClose={closeCart} />}
+      </AnimatePresence>
     </div>
   )
 }

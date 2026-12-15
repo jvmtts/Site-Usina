@@ -614,3 +614,11 @@
 .shop-dispatch svg { flex: none; margin-top: 0.05rem; color: #2f7a3a; }
 .shop-cart-summary .shop-dispatch { margin: 0 0 1rem; color: #d3d7cb; }
 .shop-cart-summary .shop-dispatch svg { color: #ff9d53; }
+
+/* Passage to /finalizar: the cart content fades while the panel grows and darkens into the order column. */
+.shop-cart-drawer-panel[data-morphing] { box-shadow: none; }
+.shop-cart-drawer-panel[data-morphing] > * {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}

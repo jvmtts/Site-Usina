@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, ChevronDown, CircleUserRound, Heart, LogOut, MapPin, Package, ShoppingBag } from 'lucide-react'
 import { useShop } from './ShopProvider'
-import CartDrawer from './CartDrawer'
 import './shop.css'
 
 const profileLinks = [
@@ -13,7 +12,7 @@ const profileLinks = [
 ]
 
 export default function HeaderActions({ transparent }: { transparent: boolean }) {
-  const { user, count, action } = useShop()
+  const { user, count, action, cartOpen, openCart } = useShop()
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const reduced = useReducedMotion()
@@ -23,7 +22,6 @@ export default function HeaderActions({ transparent }: { transparent: boolean })
   const [pinned, setPinned] = useState(false)
   const [leaving, setLeaving] = useState(false)
   const [error, setError] = useState('')
-  const [cartOpen, setCartOpen] = useState(false)
   const expanded = Boolean(user && (hover || pinned))
 
   function close() {
@@ -32,7 +30,6 @@ export default function HeaderActions({ transparent }: { transparent: boolean })
   }
 
   useEffect(() => { close() }, [pathname, user?.id])
-  useEffect(() => { setCartOpen(false) }, [pathname])
   useEffect(() => {
     if (!expanded) return
     const outside = (event: PointerEvent) => {
@@ -114,7 +111,7 @@ export default function HeaderActions({ transparent }: { transparent: boolean })
       <button type="button" className="shop-header-control shop-cart-toggle"
         aria-haspopup="dialog" aria-expanded={cartOpen}
         aria-controls={cartOpen ? 'shop-cart-drawer' : undefined}
-        onClick={() => { close(); setCartOpen(true) }}
+        onClick={() => { close(); openCart() }}
         aria-label={count ? 'Carrinho, ' + count + (count === 1 ? ' item' : ' itens') : 'Carrinho'}>
         <ShoppingBag size={20} strokeWidth={1.65} aria-hidden="true" />
         <AnimatePresence>
@@ -128,9 +125,6 @@ export default function HeaderActions({ transparent }: { transparent: boolean })
           )}
         </AnimatePresence>
       </button>
-      <AnimatePresence>
-        {cartOpen && <CartDrawer onClose={() => setCartOpen(false)} />}
-      </AnimatePresence>
     </div>
   )
 }
