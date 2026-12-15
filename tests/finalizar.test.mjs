@@ -4,7 +4,7 @@ import { actionLabel, checkoutProgress, newAddressId } from '../src/shop/finaliz
 import { cheapestOption } from '../src/shop/checkout.ts'
 import { arrivalLabel, payDeadline } from '../src/shop/finalizar/dates.ts'
 import { wakePath, wakeX } from '../src/shop/finalizar/wake.ts'
-import { checkoutFromReview, isCheckoutReturn, safeDestination } from '../src/shop/destinations.ts'
+import { checkoutFromReview, isCheckoutReturn, returnPlace, safeDestination } from '../src/shop/destinations.ts'
 
 const base = {
   hasAddress: true, postalCode: '02636000', quoting: false, shippingError: false, hasShipping: true,
@@ -126,4 +126,14 @@ test('a linha do jet faz meia onda entre as boias, alternando o lado', () => {
   const path = wakePath([0, 100, 200], 20, 15, -60)
   assert.match(path, /^M/)
   assert.match(path, / 200\.0$/)
+})
+
+test('o Voltar do fechamento leva à última página de compra e diz qual é', () => {
+  assert.deepEqual(returnPlace('/catalogo/produto/ca-1?cor=Ice'), { to: '/catalogo/produto/ca-1?cor=Ice', label: 'Voltar ao produto' })
+  assert.deepEqual(returnPlace('/catalogo'), { to: '/catalogo', label: 'Voltar ao catálogo' })
+  assert.deepEqual(returnPlace('/expedicoes'), { to: '/expedicoes', label: 'Voltar ao site' })
+  // Nothing saved, an outside address or a login page: the catalog.
+  assert.deepEqual(returnPlace(null), { to: '/catalogo', label: 'Voltar ao catálogo' })
+  assert.deepEqual(returnPlace('//exemplo.com'), { to: '/catalogo', label: 'Voltar ao catálogo' })
+  assert.deepEqual(returnPlace('/conta/entrar?voltar=%2Ffinalizar'), { to: '/catalogo', label: 'Voltar ao catálogo' })
 })

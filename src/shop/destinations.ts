@@ -26,3 +26,16 @@ export function checkoutFromReview(search: string) {
   const item = params.get('item')
   return checkoutPath + (item ? '?item=' + encodeURIComponent(item) : '')
 }
+
+// The last shopping page before the checkout, so its "Voltar" goes back there instead of a login screen.
+export const returnKey = 'usina.voltar'
+
+export function returnPlace(path: string | null) {
+  if (!path || !path.startsWith('/') || path.startsWith('//') || path.startsWith('/conta') || path.startsWith(checkoutPath)) {
+    return { to: '/catalogo', label: 'Voltar ao catálogo' }
+  }
+  if (path.startsWith('/catalogo/produto/')) return { to: path, label: 'Voltar ao produto' }
+  if (path.startsWith('/catalogo')) return { to: path, label: 'Voltar ao catálogo' }
+  if (path.startsWith('/carrinho')) return { to: path, label: 'Voltar ao carrinho' }
+  return { to: path, label: 'Voltar ao site' }
+}

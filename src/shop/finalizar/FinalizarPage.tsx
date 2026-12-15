@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { ArrowRight, ShoppingBag } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ShoppingBag } from 'lucide-react'
 import { checkoutHref } from '../CartContents'
+import { returnKey, returnPlace } from '../destinations'
 import { useShop } from '../ShopProvider'
 import { AddressSheet } from './AddressSheet'
 import { CheckoutDock, CheckoutSteps } from './CheckoutSteps'
@@ -30,6 +31,9 @@ export default function FinalizarPage() {
   const [sheet, setSheet] = useState<string | null>(null)
   const [fresh, setFresh] = useState<string>()
   const autoOpened = useRef(false)
+  const [back] = useState(() => {
+    try { return returnPlace(window.sessionStorage.getItem(returnKey)) } catch { return returnPlace(null) }
+  })
 
   // The side cart grew into this page: now that it is on screen, drop the drawer and forget the passage,
   // so a reload shows the normal entrance.
@@ -127,6 +131,7 @@ export default function FinalizarPage() {
         animate={{ x: 0, opacity: 1 }}
         transition={{ duration: 0.8, ease }}>
         <div className="finalizar-form-in">
+          <Link className="finalizar-back" to={back.to}><ArrowLeft size={17} aria-hidden="true" />{back.label}</Link>
           <h1 id="finalizar-title">Finalizar compra</h1>
           <p className="finalizar-lead">Falta pouco para o seu pedido sair daqui.</p>
           {!loading && (

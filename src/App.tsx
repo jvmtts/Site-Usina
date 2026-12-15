@@ -13,7 +13,7 @@ import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import { CatalogProvider } from './catalog/CatalogProvider'
 import { ShopProvider, useShop } from './shop/ShopProvider'
-import { checkoutPath } from './shop/destinations'
+import { checkoutPath, returnKey } from './shop/destinations'
 import CartDrawer from './shop/CartDrawer'
 import RouteSweep, { ROUTE_SWEEP_LOGO } from './components/RouteSweep'
 import Home from './pages/Home'
@@ -199,6 +199,11 @@ function AppShell() {
   const fromDrawer = Boolean((location.state as { fromDrawer?: boolean } | null)?.fromDrawer)
   // Any other page change closes the side cart; /finalizar closes it itself once on screen.
   useEffect(() => { if (!fromDrawer) closeCart() }, [pathname, fromDrawer, closeCart])
+  // Remember the last shopping page for the checkout's "Voltar" (login and account pages don't count).
+  useEffect(() => {
+    if (checkout || pathname.startsWith('/conta')) return
+    try { window.sessionStorage.setItem(returnKey, pathname + search) } catch { /* private mode: falls back to the catalog */ }
+  }, [checkout, pathname, search])
   const [displayedLocation, setDisplayedLocation] = useState(location)
   const [routePhase, setRoutePhase] = useState<RoutePhase>('idle')
   const [introPhase, setIntroPhase] = useState<'intro' | 'content' | 'complete'>(() => {
