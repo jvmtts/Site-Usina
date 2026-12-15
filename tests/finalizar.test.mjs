@@ -3,6 +3,7 @@ import test from 'node:test'
 import { actionLabel, checkoutProgress, newAddressId } from '../src/shop/finalizar/progress.ts'
 import { cheapestOption } from '../src/shop/checkout.ts'
 import { arrivalLabel, payDeadline } from '../src/shop/finalizar/dates.ts'
+import { wakePath, wakeX } from '../src/shop/finalizar/wake.ts'
 import { checkoutFromReview, isCheckoutReturn, safeDestination } from '../src/shop/destinations.ts'
 
 const base = {
@@ -116,4 +117,13 @@ test('a revisão antiga leva ao fechamento com o mesmo item', () => {
 test('endereço recém-salvo é o que não existia antes', () => {
   assert.equal(newAddressId(['a'], [{ id: 'a' }, { id: 'b' }]), 'b')
   assert.equal(newAddressId(['a'], [{ id: 'a' }]), undefined)
+})
+
+test('a linha do jet faz meia onda entre as boias, alternando o lado', () => {
+  assert.equal(wakeX(0, [0, 100, 200], 20, 15), 20)
+  assert.equal(wakeX(50, [0, 100, 200], 20, 15), 35)
+  assert.equal(wakeX(150, [0, 100, 200], 20, 15), 5)
+  const path = wakePath([0, 100, 200], 20, 15, -60)
+  assert.match(path, /^M/)
+  assert.match(path, / 200\.0$/)
 })

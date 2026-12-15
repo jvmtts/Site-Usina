@@ -397,6 +397,30 @@
 @keyframes finalizar-swap { from { opacity: 0; transform: translateY(100%); } }
 @keyframes finalizar-sheen { 55%, 100% { transform: translateX(120%); } }
 
+/* ── the jet wake ── */
+.finalizar-wake { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; }
+.finalizar-wake-course { fill: none; stroke: #cfd3c6; stroke-width: 2; stroke-dasharray: 1 8; stroke-linecap: round; }
+.finalizar-wake-glow { fill: none; stroke: rgb(255 123 0 / 16%); stroke-width: 14; stroke-linecap: round; }
+.finalizar-wake-foam { fill: none; stroke: #ffb46e; stroke-width: 1.6; stroke-dasharray: 5 6; stroke-linecap: round; animation: finalizar-foam 1.4s linear infinite; }
+.finalizar-wake-foam.late { opacity: 0.75; animation-delay: -0.7s; }
+.finalizar-wake-core { fill: none; stroke: var(--orange-hot); stroke-width: 2.6; stroke-linecap: round; }
+.finalizar-wake[data-reduce] .finalizar-wake-foam { display: none; }
+@keyframes finalizar-foam { to { stroke-dashoffset: -22; } }
+.finalizar-jet-bob { transform-box: fill-box; transform-origin: center; animation: finalizar-bob 2.4s ease-in-out infinite; }
+.finalizar-wake.moving .finalizar-jet-bob { animation-duration: 0.5s; }
+@keyframes finalizar-bob { 50% { transform: translateY(1.6px) rotate(3deg); } }
+.finalizar-jet .hull { fill: #fff; stroke: #141610; stroke-width: 1.4; }
+.finalizar-jet .stripe { fill: none; stroke: var(--orange-hot); stroke-width: 2.2; stroke-linecap: round; }
+.finalizar-jet .seat { fill: #141610; }
+.finalizar-jet .bar { stroke: #141610; stroke-width: 1.8; stroke-linecap: round; }
+.finalizar-jet .pilot { fill: var(--orange-hot); stroke: #141610; stroke-width: 1.2; }
+.finalizar-spray circle { fill: #ffd0a1; opacity: 0; }
+.finalizar-wake.moving .finalizar-spray circle { animation: finalizar-spray 0.5s ease-out infinite; }
+.finalizar-wake.moving .finalizar-spray circle:nth-child(2) { animation-delay: 0.17s; }
+.finalizar-wake.moving .finalizar-spray circle:nth-child(3) { animation-delay: 0.34s; }
+.finalizar-wake[data-reduce] .finalizar-jet-bob { animation: none; }
+@keyframes finalizar-spray { 0% { opacity: 0.9; transform: translate(0, 0) scale(0.6); } 100% { opacity: 0; transform: translate(var(--dx), -14px) scale(1.4); } }
+
 /* ── delivery ── */
 .finalizar-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .finalizar-field .finalizar-cep { font-size: 1.2rem; letter-spacing: 0.04em; }

@@ -10,6 +10,7 @@ import { DeliveryStep } from './DeliveryStep'
 import { OrderStage } from './OrderStage'
 import { checkoutProgress } from './progress'
 import { useCheckout } from './useCheckout'
+import { WakeRoute } from './WakeRoute'
 import './finalizar.css'
 
 const ease = [0.16, 1, 0.3, 1] as const
@@ -55,6 +56,14 @@ export default function FinalizarPage() {
   // Coupon and payment open once and stay open, even if a field is cleared afterwards.
   const [revealed, setRevealed] = useState(false)
   if (progress.ready && !revealed) setRevealed(true)
+  // Let the new buoys open up first, then the jet rides down to payment.
+  const [rideDown, setRideDown] = useState(false)
+  useEffect(() => {
+    if (!revealed) return
+    const timer = window.setTimeout(() => setRideDown(true), 900)
+    return () => window.clearTimeout(timer)
+  }, [revealed])
+  const jetStop = progress.jetStop === 3 && !rideDown ? 1 : progress.jetStop
 
   // A quoted CEP without an address opens the window by itself, once; a freight error keeps it closed.
   const quotedWithoutAddress = ready && !address && checkout.postalCode.length === 8 && Boolean(shipping.selected)
@@ -122,7 +131,9 @@ export default function FinalizarPage() {
           <p className="finalizar-lead">Falta pouco para o seu pedido sair daqui.</p>
           {!loading && (
             <CheckoutSteps checkout={checkout} progress={progress} revealed={revealed} buoys={buoys} onAddress={openAddress}
-              delivery={<DeliveryStep checkout={checkout} fresh={fresh} onNewAddress={() => { autoOpened.current = true; setSheet('') }} />} />
+              delivery={<DeliveryStep checkout={checkout} fresh={fresh} onNewAddress={() => { autoOpened.current = true; setSheet('') }} />}>
+              <WakeRoute buoys={buoys} count={revealed ? 4 : 2} target={jetStop} />
+            </CheckoutSteps>
           )}
         </div>
         {!loading && <CheckoutDock checkout={checkout} progress={progress} onAction={act} />}
