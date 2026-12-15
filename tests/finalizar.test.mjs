@@ -3,6 +3,7 @@ import test from 'node:test'
 import { actionLabel, checkoutProgress } from '../src/shop/finalizar/progress.ts'
 import { cheapestOption } from '../src/shop/checkout.ts'
 import { arrivalLabel, payDeadline } from '../src/shop/finalizar/dates.ts'
+import { checkoutFromReview, isCheckoutReturn, safeDestination } from '../src/shop/destinations.ts'
 
 const base = {
   hasAddress: true, postalCode: '02636000', quoting: false, shippingError: false, hasShipping: true,
@@ -92,4 +93,22 @@ test('data de chegada conta os dias úteis a partir do despacho', () => {
 test('pedido aprovado tem 2 dias para ser pago, no horário de Brasília', () => {
   assert.equal(payDeadline('2026-12-16T17:00:00Z'), 'sex, 18/12, às 14h')
   assert.equal(payDeadline('2026-12-16T17:30:00Z'), 'sex, 18/12, às 14h30')
+})
+
+test('volta do login e de Meus endereços aceita o fechamento, com ou sem item', () => {
+  assert.equal(safeDestination('/finalizar'), '/finalizar')
+  assert.equal(safeDestination('/finalizar?item=ca-1%2Fca-2'), '/finalizar?item=ca-1%2Fca-2')
+  assert.equal(safeDestination('/finalizar?item=..%2Fx'), null)
+  assert.equal(safeDestination('https://x.com'), null)
+  assert.equal(safeDestination('/carrinho?etapa=revisao'), '/carrinho?etapa=revisao')
+  assert.equal(safeDestination('/catalogo/produto/ca-1'), '/catalogo/produto/ca-1')
+  assert.equal(safeDestination('/conta/enderecos'), '/conta/enderecos')
+  assert.equal(isCheckoutReturn('/finalizar?item=a%2Fb'), true)
+  assert.equal(isCheckoutReturn('/conta/pedidos'), false)
+})
+
+test('a revisão antiga leva ao fechamento com o mesmo item', () => {
+  assert.equal(checkoutFromReview('?etapa=revisao'), '/finalizar')
+  assert.equal(checkoutFromReview('?etapa=revisao&item=a%2Fb'), '/finalizar?item=a%2Fb')
+  assert.equal(checkoutFromReview('?item=a%2Fb'), null)
 })

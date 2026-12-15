@@ -6,6 +6,7 @@ import { useCatalog } from '../catalog/catalogContext'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { useShop } from './ShopProvider'
 import { AddressForm } from './AddressForm'
+import { checkoutFromReview, isCheckoutReturn, safeDestination } from './destinations'
 import { correiosObjectCode, orderSteps } from './order-tracking'
 import type { Address, AddressDraft, Order } from './types'
 import './account.css'
@@ -16,7 +17,6 @@ const tabs = [
   { path: '/conta/enderecos', title: 'Meus endereços', label: 'Endereços', icon: MapPin, description: 'Onde entregamos os seus pedidos.' },
 ] as const
 const defaultDestination = tabs[0].path
-const reviewPath = '/carrinho?etapa=revisao'
 const loginPath = '/conta/entrar'
 const unavailableMessage = 'O acesso à conta está temporariamente indisponível. Tente novamente mais tarde.'
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -25,14 +25,6 @@ const dates = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
 type AccessMode = 'login' | 'signup' | 'recover'
 type ConfirmType = 'email' | 'signup' | 'recovery'
 
-function safeDestination(value: string | null) {
-  if (value === reviewPath) return value
-  // "Comprar agora" review of a single cart line (key productId/optionId, URL-encoded).
-  if (value && /^\/carrinho\?etapa=revisao&item=[a-zA-Z0-9_-]{1,128}%2F[a-zA-Z0-9_-]{0,128}$/.test(value)) return value
-  if (value === '/carrinho' || value === '/catalogo' || tabs.some(tab => tab.path === value)) return value
-  if (value && /^\/catalogo\/produto\/[a-zA-Z0-9_-]{1,128}$/.test(value)) return value
-  return null
-}
 
 function accessPath(destination: string, recover = false) {
   const params = new URLSearchParams({ voltar: destination })
@@ -521,7 +513,7 @@ function Favorites() {
   )
 }
 
-function Addresses({ review }: { review: boolean }) {
+function Addresses({ backTo }: { backTo: string | null }) {
   const { addresses, action } = useShop()
   const [draft, setDraft] = useState<AddressDraft | null>(null)
   const [removeId, setRemoveId] = useState<string | null>(null)
@@ -587,7 +579,7 @@ function Addresses({ review }: { review: boolean }) {
   return (
     <>
       <div className="account-address-toolbar">
-        {review && <Link className="account-back" to={reviewPath}><ArrowLeft size={17} aria-hidden="true" />Voltar à revisão</Link>}
+        {backTo && <Link className="account-back" to={backTo}><ArrowLeft size={17} aria-hidden="true" />Voltar ao fechamento</Link>}
         <button className="account-button account-button-dark" type="button" ref={addButton} disabled={pending || draft !== null}
           onClick={event => open(null, event.currentTarget)}><Plus size={17} aria-hidden="true" />Adicionar endereço</button>
       </div>
@@ -645,7 +637,7 @@ function Addresses({ review }: { review: boolean }) {
   )
 }
 
-function Profile({ active, review }: { active: (typeof tabs)[number]; review: boolean }) {
+function Profile({ active, backTo }: { active: (typeof tabs)[number]; backTo: string | null }) {
   const { user, action } = useShop()
   const navigate = useNavigate()
   const { pending, error, run } = useAccountAction()
@@ -714,7 +706,7 @@ function Profile({ active, review }: { active: (typeof tabs)[number]; review: bo
         <div className="account-profile-content">
           {active.path === '/conta/pedidos' && <Orders />}
           {active.path === '/conta/favoritos' && <Favorites />}
-          {active.path === '/conta/enderecos' && <Addresses review={review} />}
+          {active.path === '/conta/enderecos' && <Addresses backTo={backTo} />}
         </div>
       </div>
     </section>
@@ -727,6 +719,8 @@ export default function AccountPage() {
   const { pending, run } = useAccountAction()
   const returnTo = safeDestination(new URLSearchParams(search).get('voltar'))
   const destination = returnTo ?? defaultDestination
+  // Back to the checkout after managing addresses; the former review address counts as the checkout.
+  const checkoutBack = isCheckoutReturn(returnTo) ? returnTo : returnTo?.startsWith('/carrinho?') ? checkoutFromReview(returnTo.slice('/carrinho'.length)) : null
   const page = pathname.replace(/\/+$/, '')
   const tab = tabs.find(item => item.path === page)
 
@@ -749,8 +743,8 @@ export default function AccountPage() {
     return <Navigate to={accessPath(tab?.path ?? destination)} replace />
   }
   if (!tab) return <Navigate to={user ? defaultDestination : accessPath(destination)} replace />
-  if (!user) return <Navigate to={accessPath(tab.path === '/conta/enderecos' && returnTo === reviewPath ? reviewPath : tab.path)} replace />
+  if (!user) return <Navigate to={accessPath(tab.path === '/conta/enderecos' && checkoutBack ? checkoutBack : tab.path)} replace />
 
-  return <Profile active={tab} review={returnTo === reviewPath} />
+  return <Profile active={tab} backTo={checkoutBack} />
 }
 
