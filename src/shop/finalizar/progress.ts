@@ -94,3 +94,8 @@ export function actionLabel(next: NextAction, { totalCents, needsReview, free }:
   if (free) return 'Confirmar pedido'
   return 'Pagar ' + formatMoney(totalCents)
 }
+
+// The address the account gained with the last save: the one whose id was not there before.
+export function newAddressId(before: string[], after: { id: string }[]) {
+  return after.find(address => !before.includes(address.id))?.id
+}

@@ -397,6 +397,137 @@
 @keyframes finalizar-swap { from { opacity: 0; transform: translateY(100%); } }
 @keyframes finalizar-sheen { 55%, 100% { transform: translateX(120%); } }
 
+/* ── delivery ── */
+.finalizar-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.finalizar-field .finalizar-cep { font-size: 1.2rem; letter-spacing: 0.04em; }
+.finalizar-addresses { display: grid; gap: 0.55rem; min-width: 0; margin: 0; padding: 0; border: 0; }
+.finalizar-addr {
+  position: relative;
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.25s, background 0.25s;
+}
+.finalizar-addr input { position: absolute; opacity: 0; }
+.finalizar-addr svg { flex: none; margin-top: 1px; color: var(--muted); }
+.finalizar-addr:has(:checked) { border-color: var(--orange-deep); background: #fffaf3; }
+.finalizar-addr:has(:checked) svg { color: var(--orange-deep); }
+.finalizar-addr:has(:focus-visible) { outline: 2px solid #ea7409; outline-offset: 2px; }
+.finalizar-addr strong { display: block; font-size: 0.98rem; }
+.finalizar-addr span span { display: block; color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+.finalizar-addr.fresh { animation: finalizar-settle 1s var(--ease); }
+@keyframes finalizar-settle {
+  0% { opacity: 0; transform: translateY(16px) scale(0.98); box-shadow: 0 0 0 0 rgb(255 142 35 / 0%); }
+  45% { opacity: 1; box-shadow: 0 0 0 9px rgb(255 142 35 / 26%); }
+  100% { transform: none; box-shadow: 0 0 0 0 rgb(255 142 35 / 0%); }
+}
+.finalizar-textlink {
+  justify-self: start;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.25rem;
+  cursor: pointer;
+}
+.finalizar-ship-error { margin: 0.8rem 0 0.4rem; color: var(--err); font-size: 0.86rem; }
+.finalizar-freight { min-width: 0; margin: 0.4rem 0 0; padding: 0; border: 0; }
+.finalizar-freight legend { margin: 0.7rem 0 0.6rem; padding: 0; font-size: 0.9rem; font-weight: 700; }
+.finalizar-ship {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.9rem;
+  align-items: center;
+  padding: 1rem 1.1rem;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  transition: border-color 0.25s, background 0.25s, transform 0.25s var(--ease), box-shadow 0.25s;
+}
+.finalizar-ship + .finalizar-ship { margin-top: 0.55rem; }
+.finalizar-ship:hover { box-shadow: 0 8px 20px -14px rgb(20 22 16 / 40%); transform: translateY(-1px); }
+.finalizar-ship input { position: absolute; opacity: 0; }
+.finalizar-radio { width: 20px; height: 20px; border: 2px solid var(--field); border-radius: 50%; transition: border 0.3s var(--spring); }
+.finalizar-ship:has(:checked) { border-color: var(--orange-deep); background: #fffaf3; }
+.finalizar-ship:has(:checked) .finalizar-radio { border: 6px solid var(--orange-deep); }
+.finalizar-ship:has(:focus-visible) { outline: 2px solid #ea7409; outline-offset: 2px; }
+.finalizar-ship strong { display: block; font-size: 1rem; }
+.finalizar-ship small { color: var(--muted); font-size: 0.84rem; }
+.finalizar-ship small b { color: var(--ink); font-weight: 600; }
+.finalizar-price { font-weight: 700; font-variant-numeric: tabular-nums; }
+.finalizar-tag { display: inline-block; margin-left: 0.45rem; padding: 0.08rem 0.45rem; border-radius: 5px; background: #eef3e6; color: var(--ok); font-size: 0.72rem; font-weight: 700; vertical-align: 1px; }
+.finalizar-skel { height: 72px; border-radius: 12px; background: linear-gradient(90deg, #ecece7 0%, #f9f9f6 50%, #ecece7 100%); background-size: 200% 100%; animation: finalizar-shimmer 1.1s linear infinite; }
+.finalizar-skel + .finalizar-skel { margin-top: 0.55rem; }
+.finalizar-stagger > * { animation: finalizar-enter 0.55s var(--ease) both; }
+.finalizar-stagger > :nth-child(2) { animation-delay: 0.08s; }
+@keyframes finalizar-shimmer { to { background-position: -200% 0; } }
+
+/* ── address window ── */
+.finalizar-sheet-dialog {
+  --paper: #f6f6f3;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --account-line: #d9d9d6;
+  --account-surface: #f7f7f4;
+  --account-ink: #121212;
+  --account-muted: #5b5b59;
+  --account-accent: #ff7b00;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--account-ink);
+  overflow: hidden;
+}
+.finalizar-sheet-dialog::backdrop { background: transparent; }
+.finalizar-sheet-scrim { position: absolute; inset: 0; background: rgb(20 22 16 / 45%); backdrop-filter: blur(4px); }
+.finalizar-sheet {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(580px, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow-y: auto;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: 0 40px 90px -30px rgb(0 0 0 / 55%);
+}
+.finalizar-sheet .account-address-form { margin: 0; border: 0; border-radius: 0; background: transparent; }
+.finalizar-sheet .account-address-form h2 { padding-right: 3rem; }
+.finalizar-sheet-close {
+  position: absolute;
+  z-index: 2;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: #ecece6;
+  color: var(--account-ink);
+  cursor: pointer;
+}
+.finalizar-sheet-error { margin: 0 1.75rem 1.4rem; color: #a03015; font-size: 0.88rem; }
+
 /* ── empty ── */
 .finalizar-empty {
   display: grid;
@@ -464,6 +595,27 @@
   .finalizar-locked { flex-direction: column; align-items: stretch; }
   .finalizar-dock { flex-direction: column; align-items: stretch; gap: 0.55rem; padding: 0.75rem 1.1rem 1rem; }
   .finalizar-cta { width: 100%; min-width: 0; }
+
+  .finalizar-sheet {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: 90%;
+    padding-top: 1rem;
+    border-radius: 22px 22px 0 0;
+  }
+  .finalizar-sheet::before {
+    position: absolute;
+    top: 0.6rem;
+    left: 50%;
+    width: 42px;
+    height: 4px;
+    margin-left: -21px;
+    border-radius: 4px;
+    background: #c9ccc0;
+    content: '';
+  }
 }
 
 @media (max-width: 1100px) and (min-width: 761px) {

@@ -1,11 +1,12 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { motion, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ArrowRight, ShoppingBag } from 'lucide-react'
 import { checkoutHref } from '../CartContents'
-import { CartShipping } from '../CartShipping'
 import { useShop } from '../ShopProvider'
+import { AddressSheet } from './AddressSheet'
 import { CheckoutDock, CheckoutSteps } from './CheckoutSteps'
+import { DeliveryStep } from './DeliveryStep'
 import { OrderStage } from './OrderStage'
 import { checkoutProgress } from './progress'
 import { useCheckout } from './useCheckout'
@@ -24,6 +25,10 @@ export default function FinalizarPage() {
   const checkout = useCheckout(only, { mode: 'checkout', coupon: true })
   const { address, shipping, cpf, phone, coupon } = checkout
   const buoys = useRef<(HTMLElement | null)[]>([])
+  // The address window: the CEP it starts with, or null while closed. fresh: the address just saved.
+  const [sheet, setSheet] = useState<string | null>(null)
+  const [fresh, setFresh] = useState<string>()
+  const autoOpened = useRef(false)
 
   // The side cart grew into this page: now that it is on screen, drop the drawer and forget the passage,
   // so a reload shows the normal entrance.
@@ -51,6 +56,24 @@ export default function FinalizarPage() {
   const [revealed, setRevealed] = useState(false)
   if (progress.ready && !revealed) setRevealed(true)
 
+  // A quoted CEP without an address opens the window by itself, once; a freight error keeps it closed.
+  const quotedWithoutAddress = ready && !address && checkout.postalCode.length === 8 && Boolean(shipping.selected)
+  useEffect(() => {
+    if (!quotedWithoutAddress || autoOpened.current) return
+    const timer = window.setTimeout(() => {
+      autoOpened.current = true
+      setSheet(checkout.postalCode)
+    }, 650)
+    return () => window.clearTimeout(timer)
+  }, [quotedWithoutAddress, checkout.postalCode])
+
+  const { chooseAddress } = checkout
+  const saved = useCallback((id: string) => {
+    chooseAddress(id)
+    setFresh(id)
+    setSheet(null)
+  }, [chooseAddress])
+
   if (ready && !user) return <Navigate to={'/conta/entrar?voltar=' + encodeURIComponent(checkoutHref(only))} replace />
 
   const loading = !ready || checkout.status === 'loading'
@@ -73,14 +96,15 @@ export default function FinalizarPage() {
   }
 
   function openAddress() {
-    focusField('#finalizar-entrega input')
+    autoOpened.current = true
+    setSheet(checkout.postalCode.length === 8 ? checkout.postalCode : '')
   }
 
   function act() {
-    if (progress.next === 'cep') focusField('#finalizar-entrega input')
+    if (progress.next === 'cep') focusField('#finalizar-cep')
     else if (progress.next === 'shipping-error') {
       if (shipping.retry) shipping.retry()
-      else focusField('#finalizar-entrega input')
+      else focusField('#finalizar-cep')
     } else if (progress.next === 'address') openAddress()
     else if (progress.next === 'dados') focusField(cpf.digits ? '#finalizar-phone' : '#finalizar-cpf')
     else if (progress.next === 'pay') void checkout.pay()
@@ -98,11 +122,14 @@ export default function FinalizarPage() {
           <p className="finalizar-lead">Falta pouco para o seu pedido sair daqui.</p>
           {!loading && (
             <CheckoutSteps checkout={checkout} progress={progress} revealed={revealed} buoys={buoys} onAddress={openAddress}
-              delivery={<CartShipping postalCode={checkout.postalCode} editable={!address} onPostalCode={checkout.setTypedCep} shipping={shipping} />} />
+              delivery={<DeliveryStep checkout={checkout} fresh={fresh} onNewAddress={() => { autoOpened.current = true; setSheet('') }} />} />
           )}
         </div>
         {!loading && <CheckoutDock checkout={checkout} progress={progress} onAction={act} />}
       </motion.section>
+      <AnimatePresence>
+        {sheet !== null && <AddressSheet key="sheet" postalCode={sheet} onSaved={saved} onClose={() => setSheet(null)} />}
+      </AnimatePresence>
     </div>
   )
 }

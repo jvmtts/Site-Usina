@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { actionLabel, checkoutProgress } from '../src/shop/finalizar/progress.ts'
+import { actionLabel, checkoutProgress, newAddressId } from '../src/shop/finalizar/progress.ts'
 import { cheapestOption } from '../src/shop/checkout.ts'
 import { arrivalLabel, payDeadline } from '../src/shop/finalizar/dates.ts'
 import { checkoutFromReview, isCheckoutReturn, safeDestination } from '../src/shop/destinations.ts'
@@ -111,4 +111,9 @@ test('a revisão antiga leva ao fechamento com o mesmo item', () => {
   assert.equal(checkoutFromReview('?etapa=revisao'), '/finalizar')
   assert.equal(checkoutFromReview('?etapa=revisao&item=a%2Fb'), '/finalizar?item=a%2Fb')
   assert.equal(checkoutFromReview('?item=a%2Fb'), null)
+})
+
+test('endereço recém-salvo é o que não existia antes', () => {
+  assert.equal(newAddressId(['a'], [{ id: 'a' }, { id: 'b' }]), 'b')
+  assert.equal(newAddressId(['a'], [{ id: 'a' }]), undefined)
 })
