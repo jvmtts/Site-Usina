@@ -125,13 +125,17 @@ export default function FinalizarPage() {
 
   return (
     <div className="finalizar">
-      <OrderStage checkout={checkout} loading={loading} />
+      <OrderStage checkout={checkout} loading={loading} back={back} />
       <motion.section className="finalizar-form" aria-labelledby="finalizar-title"
         initial={fromDrawer && !reduce ? { x: 60, opacity: 0 } : false}
         animate={{ x: 0, opacity: 1 }}
         transition={{ duration: 0.8, ease }}>
         <div className="finalizar-form-in">
-          <Link className="finalizar-back" to={back.to}><ArrowLeft size={17} aria-hidden="true" />{back.label}</Link>
+          <div className="finalizar-form-head">
+            {/* On phones the dark column is a collapsed bar, so the way back shows here instead. */}
+            <Link className="finalizar-back finalizar-back-phone" to={back.to}><ArrowLeft size={17} aria-hidden="true" />{back.label}</Link>
+            <Link className="finalizar-logo" to="/" aria-label="Usina do Jet, ir para o início"><img src="/images/Usina-Logo-Marca.png" alt="" /></Link>
+          </div>
           <h1 id="finalizar-title">Finalizar compra</h1>
           <p className="finalizar-lead">Falta pouco para o seu pedido sair daqui.</p>
           {!loading && (

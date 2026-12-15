@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
-import { ChevronDown, Truck } from 'lucide-react'
+import { ArrowLeft, ChevronDown, Truck } from 'lucide-react'
 import { CartImage } from '../CartContents'
 import { useShop } from '../ShopProvider'
 import { arrivalLabel } from './dates'
@@ -51,7 +51,7 @@ function Topo() {
   )
 }
 
-export function OrderStage({ checkout, loading }: { checkout: Checkout; loading: boolean }) {
+export function OrderStage({ checkout, loading, back }: { checkout: Checkout; loading: boolean; back: { to: string; label: string } }) {
   const { openCart } = useShop()
   const [expanded, setExpanded] = useState(false)
   const { buyable, skipped, subtotal, shipping, postalCode, totals, coupon } = checkout
@@ -75,7 +75,7 @@ export function OrderStage({ checkout, loading }: { checkout: Checkout; loading:
         <ChevronDown size={18} aria-hidden="true" />
       </button>
       <div className="finalizar-stage-top">
-        <Link className="finalizar-brand" to="/">Usina <span>do Jet</span></Link>
+        <Link className="finalizar-back finalizar-back-dark" to={back.to}><ArrowLeft size={17} aria-hidden="true" />{back.label}</Link>
         <button type="button" className="finalizar-edit" onClick={openCart}>Editar carrinho</button>
       </div>
       <h2 id="finalizar-stage-title">Seu pedido</h2>
