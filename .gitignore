@@ -31,3 +31,6 @@ dist-ssr
 # Skills instaladas por ferramentas de IA (não fazem parte do site)
 .agents/
 skills-lock.json
+
+# Rascunhos e protótipos das conversas de design (o que vale fica em docs/)
+.superpowers/
