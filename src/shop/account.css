@@ -1334,3 +1334,13 @@
     animation: none;
   }
 }
+
+/* An approved order waiting for payment comes first, marked in orange. */
+.account-order.is-approved {
+  margin-bottom: .6rem;
+  padding: 1rem;
+  border: 1.5px solid #ff8e23;
+  border-radius: 8px;
+  background: #fffaf3;
+}
+.account-resend { margin: -0.25rem 0 1rem; }

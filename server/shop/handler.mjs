@@ -17,7 +17,7 @@ const googleReturnPaths = new Set([
   '/carrinho', '/carrinho?etapa=revisao', '/catalogo', '/conta/pedidos', '/conta/favoritos', '/conta/enderecos',
 ])
 const unavailable = 'A conta da loja está temporariamente indisponível. Tente novamente.'
-const authActions = new Set(['login', 'signup', 'recover', 'confirm', 'reset'])
+const authActions = new Set(['login', 'signup', 'recover', 'resend', 'confirm', 'reset'])
 const attempts = new Map()
 const loopback = new Set(['localhost', '127.0.0.1', '[::1]'])
 
@@ -207,6 +207,12 @@ async function authenticate(client, command, origin, headers) {
     case 'recover': {
       const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo })
       if (error && error.code !== 'user_not_found') authFailure(error, 400, 'Não foi possível iniciar a recuperação. Tente novamente.')
+      return { ok: true }
+    }
+    case 'resend': {
+      // Sends the signup confirmation again; an unknown address answers the same, so it reveals nothing.
+      const { error } = await client.auth.resend({ type: 'signup', email, options: { emailRedirectTo: redirectTo } })
+      if (error && error.code !== 'user_not_found') authFailure(error, 400, 'Não foi possível reenviar o e-mail. Tente novamente em instantes.')
       return { ok: true }
     }
     case 'confirm': {

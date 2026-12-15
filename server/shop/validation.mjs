@@ -134,6 +134,7 @@ export async function readAction(request) {
     case 'google':
       return { action, destination: payload.destination }
     case 'recover':
+    case 'resend':
       return { action, email: emailAddress(payload.email) }
     case 'confirm':
       if (!['email', 'signup'].includes(payload.type)) throw invalid()

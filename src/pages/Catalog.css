@@ -1546,13 +1546,8 @@
 .catalog-help-icon { display: inline-flex; width: 1.25rem; height: 1.25rem; color: #128c4a; }
 .catalog-help-icon svg { width: 100%; height: 100%; }
 
-.catalog-size-hint {
-  margin: 0.2rem 0 0.9rem;
-  padding: 0.75rem 0.9rem;
-  border-left: 3px solid var(--brand);
-  border-radius: 4px;
-  background: #fff4ea;
-  color: #6b3204;
-  font-size: 0.9rem;
-  font-weight: 650;
-}
+
+/* The size picker pulses when a blocked buy button is clicked. */
+.catalog-variation-group.is-nudged .catalog-variation-options { animation: catalog-nudge 0.7s cubic-bezier(0.34, 1.4, 0.64, 1); border-radius: 8px; }
+@keyframes catalog-nudge { 30% { box-shadow: 0 0 0 4px rgb(255 142 35 / 45%); transform: translateX(-3px); } 60% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .catalog-variation-group.is-nudged .catalog-variation-options { animation: none; outline: 2px solid #ff8e23; } }

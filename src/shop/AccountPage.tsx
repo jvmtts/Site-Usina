@@ -7,6 +7,7 @@ import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
 import { useShop } from './ShopProvider'
 import { AddressForm } from './AddressForm'
 import { checkoutFromReview, isCheckoutReturn, safeDestination } from './destinations'
+import { payDeadline } from './finalizar/dates'
 import { correiosObjectCode, orderSteps } from './order-tracking'
 import type { Address, AddressDraft, Order } from './types'
 import './account.css'
@@ -126,8 +127,28 @@ function AccessForm({ destination }: { destination: string }) {
   ))
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
+  // Signup waiting for the e-mail link: where it went and when it may be sent again.
+  const [sentTo, setSentTo] = useState('')
+  const [resendAt, setResendAt] = useState(0)
+  const [now, setNow] = useState(() => Date.now())
   const { pending, error, setError, run } = useAccountAction()
   const copy = accessCopy[mode]
+  const wait = Math.max(0, Math.ceil((resendAt - now) / 1000))
+
+  useEffect(() => {
+    if (!resendAt) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [resendAt])
+
+  function resend() {
+    void run(async () => {
+      await action({ action: 'resend', email: sentTo })
+      setMessage('Enviamos o link de novo para ' + sentTo + '. Não chegou? Olhe a caixa de spam.')
+      setResendAt(Date.now() + 60_000)
+      setNow(Date.now())
+    })
+  }
   const showGoogle = enabled && googleEnabled && mode !== 'recover'
   const [googleError, setGoogleError] = useState(() => new URLSearchParams(search).get('google') === 'erro')
 
@@ -145,6 +166,7 @@ function AccessForm({ destination }: { destination: string }) {
     setGoogleError(false)
     setMode(next)
     setMessage('')
+    setSentTo('')
     setError('')
   }
 
@@ -159,7 +181,11 @@ function AccessForm({ destination }: { destination: string }) {
       if (mode === 'recover') {
         setMessage('Se o e-mail estiver cadastrado, você receberá um link para redefinir sua senha.')
       } else if (mode === 'signup' && response.needsConfirmation) {
-        setMessage('Confira seu e-mail e siga o link para confirmar a conta.')
+        const address = email.trim()
+        setMessage('Enviamos um link para ' + address + '. Não chegou? Olhe a caixa de spam.')
+        setSentTo(address)
+        setResendAt(Date.now() + 60_000)
+        setNow(Date.now())
       }
     })
   }
@@ -170,6 +196,11 @@ function AccessForm({ destination }: { destination: string }) {
     <AccessLayout title={copy.title}>
       <p className="account-description">{copy.description}</p>
       <AccountFeedback error={error || (googleError ? 'Não foi possível entrar com o Google. Tente novamente.' : '')} message={message} />
+      {sentTo && mode === 'signup' && (
+        <button className="account-button account-button-plain account-resend" type="button" disabled={pending || wait > 0} onClick={resend}>
+          {wait > 0 ? 'Reenviar e-mail em ' + wait + ' s' : 'Reenviar e-mail'}
+        </button>
+      )}
       {showGoogle && (
         <div className="account-oauth">
           <button className="account-button account-button-plain account-google" type="button" disabled={pending} onClick={signInWithGoogle}>
@@ -340,10 +371,20 @@ function OrderTracking({ order }: { order: Order }) {
   if (order.status === 'cancelled') return null
   if (order.status === 'review') {
     return (
-      <p className="account-order-note">
-        Pedidos acima de R$ 3.000 passam por uma conferência da nossa equipe. Vamos entrar em contato e, assim que o pedido
-        for aprovado, o botão de pagamento aparece aqui.
-      </p>
+      <>
+        <ol className="account-order-progress" aria-label="Andamento da análise">
+          {reviewSteps.map((label, index) => (
+            <li key={label} aria-current={index === 1 ? 'step' : undefined} data-step={index < 1 ? 'done' : index === 1 ? 'current' : 'waiting'}>
+              <span className="account-order-marker" aria-hidden="true">{index < 1 && <Check size={12} />}</span>
+              {label}
+            </li>
+          ))}
+        </ol>
+        <p className="account-order-note">
+          Pedidos acima de R$ 3.000 passam por uma conferência da nossa equipe. Você recebe um e-mail quando o pedido for
+          aprovado, e o botão de pagar aparece aqui. Se ele não for conferido em 7 dias, é cancelado.
+        </p>
+      </>
     )
   }
   if (order.status === 'pending' && order.approvedAt) return <PayApprovedOrder order={order} />
@@ -386,6 +427,9 @@ function OrderTracking({ order }: { order: Order }) {
   )
 }
 
+const reviewSteps = ['Enviado', 'Em análise', 'Aprovado', 'Pago']
+const awaitingPayment = (order: Order) => order.status === 'pending' && Boolean(order.approvedAt)
+
 function PayApprovedOrder({ order }: { order: Order }) {
   const { action } = useShop()
   const { pending, error, run } = useAccountAction()
@@ -400,9 +444,9 @@ function PayApprovedOrder({ order }: { order: Order }) {
 
   return (
     <div className="account-order-approved">
-      <p><Check size={16} aria-hidden="true" /> Pedido aprovado pela nossa equipe. Você tem 2 dias para concluir o pagamento.</p>
+      <p><Check size={16} aria-hidden="true" /><span>Pedido aprovado pela nossa equipe.{order.approvedAt && <> Pague até <strong>{payDeadline(order.approvedAt)}</strong>.</>}</span></p>
       <button className="account-button account-button-primary" type="button" disabled={pending} onClick={pay}>
-        {pending ? 'Abrindo pagamento…' : 'Pagar agora'}<ArrowRight size={17} aria-hidden="true" />
+        {pending ? 'Abrindo pagamento…' : 'Pagar ' + currency.format(order.total / 100)}<ArrowRight size={17} aria-hidden="true" />
       </button>
       <AccountFeedback error={error} />
     </div>
@@ -440,8 +484,8 @@ function Orders() {
       </div>
       <AccountFeedback error={accountError} />
       <ul className="account-order-list">
-        {orders.map(order => (
-          <li className="account-order" key={order.id}>
+        {[...orders].sort((left, right) => Number(awaitingPayment(right)) - Number(awaitingPayment(left))).map(order => (
+          <li className={'account-order' + (awaitingPayment(order) ? ' is-approved' : '')} key={order.id}>
             <div className="account-order-header">
               <div>
                 <h2>Pedido {order.reference}</h2>
