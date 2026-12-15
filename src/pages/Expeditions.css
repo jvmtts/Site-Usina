@@ -37,7 +37,6 @@
 /* Cards */
 .exp-section { padding: 12vh clamp(20px, 5vw, 72px) 0; }
 .exp-section:last-child { padding-bottom: 16vh; }
-.exp-card.is-soon + .exp-card.is-soon { margin-top: clamp(40px, 7vh, 80px); }
 .exp-section-title { font-size: clamp(44px, 6vw, 96px); margin: 0 0 5vh; }
 .exp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 4vw, 56px) clamp(16px, 2vw, 28px); }
 
@@ -50,31 +49,28 @@
   color: var(--cin-t1);
   text-align: left;
   cursor: pointer;
-  transition-delay: inherit;
+  /* Entrada: sobe um pouco e ganha nitidez, rápido, já antes de estar todo na tela. */
+  opacity: 0;
+  transform: translateY(28px);
+  transition: opacity .5s var(--cin-in), transform .6s var(--cin-in);
 }
-/* Recorte na mídia, não no botão: no botão ele zeraria a área que o useInView mede. */
-.exp-card-media {
-  position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px; background: #111;
-  clip-path: inset(100% 0 0 0); transition: clip-path .8s var(--cin-cut); transition-delay: inherit;
-}
-.exp-card.is-in .exp-card-media { clip-path: inset(0); }
-.exp-card-info { opacity: 0; transition: opacity .5s var(--cin-in) .2s; }
-.exp-card.is-in .exp-card-info { opacity: 1; }
-.exp-card.is-soon .exp-card-media { aspect-ratio: 21 / 9; }
+.exp-card.is-in { opacity: 1; transform: none; }
+.exp-card-media { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 4px; background: #111; }
+/* Próximas: lado a lado, um pouco mais altas que as passadas. */
+.exp-card.is-soon .exp-card-media { aspect-ratio: 16 / 11; }
 .exp-card-media img {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover;
-  transform: scale(1.12);
-  transition: transform 1s var(--cin-in), filter .6s var(--cin-in);
+  transform: scale(1.06); filter: blur(6px);
+  transition: transform .8s var(--cin-in), filter .5s var(--cin-in);
 }
-.exp-card.is-in .exp-card-media img { transform: scale(1); }
+.exp-card.is-in .exp-card-media img { transform: scale(1); filter: none; }
 .exp-card.is-in:hover .exp-card-media img,
 .exp-card.is-in:focus-visible .exp-card-media img { transform: scale(1.05); }
 .exp-card-media::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #0000 55%, #0009 100%); }
 .exp-card-title {
   position: absolute; z-index: 1; left: clamp(16px, 3vw, 40px); bottom: clamp(14px, 3vw, 36px);
-  font-size: clamp(44px, 7vw, 120px);
+  font-size: clamp(40px, 4.6vw, 84px);
 }
-.exp-card:not(.is-soon) .exp-card-title { font-size: clamp(40px, 4.6vw, 84px); }
 
 .exp-card-info { display: grid; grid-template-columns: 2.6em 1fr auto; align-items: baseline; gap: 12px; padding-top: 16px; }
 .exp-card-ord { font: 13px 'Space Mono', monospace; color: var(--cin-t2); }
@@ -85,12 +81,12 @@
 
 @media (max-width: 760px) {
   .exp-grid { grid-template-columns: 1fr; }
-  .exp-card.is-soon .exp-card-media { aspect-ratio: 4 / 5; }
+  .exp-card.is-soon .exp-card-media { aspect-ratio: 4 / 3; }
   .exp-card-info { grid-template-columns: 2.2em 1fr; }
   .exp-card-meta { grid-column: 2; text-align: left; }
 }
 
-/* Volta de um destino: nada reencena, só a capa encolhendo até o card. */
+/* Volta de um destino: nada reencena. */
 .exp-index.is-return .exp-hero h1 i, .exp-index.is-return .exp-hero-credit p { animation: none; }
 .exp-index.is-return { animation: exp-return .35s var(--cin-in) both; }
 @keyframes exp-return { from { opacity: 0; } }
@@ -105,8 +101,8 @@
 @keyframes exp-land-glow { to { opacity: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .exp-card-media { clip-path: none; }
-  .exp-card-info { opacity: 1; }
+  .exp-card { opacity: 1; transform: none; }
+  .exp-card-media img { filter: none; }
   .exp-slide:not(:first-child) { display: none; }
   .exp-slide:first-child { opacity: 1; }
   .exp-hero-media img, .exp-hero h1 i, .exp-hero-credit p { animation: none; }

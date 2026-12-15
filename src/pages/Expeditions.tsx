@@ -46,7 +46,7 @@ function Card({ destination, index, instant, landing, onOpen }: {
 }) {
   const ref = useRef<HTMLButtonElement>(null)
   const media = useRef<HTMLDivElement>(null)
-  const inView = useInView(ref, { once: true, amount: .2 })
+  const inView = useInView(ref, { once: true, margin: '0px 0px -8% 0px' })
   const d = destination
   const soon = NEXT_UP.includes(d.slug)
   const date = d.nextEdition.dateLabel.includes(PROVISIONAL) ? 'Próxima expedição' : d.nextEdition.dateLabel
@@ -57,7 +57,7 @@ function Card({ destination, index, instant, landing, onOpen }: {
       type="button"
       data-slug={d.slug}
       className={`exp-card${soon ? ' is-soon' : ''}${inView || instant ? ' is-in' : ''}${landing ? ' is-landing' : ''}`}
-      style={{ transitionDelay: `${(index % 2) * 110}ms` }}
+      style={{ transitionDelay: `${(index % 2) * 70}ms` }}
       onClick={() => media.current && onOpen(d, media.current)}
     >
       <div ref={media} className="exp-card-media">
@@ -108,7 +108,9 @@ export default function Expeditions() {
       <div className="cinema-grain" aria-hidden="true" />
       <Hero />
       <section className="exp-section" aria-label="Próximas expedições">
-        {next.map((d, i) => <Card key={d.slug} destination={d} index={i} instant={!!returning} landing={d.slug === returning} onOpen={open} />)}
+        <div className="exp-grid">
+          {next.map((d, i) => <Card key={d.slug} destination={d} index={i} instant={!!returning} landing={d.slug === returning} onOpen={open} />)}
+        </div>
       </section>
       <section className="exp-section" aria-labelledby="exp-past-title">
         <h2 id="exp-past-title" className="exp-section-title cinema-display">Por onde já passamos</h2>
