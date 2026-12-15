@@ -32,11 +32,28 @@ function isBusinessDay(date: number) {
   return ![-48, -47, -2, 60].some(offset => sunday + offset * day === date)
 }
 
-export function dispatchMessage(now = new Date()) {
+// UTC midnight of the day an order placed now leaves São Paulo.
+export function dispatchDay(now = new Date()) {
   const { date, hour } = brasiliaToday(now)
-  if (isBusinessDay(date) && hour < cutoffHour) return 'Compre até 12h e despachamos hoje.'
+  if (isBusinessDay(date) && hour < cutoffHour) return date
   let next = date + day
   while (!isBusinessDay(next)) next += day
+  return next
+}
+
+export function addBusinessDays(date: number, days: number) {
+  let result = date
+  for (let left = days; left > 0;) {
+    result += day
+    if (isBusinessDay(result)) left--
+  }
+  return result
+}
+
+export function dispatchMessage(now = new Date()) {
+  const { date } = brasiliaToday(now)
+  const next = dispatchDay(now)
+  if (next === date) return 'Compre até 12h e despachamos hoje.'
   const when = next === date + day ? 'amanhã' : 'na ' + weekdayNames[new Date(next).getUTCDay()]
   return `Pedidos feitos agora são despachados ${when}. Até 12h em dias úteis, saem no mesmo dia.`
 }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { actionLabel, checkoutProgress } from '../src/shop/finalizar/progress.ts'
 import { cheapestOption } from '../src/shop/checkout.ts'
+import { arrivalLabel, payDeadline } from '../src/shop/finalizar/dates.ts'
 
 const base = {
   hasAddress: true, postalCode: '02636000', quoting: false, shippingError: false, hasShipping: true,
@@ -81,4 +82,14 @@ test('frete mais barato', () => {
     { service: 'PAC', amountCents: 5490, businessDays: 6 },
   ]).service, 'PAC')
   assert.equal(cheapestOption([]), undefined)
+})
+
+test('data de chegada conta os dias úteis a partir do despacho', () => {
+  assert.equal(arrivalLabel(6, new Date('2026-12-15T13:00:00Z')), 'qua, 23/12')
+  assert.equal(arrivalLabel(0, new Date('2026-12-15T13:00:00Z')), 'ter, 15/12')
+})
+
+test('pedido aprovado tem 2 dias para ser pago, no horário de Brasília', () => {
+  assert.equal(payDeadline('2026-12-16T17:00:00Z'), 'sex, 18/12, às 14h')
+  assert.equal(payDeadline('2026-12-16T17:30:00Z'), 'sex, 18/12, às 14h30')
 })
