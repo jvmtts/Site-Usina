@@ -10,6 +10,7 @@ import {
 import { motion, useReducedMotion } from 'framer-motion'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
+import WhatsFloat from './expeditions/WhatsFloat'
 import { CatalogProvider } from './catalog/CatalogProvider'
 import { ShopProvider } from './shop/ShopProvider'
 import RouteSweep, { ROUTE_SWEEP_LOGO } from './components/RouteSweep'
@@ -277,6 +278,7 @@ function AppShell() {
         />
       </main>
       <Footer />
+      {displayedLocation.pathname.startsWith('/expedicoes') && <WhatsFloat />}
     </div>
   )
 }

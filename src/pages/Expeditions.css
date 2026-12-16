@@ -39,6 +39,8 @@
 .exp-section:last-child { padding-bottom: 16vh; }
 .exp-section-title { font-size: clamp(44px, 6vw, 96px); margin: 0 0 5vh; }
 .exp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(28px, 4vw, 56px) clamp(16px, 2vw, 28px); }
+/* Uma expedição só na lista: card maior, no centro. */
+.exp-grid > .exp-card:only-child { grid-column: 1 / -1; justify-self: center; width: min(100%, 1120px); }
 
 .exp-card {
   display: block;
@@ -72,8 +74,7 @@
   font-size: clamp(40px, 4.6vw, 84px);
 }
 
-.exp-card-info { display: grid; grid-template-columns: 2.6em 1fr auto; align-items: baseline; gap: 12px; padding-top: 16px; }
-.exp-card-ord { font: 13px 'Space Mono', monospace; color: var(--cin-t2); }
+.exp-card-info { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 12px; padding-top: 16px; }
 .exp-card-name { font-weight: 600; font-size: 17px; }
 .exp-card-meta { color: var(--cin-t2); font-size: 14px; text-align: right; }
 .exp-card-meta b { display: block; color: var(--cin-t1); font-weight: 600; }
@@ -82,8 +83,8 @@
 @media (max-width: 760px) {
   .exp-grid { grid-template-columns: 1fr; }
   .exp-card.is-soon .exp-card-media { aspect-ratio: 4 / 3; }
-  .exp-card-info { grid-template-columns: 2.2em 1fr; }
-  .exp-card-meta { grid-column: 2; text-align: left; }
+  .exp-card-info { grid-template-columns: 1fr; gap: 4px; }
+  .exp-card-meta { text-align: left; }
 }
 
 /* Volta de um destino: nada reencena. */

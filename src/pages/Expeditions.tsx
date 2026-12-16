@@ -29,7 +29,7 @@ function Hero() {
       <motion.div className="exp-hero-dark" aria-hidden="true" style={reduceMotion ? undefined : { opacity: dark }} />
       <div className="exp-hero-credit">
         <h1 id="exp-title" className="cinema-display"><span><i>Expedições</i></span></h1>
-        <p>Seis destinos, cada um com sua história e sua próxima data. Escolha um.</p>
+        <p>As próximas expedições da Usina, cada uma com sua data. Escolha a sua.</p>
       </div>
     </section>
   )
@@ -67,7 +67,6 @@ function Card({ destination, index, instant, landing, onOpen }: {
         )}
       </div>
       <span className="exp-card-info">
-        <span className="exp-card-ord">{d.ord}</span>
         <span className="exp-card-name">{d.name}</span>
         <span className="exp-card-meta">
           <b>{soon ? date : `Próxima data ${PROVISIONAL}`}</b>
@@ -112,12 +111,12 @@ export default function Expeditions() {
           {next.map((d, i) => <Card key={d.slug} destination={d} index={i} instant={!!returning} landing={d.slug === returning} onOpen={open} />)}
         </div>
       </section>
-      <section className="exp-section" aria-labelledby="exp-past-title">
+      {past.length > 0 && <section className="exp-section" aria-labelledby="exp-past-title">
         <h2 id="exp-past-title" className="exp-section-title cinema-display">Por onde já passamos</h2>
         <div className="exp-grid">
           {past.map((d, i) => <Card key={d.slug} destination={d} index={i} instant={!!returning} landing={d.slug === returning} onOpen={open} />)}
         </div>
-      </section>
+      </section>}
     </div>
   )
 }

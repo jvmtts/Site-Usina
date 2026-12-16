@@ -815,7 +815,7 @@ const STEP_X = [0, 500, 1000]
 function StepIndicator({ current, mode, signature = 'serra' }: { current: number; mode: ExpeditionMode; signature?: Signature }) {
   const steps = ['Dados pessoais', mode === 'por mar' ? 'Jet e habilitação' : 'Veículo', 'Revisão']
   const pct = current / (steps.length - 1)
-  const Vehicle = signature === 'serra' ? UtvIcon : mode === 'por mar' ? JetIcon : QuadIcon
+  const Vehicle = signature === 'serra' || signature === 'poeira' ? UtvIcon : mode === 'por mar' ? JetIcon : QuadIcon
   const spring = { type: 'spring', stiffness: 70, damping: 18 } as const
   const clip = `sg-route-${signature}`
   const extra = signature === 'canion' ? [-9, 9, -16, 16] : signature === 'serra' ? [-7, 7] : signature === 'mar' ? [-5, 5] : []
@@ -857,7 +857,7 @@ const STAMP: Record<Signature, string> = {
 
 /** Carimbo da tela de sucesso: batido na tela com o veículo e a frase do destino. */
 function SuccessStamp({ signature = 'serra', mode }: { signature?: Signature; mode: ExpeditionMode }) {
-  const Vehicle = signature === 'serra' ? UtvIcon : mode === 'por mar' ? JetIcon : QuadIcon
+  const Vehicle = signature === 'serra' || signature === 'poeira' ? UtvIcon : mode === 'por mar' ? JetIcon : QuadIcon
   return (
     <div className={`sg-stamp is-${signature}`}>
       <Vehicle />
@@ -899,8 +899,10 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
   const PROTOCOL_REQUEST_KEY = protocolRequestKey(destination.slug)
   const eventName = `Expedição ${destination.name}`
   const isJet = destination.mode === 'por mar'
+  // Pacote casal: a inscrição já nasce como piloto + 1 acompanhante, sem adicionais.
+  const couple = !!destination.signup?.couple
   const [step, setStep]       = useState(0)
-  const [data, setData]       = useState<DadosFormulario>(initialData)
+  const [data, setData]       = useState<DadosFormulario>(() => couple ? { ...initialData, tipoInscricao: 'dupla' } : initialData)
   const [enviado, setEnviado] = useState(false)
   const { scrollYProgress } = useScroll()
   const [enviando, setEnviando] = useState(false)
@@ -1114,7 +1116,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
     formData.append('Protocolo da inscrição', numeroProtocolo)
     formData.append('Evento', `${eventName} — ${destination.nextEdition.dateLabel}`)
 
-    formData.append('Tipo de Inscrição', data.tipoInscricao === 'individual' ? 'Piloto Individual' : 'Piloto + Acompanhante')
+    formData.append('Tipo de Inscrição', couple ? 'Pacote casal' : data.tipoInscricao === 'individual' ? 'Piloto Individual' : 'Piloto + Acompanhante')
     formData.append('Nome', data.nome)
     formData.append('Email', data.email)
     formData.append('WhatsApp', data.whatsapp)
@@ -1317,8 +1319,14 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
             {step === 0 && (
               <motion.div key="step0" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}>
 
+                {couple && (
+                  <p style={{ marginBottom: '2.5rem', padding: '0.875rem 1rem', background: 'color-mix(in srgb, var(--accent) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 20%, transparent)', fontSize: '0.88rem', color: 'var(--sg-t2)', lineHeight: 1.6, fontFamily: "'Inter', sans-serif" }}>
+                    <strong style={{ color: 'var(--sg-t1)' }}>Pacote casal.</strong> A inscrição vale para você e mais uma pessoa: preencha os seus dados e, logo abaixo, os dela.
+                  </p>
+                )}
+
                 {/* Tipo de inscrição */}
-                <div style={{ marginBottom: '2.5rem' }} ref={el => { fieldRefs.current['tipoInscricao'] = el }}>
+                {!couple && <div style={{ marginBottom: '2.5rem' }} ref={el => { fieldRefs.current['tipoInscricao'] = el }}>
                   <p style={{ ...labelStyle, marginBottom: '1rem' }}>Tipo de Inscrição {requiredStar}</p>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '1rem' }}>
                     {[{ value: 'individual', label: 'Piloto Individual', sub: 'Apenas o piloto' }, { value: 'dupla', label: 'Piloto + Acompanhante', sub: 'Piloto e acompanhantes' }].map(opt => (
@@ -1340,7 +1348,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                       <motion.p initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={{ marginTop: '0.875rem', padding: '0.875rem 1rem', background: 'color-mix(in srgb, var(--accent) 6%, transparent)', border: '1px solid color-mix(in srgb, var(--accent) 20%, transparent)', fontSize: '0.82rem', color: 'var(--sg-t2)', lineHeight: 1.6, fontFamily: "'Inter', sans-serif" }}>💡 O valor varia conforme o número de acompanhantes — nossa equipe entrará em contato com o valor final.</motion.p>
                     )}
                   </AnimatePresence>
-                </div>
+                </div>}
 
                 {/* Dados do piloto */}
                 <div style={{ marginBottom: '2rem' }}>
@@ -1410,8 +1418,8 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
                   {data.tipoInscricao === 'dupla' && (
                     <motion.div key="acomp-principal" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }} style={{ overflow: 'visible', marginBottom: '1rem' }} ref={el => { fieldRefs.current['acompanhante'] = el }}>
                       <p style={{ ...labelStyle, color: 'var(--accent)', marginBottom: '0.35rem', fontSize: '0.65rem' }}>— Acompanhante</p>
-                      <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif", marginBottom: '1rem' }}>Você pode adicionar até {LIMITE_ACOMPANHANTES_ADICIONAIS} acompanhantes adicionais, além do principal. O RG do acompanhante principal é obrigatório; para os adicionais, é opcional (ex: filhos que ainda não possuem documento).</p>
-                      <BlocoAcompanhante titulo="Acompanhante Principal" data={data.acompanhante} onChange={setAcomp} rgObrigatorio />
+                      <p style={{ fontSize: '0.78rem', color: 'var(--sg-t2)', fontFamily: "'Inter', sans-serif", marginBottom: '1rem' }}>{couple ? 'Dados da segunda pessoa do pacote casal. O RG é obrigatório.' : `Você pode adicionar até ${LIMITE_ACOMPANHANTES_ADICIONAIS} acompanhantes adicionais, além do principal. O RG do acompanhante principal é obrigatório; para os adicionais, é opcional (ex: filhos que ainda não possuem documento).`}</p>
+                      <BlocoAcompanhante titulo={couple ? 'Segunda pessoa' : 'Acompanhante Principal'} data={data.acompanhante} onChange={setAcomp} rgObrigatorio />
                       <AnimatePresence>
                         {errors.acompanhante && (
                           <motion.span initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} style={errorTextStyle}>
@@ -1425,7 +1433,7 @@ function ExpedicaoForm({ destination }: { destination: Destination }) {
 
                 {/* Adicionais */}
                 <AnimatePresence>
-                  {data.tipoInscricao === 'dupla' && (
+                  {data.tipoInscricao === 'dupla' && !couple && (
                     <motion.div key="adicionais" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ marginBottom: '2rem' }}>
                       <AnimatePresence>
                         {data.acompanhantesAdicionais.map((ac, i) => (

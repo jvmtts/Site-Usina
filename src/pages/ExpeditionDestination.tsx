@@ -1,3 +1,4 @@
+import { BedDouble, Route, Truck, UtensilsCrossed, Wrench } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { motion, useInView, useReducedMotion, useScroll, useTransform } from 'framer-motion'
@@ -18,7 +19,7 @@ import DashGauges from '../expeditions/DashGauges'
 import MudBand from '../expeditions/MudBand'
 import ValleyFog from '../expeditions/ValleyFog'
 import RoadbookBand from '../expeditions/RoadbookBand'
-import JumpBand from '../expeditions/JumpBand'
+import ClimbBand from '../expeditions/ClimbBand'
 import Lightbox from '../components/LightBox'
 
 const DustEffect = lazy(() => import('../expeditions/DustEffect'))
@@ -157,7 +158,7 @@ function Gallery({ photos, onOpen }: { photos: string[]; onOpen: OpenPhotos }) {
   )
 }
 
-function Carousel({ photos, onOpen }: { photos: string[]; onOpen: OpenPhotos }) {
+function Carousel({ photos, note, onOpen }: { photos: string[]; note?: string; onOpen: OpenPhotos }) {
   const dragged = useRef(false)
   const viewport = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
@@ -182,6 +183,7 @@ function Carousel({ photos, onOpen }: { photos: string[]; onOpen: OpenPhotos }) 
 
   return (
     <div className="dest-carousel">
+      {note && <p className="dest-carousel-note">{note}</p>}
       <div ref={viewport} className="dest-carousel-viewport">
         <motion.div
           ref={track}
@@ -210,6 +212,41 @@ function Carousel({ photos, onOpen }: { photos: string[]; onOpen: OpenPhotos }) 
   )
 }
 
+const INCLUDED_ICONS = { hotel: BedDouble, comida: UtensilsCrossed, guia: Route, apoio: Truck, mecanico: Wrench }
+
+/** O pacote: o card do preço, como um ingresso, e embaixo um card com ícone para cada item incluso. */
+function Package({ destination }: { destination: Destination }) {
+  const { price, included = [], signup, slug } = destination
+  return (
+    <div className="dest-included">
+      <div className="dest-tl-head">
+        <h2 className="cinema-display">O pacote</h2>
+        <p className="dest-lead">Um valor só, com tudo isso incluso.</p>
+      </div>
+      {price && (
+        <div className="dest-ticket">
+          <div className="dest-ticket-who">
+            <h3 className="cinema-display">{price.title}</h3>
+            {signup?.couple && <p>Para você e mais uma pessoa</p>}
+          </div>
+          <div className="dest-ticket-price">
+            <em>{price.pix}</em>
+            <span><i>ou</i> <strong>{price.card}</strong> <i>{price.cardNote}</i></span>
+          </div>
+          {signup && <Link className="cinema-pop" to={signupPath(slug)}>Quero me inscrever</Link>}
+        </div>
+      )}
+      {included.length > 0 && <h3 className="dest-included-title">Está incluso</h3>}
+      <ul>
+        {included.map(({ icon, text }) => {
+          const Icon = INCLUDED_ICONS[icon]
+          return <li key={text}><span><Icon size={26} strokeWidth={1.75} aria-hidden="true" /></span>{text}</li>
+        })}
+      </ul>
+    </div>
+  )
+}
+
 function DestinationStory({ destination }: { destination: Destination }) {
   const { status, days, gallery, description, cover } = destination
   const [viewer, setViewer] = useState<{ photos: string[]; index: number } | null>(null)
@@ -233,8 +270,9 @@ function DestinationStory({ destination }: { destination: Destination }) {
       {destination.theme.signature === 'nautica' && <ChartBand />}
       {destination.theme.signature === 'serra' && <MudBand />}
       {destination.theme.signature === 'trilha' && <RoadbookBand />}
-      {destination.theme.signature === 'poeira' && <JumpBand />}
-      {status === 'realizada' ? <Gallery photos={gallery} onOpen={open} /> : <Carousel photos={gallery} onOpen={open} />}
+      {destination.theme.signature === 'poeira' && <ClimbBand />}
+      {(destination.price || destination.included) && <Package destination={destination} />}
+      {status === 'realizada' ? <Gallery photos={gallery} onOpen={open} /> : <Carousel photos={gallery} note={destination.galleryNote} onOpen={open} />}
       <Lightbox
         images={(viewer?.photos ?? []).map(src => ({ src, alt: '' }))}
         index={viewer ? viewer.index : null}
@@ -246,7 +284,7 @@ function DestinationStory({ destination }: { destination: Destination }) {
 }
 
 function NextEditionBlock({ destination }: { destination: Destination }) {
-  const { nextEdition, status, name, cover } = destination
+  const { nextEdition, status, name, cover, rentalUrl } = destination
   const provisional = nextEdition.dateLabel.includes(PROVISIONAL)
   return (
     <section id={NEXT_EDITION_ID} className="dest-next" aria-labelledby="dest-next-title">
@@ -262,6 +300,9 @@ function NextEditionBlock({ destination }: { destination: Destination }) {
           )}
           <span>{nextEdition.spotsLabel}</span>
         </div>
+        {rentalUrl && (
+          <p className="dest-next-rental">Não tem quadriciclo ou UTV? <a href={rentalUrl} target="_blank" rel="noopener noreferrer">Alugue com a Usina pelo WhatsApp</a></p>
+        )}
       </div>
     </section>
   )

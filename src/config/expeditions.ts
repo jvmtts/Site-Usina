@@ -20,14 +20,24 @@ export interface Destination {
   days: ExpeditionDay[]
   /** Galeria quando realizada; carrossel quando próxima. */
   gallery: string[]
+  /** Frase acima do carrossel dizendo de onde vêm as fotos. */
+  galleryNote?: string
   nextEdition: NextEdition
   /** Efeito em WebGL sobre a foto da abertura. */
   effect?: 'poeira' | 'agua'
   /** Cor de destaque e cor de apoio da página; o fundo escuro é o mesmo em todas. */
   /** signature: o detalhe só daquele destino (linha do tempo, faixa entre seções, abertura). */
   theme: { accent: string; accent2: string; signature?: Signature }
-  /** Formulário próprio; sem ele, o botão de inscrição abre o WhatsApp. */
-  signup?: { endpoint: string }
+  /** Formulário próprio; sem ele, o botão de inscrição abre o WhatsApp. `couple`: só pacote casal, sempre o titular e mais uma pessoa. */
+  signup?: { endpoint: string; couple?: boolean }
+  /** Preço do pacote, como na divulgação. */
+  price?: { title: string; pix: string; card: string; cardNote: string }
+  /** O que o pacote inclui, cada item com o seu ícone. */
+  included?: { icon: 'hotel' | 'comida' | 'guia' | 'apoio' | 'mecanico'; text: string }[]
+  /** WhatsApp para alugar quadriciclo ou UTV. */
+  rentalUrl?: string
+  /** Escondida: some do índice e o endereço dela não abre. Apague a linha para mostrar de novo. */
+  hidden?: boolean
 }
 
 /** Marca todo conteúdo que ainda depende da equipe da Usina. */
@@ -60,9 +70,11 @@ const capitolio = [1, 2, 3, 4, 5, 6, 7, 8].map(n => `/images/Capitolio/FOTO%20${
 const saoSebastiao = ['FOTO%203', 'FOTO%201', 'FOTO%202', 'FOTO%204', 'FOTO%205', 'FOTO6', 'FOTO%207', 'FOTO%208']
   .map(f => `/images/S%C3%A3o-Sebasti%C3%A3o/${f}.webp`)
 const campos = [1, 2, 3, 4, 5, 6].map(n => `/images/Campos/image${n}.webp`)
+const serraNegra = (name: string) => `/images/serra-negra/${name}.webp`
 
-export const DESTINATIONS: Destination[] = [
+const ALL_DESTINATIONS: Destination[] = [
   {
+    hidden: true,
     slug: 'angra-paraty', ord: '1ª', name: 'Angra × Paraty', titleLines: ['Angra ×', 'Paraty'],
     state: 'Rio de Janeiro', mode: 'por mar', status: 'realizada',
     description: 'Enseadas, ilhas e a travessia até as águas históricas de Paraty em uma rota acompanhada de ponta a ponta.',
@@ -72,6 +84,7 @@ export const DESTINATIONS: Destination[] = [
     theme: { accent: '#38d6cb', accent2: '#e8ac3e', signature: 'mar' }, effect: 'agua', signup: { endpoint: 'https://usebasin.com/f/2566ad740c53' },
   },
   {
+    hidden: true,
     slug: 'capitolio', ord: '2ª', name: 'Capitólio', titleLines: ['Capitólio'],
     state: 'Minas Gerais', mode: 'por mar', status: 'realizada',
     description: 'Os cânions do Lago de Furnas vistos de perto, entre paredões, água verde e muitos quilômetros navegados.',
@@ -81,6 +94,7 @@ export const DESTINATIONS: Destination[] = [
     theme: { accent: '#86c24a', accent2: '#cf8f45', signature: 'canion' }, signup: { endpoint: 'https://usebasin.com/f/c79cfed65ef0' },
   },
   {
+    hidden: true,
     slug: 'sao-sebastiao-ilhabela', ord: '3ª', name: 'São Sebastião × Ilhabela', titleLines: ['São Sebastião ×', 'Ilhabela'],
     state: 'São Paulo', mode: 'por mar', status: 'realizada',
     description: 'Do mar aberto de São Sebastião às enseadas protegidas de Ilhabela, sempre com a equipe por perto.',
@@ -91,6 +105,7 @@ export const DESTINATIONS: Destination[] = [
     theme: { accent: '#ff8a3d', accent2: '#4a95e6', signature: 'nautica' }, signup: { endpoint: 'https://usebasin.com/f/553ba505d7ca' },
   },
   {
+    hidden: true,
     slug: 'campos-do-jordao', ord: '4ª', name: 'Campos do Jordão', titleLines: ['Campos', 'do Jordão'],
     state: 'São Paulo', mode: 'serra', status: 'realizada',
     description: 'Em agosto de 2026, a Usina foi para a Serra da Mantiqueira. Foram três dias em Campos do Jordão, com trilhas, paisagens de serra e o acompanhamento da equipe.',
@@ -100,6 +115,7 @@ export const DESTINATIONS: Destination[] = [
     theme: { accent: '#d8a066', accent2: '#cfdcd6', signature: 'serra' }, signup: { endpoint: 'https://usebasin.com/f/4c202af3081c' },
   },
   {
+    hidden: true,
     slug: 'monte-verde', ord: '5ª', name: 'Monte Verde', titleLines: ['Monte Verde'],
     state: 'Minas Gerais', mode: 'serra', status: 'realizada',
     description: 'A Usina se reuniu em Monte Verde para três dias de trilhas e encontros na serra.',
@@ -112,17 +128,36 @@ export const DESTINATIONS: Destination[] = [
   {
     slug: 'serra-negra', ord: '6ª', name: 'Serra Negra', titleLines: ['Serra Negra'],
     state: 'São Paulo', mode: 'off-road', status: 'proxima',
-    description: 'A próxima expedição off-road da Usina vai para Serra Negra.',
+    description: 'Três dias de off-road pelas trilhas de Serra Negra, Lindóia e Monte Alegre do Sul, com hospedagem no Vila Europeia Hotel e a equipe da Usina por perto o tempo todo.',
     cover: '/images/serra-negra-capa.webp', card: { src: '/images/serra-negra-capa.webp', hasTitle: false },
-    facts: [{ label: 'Tipo', value: 'Off-road' }, { label: 'Onde', value: 'São Paulo' }],
-    days: [], gallery: ['/images/serra-negra-capa.webp'], nextEdition: { ...nextEdition('Serra Negra'), dateLabel: '26 a 28 de fevereiro de 2027' },
+    facts: [{ label: 'Duração', value: '3 dias, 2 noites' }, { label: 'Hospedagem', value: 'Vila Europeia Hotel' }, { label: 'Onde', value: 'São Paulo' }],
+    days: [
+      { label: 'Sexta, 26', text: 'Chegada e check-in no Vila Europeia Hotel. À noite, encontro com os participantes, jantar de recepção e apresentação da expedição.', photos: [serraNegra('hotel'), serraNegra('jantar')] },
+      { label: 'Sábado, 27', text: 'Trilhas por Serra Negra, Lindóia e Monte Alegre do Sul, com paradas em fazendas e almoço no percurso. Na volta, jantar incluso.', photos: ['/images/serra-negra/fazenda.jpg', serraNegra('comboio')] },
+      { label: 'Domingo, 28', text: 'Off-road pela região, passando por pontos turísticos famosos e paisagens no meio da natureza. Almoço no percurso e encerramento da expedição.', photos: [serraNegra('trilha-1')] },
+    ],
+    // Galeria: o hotel e fotos reais de off-road da Usina em Campos do Jordão, até ter fotos de Serra Negra.
+    gallery: [serraNegra('hotel'), campos[5], campos[1], campos[4], campos[2], campos[0]],
+    galleryNote: 'O Vila Europeia Hotel e fotos reais de outras expedições off-road da Usina.', nextEdition: { ...nextEdition('Serra Negra'), dateLabel: '26 a 28 de fevereiro de 2027' },
     effect: 'poeira',
-    theme: { accent: '#ff7b00', accent2: '#c86b3c', signature: 'poeira' }, signup: { endpoint: 'https://usebasin.com/f/52f4bd4c726f' },
+    theme: { accent: '#ff7b00', accent2: '#c86b3c', signature: 'poeira' }, signup: { endpoint: 'https://usebasin.com/f/ab13af1a0ece', couple: true },
+    price: { title: 'Pacote casal', pix: 'R$ 4.799,99 no Pix', card: '3x de R$ 1.699,99', cardNote: 'no cartão' },
+    included: [
+      { icon: 'hotel', text: 'Hospedagem com café da manhã' },
+      { icon: 'comida', text: 'Almoços e jantares' },
+      { icon: 'guia', text: 'Guias acompanhando o roteiro' },
+      { icon: 'apoio', text: 'Carro de apoio durante a trilha' },
+      { icon: 'mecanico', text: 'Equipe de mecânicos' },
+    ],
+    rentalUrl: 'https://wa.me/5511964467000?text=' + encodeURIComponent('Olá! Quero alugar um quadriciclo ou UTV para a Expedição Serra Negra.'),
   },
 ]
 
+/** Só as expedições visíveis no site: as outras voltam quando tiverem o roteiro de 2027. */
+export const DESTINATIONS = ALL_DESTINATIONS.filter(d => !d.hidden)
+
 /** Próximas expedições, na ordem em que acontecem. `status` diz só se a viagem já aconteceu. */
-export const NEXT_UP: readonly string[] = ['angra-paraty', 'serra-negra']
+export const NEXT_UP: readonly string[] = ['serra-negra']
 
 export function getDestination(slug: string): Destination | undefined {
   return DESTINATIONS.find(d => d.slug === slug)
@@ -143,9 +178,9 @@ export function isDestinationPath(pathname: string): boolean {
 /** Abertura do índice: paisagens dos destinos se dissolvendo uma na outra, até ter o vídeo. */
 export const INDEX_HERO: { video?: string; slides: string[] } = {
   slides: [
-    '/images/Angra/FOTO%207.webp',
-    '/images/Capitolio/FOTO%207.webp',
-    '/images/S%C3%A3o-Sebasti%C3%A3o/FOTO%207.webp',
-    '/images/Angra/FOTO%208.webp',
+    // Só paisagens das expedições visíveis; as fotos das outras voltam junto com elas.
+    '/images/serra-negra-capa.webp',
+    '/images/serra-negra/trilha-1.webp',
+    '/images/serra-negra/comboio.webp',
   ],
 }

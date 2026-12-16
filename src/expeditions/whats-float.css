@@ -1,0 +1,46 @@
+/* Botão fixo do WhatsApp, no canto inferior esquerdo das páginas de expedição. */
+.whats-float {
+  position: fixed; z-index: 50; left: clamp(16px, 3vw, 32px); bottom: clamp(16px, 3vw, 28px);
+  display: flex; align-items: center; gap: 12px; text-decoration: none;
+}
+.whats-float-icon {
+  position: relative; display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%;
+  background: #25d366; color: #fff; box-shadow: 0 10px 28px -8px #25d366aa, 0 4px 12px #0006;
+  transition: transform .25s ease;
+}
+.whats-float-icon svg { width: 30px; height: 30px; }
+/* Onda que sai do botão de tempos em tempos, para ele ser notado sem incomodar. */
+.whats-float-icon::after {
+  content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #25d366;
+  animation: whats-ring 3.2s ease-out 1.5s infinite;
+}
+@keyframes whats-ring { 0% { transform: scale(1); opacity: .7; } 60%, 100% { transform: scale(1.6); opacity: 0; } }
+.whats-float:hover .whats-float-icon, .whats-float:focus-visible .whats-float-icon { transform: scale(1.07); }
+.whats-float:focus-visible { outline: none; }
+.whats-float:focus-visible .whats-float-icon { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #25d366; }
+
+.whats-float-bubble {
+  position: relative; padding: 10px 14px; border-radius: 14px; background: #fff; color: #1d1d1d;
+  font: 500 14px/1.2 'Inter', sans-serif; white-space: nowrap; box-shadow: 0 10px 30px -10px #000c;
+  animation: whats-bubble-in .5s cubic-bezier(.2, 1.2, .4, 1) 1.2s both;
+}
+.whats-float-bubble b { font-weight: 700; }
+/* Biquinho do balão apontando para o botão. */
+.whats-float-bubble::before {
+  content: ""; position: absolute; left: -6px; top: 50%; width: 12px; height: 12px; background: #fff;
+  border-radius: 2px; transform: translateY(-50%) rotate(45deg);
+}
+@keyframes whats-bubble-in { from { opacity: 0; transform: translateX(-10px) scale(.9); } to { opacity: 1; transform: none; } }
+
+/* No celular o balão some depois de alguns segundos para não cobrir o conteúdo; o botão fica. */
+@media (max-width: 760px) {
+  .whats-float-icon { width: 52px; height: 52px; }
+  .whats-float-icon svg { width: 27px; height: 27px; }
+  .whats-float-bubble { animation: whats-bubble-in .5s cubic-bezier(.2, 1.2, .4, 1) 1.2s both, whats-bubble-out .4s ease 9s forwards; }
+}
+@keyframes whats-bubble-out { to { opacity: 0; visibility: hidden; transform: translateX(-10px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .whats-float-icon::after { animation: none; display: none; }
+  .whats-float-bubble { animation: none; }
+}

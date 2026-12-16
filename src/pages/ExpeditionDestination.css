@@ -75,6 +75,53 @@
 .dest-next h2.is-provisional { color: #ffffff55; }
 .dest-next-actions { display: flex; gap: 32px; flex-wrap: wrap; align-items: center; }
 .dest-next-actions span { color: #ffffffc0; }
+/* O pacote: card do preço em forma de ingresso, com picote entre "quem vai" e o valor. */
+.dest-ticket {
+  --notch: 13px; --cut: 32%;
+  position: relative; display: grid; grid-template-columns: 32% 1fr; align-items: center; gap: 0;
+  margin-bottom: 7vh; border-radius: 22px; overflow: hidden;
+  background:
+    radial-gradient(70% 140% at 100% 0%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 60%),
+    linear-gradient(135deg, #1a1714, #0d0d0d 70%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent), 0 30px 60px -30px #000;
+  /* Os dois "dentes" do picote, recortados em cima e embaixo da linha. */
+  -webkit-mask: radial-gradient(circle var(--notch) at var(--cut) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--notch) at var(--cut) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  mask: radial-gradient(circle var(--notch) at var(--cut) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(circle var(--notch) at var(--cut) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+.dest-ticket-who { grid-row: span 2; padding: clamp(26px, 3vw, 40px); border-right: 2px dashed #ffffff26; align-self: stretch; display: flex; flex-direction: column; justify-content: center; }
+.dest-ticket-who h3 { margin: 0; font-size: clamp(40px, 4.4vw, 64px); line-height: .95; color: var(--accent); }
+.dest-ticket-who p { margin: 10px 0 0; color: #ffffffb8; font-size: 16px; }
+.dest-ticket-price { display: flex; flex-direction: column; gap: 4px; padding: clamp(26px, 3vw, 40px) clamp(26px, 3vw, 40px) 20px; }
+.dest-ticket-price em { font-style: normal; color: #fff; font-size: clamp(20px, 2vw, 26px); font-weight: 600; }
+.dest-ticket-price span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.dest-ticket-price strong { white-space: nowrap; color: #fff; font-size: clamp(34px, 4.6vw, 64px); font-weight: 800; letter-spacing: -.02em; line-height: 1.05; }
+.dest-ticket-price i { font-style: normal; color: #ffffffb0; font-size: clamp(17px, 1.6vw, 22px); font-weight: 500; }
+.dest-ticket .cinema-pop { justify-self: start; margin: 0 clamp(26px, 3vw, 40px) clamp(26px, 3vw, 40px); white-space: nowrap; }
+.dest-included-title { margin: 0 0 18px; font-size: 18px; font-weight: 600; color: #ffffffc8; }
+@media (max-width: 900px) {
+  .dest-ticket { grid-template-columns: 1fr; --cut: 0; -webkit-mask: none; mask: none; }
+  .dest-ticket-who { grid-row: auto; border-right: 0; border-bottom: 2px dashed #ffffff26; }
+}
+
+/* O que está incluso: um card por item, com o ícone no tom do destino. */
+.dest-included { margin-top: 12vh; }
+.dest-included ul { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.dest-included li {
+  display: flex; flex-direction: column; gap: 18px; padding: 24px 22px 26px; border-radius: 14px; font-size: 17px; font-weight: 500; line-height: 1.35;
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 9%, #141414), #0e0e0e); border: 1px solid #ffffff14;
+}
+.dest-included li span {
+  display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+@media (max-width: 900px) {
+  .dest-included ul { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dest-included li:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .dest-included li { padding: 18px 16px; font-size: 15px; gap: 14px; }
+}
+.dest-next-inner > .dest-next-rental { margin: 22px 0 0; color: #ffffffb0; font-size: 15px; }
+.dest-next-rental a { color: #fff; text-decoration: underline; text-decoration-color: var(--accent); text-underline-offset: 4px; }
+.dest-next-rental a:hover { color: var(--accent); }
 
 @media (max-width: 760px) {
   .dest-facts { gap: 18px; flex-wrap: wrap; }
@@ -150,6 +197,7 @@
 .dest-gallery button:hover img { transform: scale(1.03); transition-delay: 0s; }
 
 .dest-carousel { margin-top: 10vh; }
+.dest-carousel-note { margin: 0 0 18px; max-width: 60ch; font-size: clamp(15px, 1.2vw, 17px); line-height: 1.5; color: rgba(255, 255, 255, .72); }
 .dest-carousel-viewport { overflow: hidden; margin: 0 calc(-1 * clamp(20px, 5vw, 72px)); padding: 0 clamp(20px, 5vw, 72px); }
 .dest-carousel-track { display: flex; gap: 14px; width: max-content; cursor: grab; touch-action: pan-y; }
 .dest-carousel-track:active { cursor: grabbing; }
@@ -516,29 +564,34 @@
   .has-wake.is-poeira .dest-vt-day.is-in .dest-vt-dot::before { animation: none; opacity: .92; }
 }
 
-/* Serra Negra: o quadri pula a rampa; ao fundo, o morro do Cristo e o teleférico. */
-.jump-band {
-  position: relative; height: clamp(220px, 32vh, 320px); margin: 10vh calc(-1 * clamp(20px, 5vw, 72px)) 0; overflow: hidden;
-  background: radial-gradient(60% 90% at 70% 100%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%);
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+/* Serra Negra: o mapa da subida. O UTV sobe a estrada de terra até o Cristo e carimba cada posto de controle. */
+.climb-band {
+  position: relative; height: clamp(320px, 52vh, 480px); margin: 10vh calc(-1 * clamp(20px, 5vw, 72px)) 0; overflow: hidden;
+  background: radial-gradient(50% 70% at 52% 20%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 72%);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent), linear-gradient(transparent, #000 10%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent), linear-gradient(transparent, #000 10%, #000 88%, transparent);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
 }
-.jump-band svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.jump-hill { fill: color-mix(in srgb, var(--accent2) 24%, #120d0a); }
-.jump-cristo { fill: color-mix(in srgb, var(--accent) 40%, #fff); filter: drop-shadow(0 0 8px color-mix(in srgb, var(--accent) 70%, transparent)); }
-.jump-cable { stroke: #ffffff50; stroke-width: 1.2; }
-.jump-cabin path { stroke: #ffffff70; stroke-width: 1.2; }
-.jump-cabin rect { fill: var(--accent); }
-.jump-cabin { animation: cabin-sway 3s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: top; }
-@keyframes cabin-sway { from { rotate: -4deg; } to { rotate: 4deg; } }
-.jump-ground { fill: color-mix(in srgb, var(--accent2) 50%, #1a0f08); stroke: color-mix(in srgb, var(--accent) 75%, #fff 10%); stroke-width: 2.5; stroke-linejoin: round; }
-.jump-quad-body { fill: var(--accent); stroke: #000; stroke-width: 1.5; stroke-linejoin: round; }
-.jump-quad-rider { fill: #e8e0d4; stroke: #e8e0d4; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
-.jump-quad-wheel { fill: #0b0b0b; stroke: #2a2a2a; stroke-width: 3; stroke-dasharray: 3 3; }
-.jump-quad-hub { fill: color-mix(in srgb, var(--accent) 60%, #888); }
-.jump-quad { filter: drop-shadow(0 8px 10px #000a); }
-.jump-dust { fill: color-mix(in srgb, var(--accent2) 55%, #f3d9b8); opacity: .7; filter: blur(8px); }
-.jump-trail circle { fill: color-mix(in srgb, var(--accent2) 60%, #f3d9b8); filter: blur(4px); transform-box: fill-box; transform-origin: center; animation: dust-trail .9s ease-out infinite; }
-@keyframes dust-trail { from { transform: translate(0, 0) scale(.5); opacity: .75; } to { transform: translate(-46px, -22px) scale(2.4); opacity: 0; } }
+.climb-band svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.climb-contour { fill: none; stroke: color-mix(in srgb, var(--accent2) 30%, transparent); stroke-width: 1; }
+.climb-contour.is-index { stroke: color-mix(in srgb, var(--accent2) 55%, transparent); stroke-width: 1.8; }
+.climb-town rect { fill: color-mix(in srgb, var(--accent2) 45%, #2a1a10); }
+.climb-place { fill: #e8e0d4b0; font: 500 15px/1 inherit; letter-spacing: .02em; }
+.climb-road-base { fill: none; stroke: #f3d9b855; stroke-width: 3; stroke-dasharray: 2 8; stroke-linecap: round; }
+.climb-road { fill: none; stroke: var(--accent); stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 60%, transparent)); }
+.climb-stamp-ink { opacity: 0; transform-box: fill-box; transform-origin: center; mix-blend-mode: screen; }
+.climb-stamp-ink rect { fill: none; stroke: #e2412a; stroke-width: 2.5; }
+.climb-stamp-ink text { fill: #e2412a; font: 400 25px/1 'Bebas Neue', sans-serif; letter-spacing: .08em; text-anchor: middle; }
+.climb-stamp.is-in .climb-stamp-ink { animation: pc-stamp .38s cubic-bezier(.3, 1.4, .5, 1) both; }
+.climb-cristo { fill: #e8e0d4; opacity: .55; transition: opacity .6s, filter .6s; }
+.is-top .climb-cristo { opacity: 1; fill: color-mix(in srgb, var(--accent) 40%, #fff); filter: drop-shadow(0 0 10px var(--accent)); }
+.climb-rider .utv-top { scale: 1.25; filter: drop-shadow(0 4px 6px #000c); }
+.climb-dust circle { fill: color-mix(in srgb, var(--accent2) 60%, #f3d9b8); filter: blur(4px); transform-box: fill-box; transform-origin: center; animation: climb-dust 1s ease-out infinite; }
+@keyframes climb-dust { from { transform: translateY(0) scale(.5); opacity: .7; } to { transform: translateY(-34px) scale(2.6); opacity: 0; } }
+@media (max-width: 760px) {
+  .climb-band { height: 300px; -webkit-mask-image: none; mask-image: none; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .jump-cabin, .jump-trail circle { animation: none; }
+  .climb-dust circle { animation: none; opacity: 0; }
+  .climb-stamp.is-in .climb-stamp-ink { animation: none; opacity: .92; }
 }
