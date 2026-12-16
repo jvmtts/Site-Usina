@@ -37,6 +37,10 @@ export function cartTotals({ subtotal, freight, coupon }: { subtotal: number; fr
   return { discount, total, needsReview: freight !== undefined && total > reviewAboveCents }
 }
 
+export function cheapestOption(options: ShippingOption[]) {
+  return options.reduce<ShippingOption | undefined>((best, option) => !best || option.amountCents < best.amountCents ? option : best, undefined)
+}
+
 export function postalDigits(value: string) {
   return value.replace(/\D/g, '')
 }

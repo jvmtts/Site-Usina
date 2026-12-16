@@ -1,4 +1,4 @@
-import { getDestination } from './expeditions'
+import { getDestination } from './expeditions.ts'
 
 export const expeditionPath = (slug: string) => `/expedicoes/${slug}`
 // Endereço antigo de expedição escondida cai no índice em vez de "página não encontrada".

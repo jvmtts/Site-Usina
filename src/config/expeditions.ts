@@ -72,7 +72,7 @@ const saoSebastiao = ['FOTO%203', 'FOTO%201', 'FOTO%202', 'FOTO%204', 'FOTO%205'
 const campos = [1, 2, 3, 4, 5, 6].map(n => `/images/Campos/image${n}.webp`)
 const serraNegra = (name: string) => `/images/serra-negra/${name}.webp`
 
-const ALL_DESTINATIONS: Destination[] = [
+export const ALL_DESTINATIONS: Destination[] = [
   {
     hidden: true,
     slug: 'angra-paraty', ord: '1ª', name: 'Angra × Paraty', titleLines: ['Angra ×', 'Paraty'],

@@ -6,7 +6,7 @@ import { useCatalog } from '@/catalog/catalogContext'
 import { formatCatalogPrice } from '@/catalog/formatCatalogPrice'
 import { colorListings, resolveStockGallery, resolveStockSelection, sameColor, type CatalogListing, type StockChoice } from '@/catalog/stockSelection'
 import { catalogPriceCents } from '@/shop/cart'
-import ProductShopActions from '@/shop/ProductShopActions'
+import ProductShopActions, { type PurchaseBlock } from '@/shop/ProductShopActions'
 import DispatchNotice from '@/shop/DispatchNotice'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import './Catalog.css'
@@ -471,6 +471,15 @@ function DetalheProduto() {
   const [zoomAberto, setZoomAberto]   = useState(false)
   const [zoomIn, setZoomIn]           = useState(false)
   const [mouse, setMouse]             = useState({ x: 50, y: 50 })
+  // A click on a blocked buy button makes the size picker pulse; a new key restarts the pulse on every click.
+  const [nudge, setNudge] = useState(0)
+  const nudgeTimer = useRef(0)
+  useEffect(() => () => window.clearTimeout(nudgeTimer.current), [])
+  function nudgeSize() {
+    setNudge(count => count + 1)
+    window.clearTimeout(nudgeTimer.current)
+    nudgeTimer.current = window.setTimeout(() => setNudge(0), 700)
+  }
 
   const variacoes = useMemo(() => {
     if (!produto?.variacoes) return []
@@ -565,6 +574,9 @@ function DetalheProduto() {
   if (chosenOption) variaveisTexto = ' — ' + chosenOption.label
   const selectedPrice = chosenOption ? chosenOption.price : produto.preco
   const needsSize = Boolean(stock && !stock.option)
+  // A catalog that could not be checked already shows its own notice above (status 'unavailable').
+  const purchaseBlock: PurchaseBlock = status === 'loading' ? 'checking'
+    : needsSize && selectedPrice !== null ? 'size' : catalogPriceCents(selectedPrice) === null ? 'unpriced' : null
   // Before a size is picked, still show what this color costs (the lowest size price).
   const colorPrices = stock ? stockOptions.filter(option => option.color === stock.color)
     .map(option => option.price).filter((price): price is number => typeof price === 'number') : []
@@ -745,12 +757,12 @@ function DetalheProduto() {
               {variationGroups.length > 0 && (
                 <div className="catalog-variations">
                   {variationGroups.map(({ nome, opcoes, selected, onSelect }) => (
-                    <div className="catalog-variation-group" key={nome} role="group" aria-label={nome}>
+                    <div className={'catalog-variation-group' + (nudge && !selected ? ' is-nudged' : '')} key={nome} role="group" aria-label={nome}>
                       <p className="catalog-variation-label">
                         <span>{nome}</span>
                         {selected && <strong>{opcoes.find(option => option.value === selected)?.label}</strong>}
                       </p>
-                      <div className="catalog-variation-options">
+                      <div className="catalog-variation-options" key={selected ? 0 : nudge}>
                         {opcoes.map(({ value, label }) => {
                           const ativo = selected === value
                           return (
@@ -771,15 +783,12 @@ function DetalheProduto() {
                 </div>
               )}
 
-              {needsSize && !consultPrice && (
-                <p className="catalog-size-hint" role="status">Escolha um tamanho para comprar.</p>
-              )}
-
               <ProductShopActions
                 key={String(produto.id) + '/' + (chosenOption?.id ?? '')}
                 product={produto}
                 optionId={chosenOption?.id ?? null}
-                canAdd={status === 'ready' && !needsSize && catalogPriceCents(selectedPrice) !== null}
+                blocked={purchaseBlock}
+                onNeedSize={nudgeSize}
               />
 
               {!consultPrice && <DispatchNotice />}

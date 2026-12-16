@@ -1,40 +1,47 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { existsSync } from 'node:fs'
-import { DESTINATIONS, getDestination, splitIntoDays, PROVISIONAL, NEXT_UP } from '../src/config/expeditions.ts'
+import { ALL_DESTINATIONS, DESTINATIONS, getDestination, splitIntoDays, PROVISIONAL, NEXT_UP } from '../src/config/expeditions.ts'
 import { LEGACY_REDIRECTS, expeditionPath, signupPath, REGISTRATION_TARGET } from '../src/config/routes.ts'
 
 const onDisk = p => existsSync(new URL('../public' + decodeURI(p), import.meta.url))
+// Dados de todos os destinos, inclusive os escondidos até ter o roteiro de 2027.
+const any = slug => ALL_DESTINATIONS.find(d => d.slug === slug)
 
 test('seis destinos na ordem cronológica, slugs únicos', () => {
-  assert.deepEqual(DESTINATIONS.map(d => d.slug),
+  assert.deepEqual(ALL_DESTINATIONS.map(d => d.slug),
     ['angra-paraty', 'capitolio', 'sao-sebastiao-ilhabela', 'campos-do-jordao', 'monte-verde', 'serra-negra'])
-  assert.deepEqual(DESTINATIONS.map(d => d.ord), ['1ª', '2ª', '3ª', '4ª', '5ª', '6ª'])
+  assert.deepEqual(ALL_DESTINATIONS.map(d => d.ord), ['1ª', '2ª', '3ª', '4ª', '5ª', '6ª'])
+})
+
+test('por enquanto só Serra Negra aparece no site', () => {
+  assert.deepEqual(DESTINATIONS.map(d => d.slug), ['serra-negra'])
+  assert.equal(getDestination('angra-paraty'), undefined)
 })
 
 test('só a Serra Negra é próxima e só ela tem poeira', () => {
-  assert.deepEqual(DESTINATIONS.filter(d => d.status === 'proxima').map(d => d.slug), ['serra-negra'])
-  assert.deepEqual(DESTINATIONS.filter(d => d.effect).map(d => [d.slug, d.effect]), [['angra-paraty', 'agua'], ['serra-negra', 'poeira']])
-  assert.deepEqual(DESTINATIONS.filter(d => d.theme.signature).map(d => [d.slug, d.theme.signature]), [['angra-paraty', 'mar'], ['capitolio', 'canion'], ['sao-sebastiao-ilhabela', 'nautica'], ['campos-do-jordao', 'serra'], ['monte-verde', 'trilha'], ['serra-negra', 'poeira']])
+  assert.deepEqual(ALL_DESTINATIONS.filter(d => d.status === 'proxima').map(d => d.slug), ['serra-negra'])
+  assert.deepEqual(ALL_DESTINATIONS.filter(d => d.effect).map(d => [d.slug, d.effect]), [['angra-paraty', 'agua'], ['serra-negra', 'poeira']])
+  assert.deepEqual(ALL_DESTINATIONS.filter(d => d.theme.signature).map(d => [d.slug, d.theme.signature]), [['angra-paraty', 'mar'], ['capitolio', 'canion'], ['sao-sebastiao-ilhabela', 'nautica'], ['campos-do-jordao', 'serra'], ['monte-verde', 'trilha'], ['serra-negra', 'poeira']])
 })
 
 test('toda imagem referenciada existe em public/', () => {
-  for (const d of DESTINATIONS)
+  for (const d of ALL_DESTINATIONS)
     for (const p of [d.cover, ...d.gallery, ...d.days.flatMap(x => x.photos)]) assert.ok(onDisk(p), `${d.slug}: ${p}`)
 })
 
 test('capas não são artes de divulgação com texto (exceto Monte Verde e Serra Negra, provisórias)', () => {
-  assert.ok(!getDestination('campos-do-jordao').cover.includes('Expedi'))
-  assert.ok(!getDestination('angra-paraty').cover.includes('CAPA'))
+  assert.ok(!any('campos-do-jordao').cover.includes('Expedi'))
+  assert.ok(!any('angra-paraty').cover.includes('CAPA'))
 })
 
 test('fatos reais preservados', () => {
-  assert.deepEqual(getDestination('capitolio').facts.map(f => f.value), ['8 dias, 7 noites', '20 pessoas', 'Minas Gerais'])
-  assert.equal(getDestination('angra-paraty').days.length, 4)
+  assert.deepEqual(any('capitolio').facts.map(f => f.value), ['8 dias, 7 noites', '20 pessoas', 'Minas Gerais'])
+  assert.equal(any('angra-paraty').days.length, 4)
 })
 
-test('próximas expedições: Angra × Paraty e depois Serra Negra, de 26 a 28 de fevereiro de 2027', () => {
-  assert.deepEqual(NEXT_UP, ['angra-paraty', 'serra-negra'])
+test('próxima expedição: Serra Negra, de 26 a 28 de fevereiro de 2027', () => {
+  assert.deepEqual(NEXT_UP, ['serra-negra'])
   assert.equal(getDestination('serra-negra').nextEdition.dateLabel, '26 a 28 de fevereiro de 2027')
 })
 
@@ -52,12 +59,14 @@ test('splitIntoDays divide em blocos contíguos sem perder fotos', () => {
 })
 
 test('URLs antigas apontam para as páginas novas', () => {
-  assert.equal(LEGACY_REDIRECTS['/expedicoes/monte-verde-2026'], expeditionPath('monte-verde'))
+  // Monte Verde e Campos estão escondidas: o endereço antigo cai na lista de expedições.
+  assert.equal(LEGACY_REDIRECTS['/expedicoes/monte-verde-2026'], '/expedicoes')
   assert.equal(LEGACY_REDIRECTS['/expedicoes/monte-verde-2026/inscricao'], REGISTRATION_TARGET)
   assert.equal(LEGACY_REDIRECTS['/inscricao'], REGISTRATION_TARGET)
-  assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026'], expeditionPath('campos-do-jordao'))
-  assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026/inscricao'], `${expeditionPath('campos-do-jordao')}#proxima-edicao`)
-  assert.equal(REGISTRATION_TARGET, '/expedicoes/angra-paraty/inscricao')
+  assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026'], '/expedicoes')
+  assert.equal(LEGACY_REDIRECTS['/expedicoes/campos-do-jordao-2026/inscricao'], '/expedicoes')
+  assert.equal(REGISTRATION_TARGET, '/expedicoes/serra-negra/inscricao')
+  assert.equal(expeditionPath('serra-negra'), '/expedicoes/serra-negra')
   assert.equal(signupPath('serra-negra'), '/expedicoes/serra-negra/inscricao')
 })
 
@@ -69,11 +78,11 @@ test('rectInset recorta exatamente o card, preso à tela', () => {
 })
 
 test('todo destino tem imagem de card no disco e diz se a arte já traz o título', () => {
-  for (const d of DESTINATIONS) {
+  for (const d of ALL_DESTINATIONS) {
     assert.ok(onDisk(d.card.src), d.slug)
     assert.equal(typeof d.card.hasTitle, 'boolean')
   }
-  assert.equal(getDestination('angra-paraty').card.hasTitle, true)
+  assert.equal(any('angra-paraty').card.hasTitle, true)
   assert.equal(getDestination('serra-negra').card.hasTitle, false)
 })
 
@@ -81,12 +90,13 @@ import { isDestinationPath } from '../src/config/expeditions.ts'
 import { settleWithin } from '../src/expeditions/settleWithin.ts'
 
 test('só páginas de destino existentes contam como hero escuro', () => {
-  assert.equal(isDestinationPath('/expedicoes/capitolio'), true)
+  assert.equal(isDestinationPath('/expedicoes/serra-negra'), true)
+  assert.equal(isDestinationPath('/expedicoes/capitolio'), false)
   assert.equal(isDestinationPath('/expedicoes/xyz'), false)
   assert.equal(isDestinationPath('/expedicoes'), false)
   assert.equal(isDestinationPath('/expedicoes/serra-negra/inscricao'), true)
   assert.equal(isDestinationPath('/expedicoes/monte-verde/inscricao'), false)
-  assert.equal(isDestinationPath('/expedicoes/angra-paraty/inscricao'), true)
+  assert.equal(isDestinationPath('/expedicoes/angra-paraty/inscricao'), false)
 })
 
 test('settleWithin solta no prazo mesmo se a promessa nunca termina', async () => {
@@ -99,21 +109,22 @@ test('settleWithin solta no prazo mesmo se a promessa nunca termina', async () =
 import { OPEN_SIGNUPS } from '../api/protocol.js'
 
 test('protocolo só aceita os destinos com formulário de inscrição', () => {
-  assert.deepEqual(OPEN_SIGNUPS, DESTINATIONS.filter(d => d.signup).map(d => d.slug))
+  assert.deepEqual(OPEN_SIGNUPS, ALL_DESTINATIONS.filter(d => d.signup).map(d => d.slug))
 })
 
 test('cada destino tem sua cor; Angra e Serra Negra têm formulário com o Basin próprio', () => {
-  for (const d of DESTINATIONS) {
+  for (const d of ALL_DESTINATIONS) {
     assert.match(d.theme.accent, /^#[0-9a-f]{6}$/i, d.slug)
     assert.match(d.theme.accent2, /^#[0-9a-f]{6}$/i, d.slug)
   }
-  assert.equal(new Set(DESTINATIONS.map(d => d.theme.accent)).size, DESTINATIONS.length)
-  assert.equal(getDestination('angra-paraty').signup.endpoint, 'https://usebasin.com/f/2566ad740c53')
-  assert.equal(getDestination('serra-negra').signup.endpoint, 'https://usebasin.com/f/52f4bd4c726f')
-  assert.equal(getDestination('capitolio').signup.endpoint, 'https://usebasin.com/f/c79cfed65ef0')
-  assert.equal(getDestination('sao-sebastiao-ilhabela').signup.endpoint, 'https://usebasin.com/f/553ba505d7ca')
-  assert.equal(getDestination('campos-do-jordao').signup.endpoint, 'https://usebasin.com/f/4c202af3081c')
-  assert.equal(getDestination('monte-verde').signup, undefined)
+  assert.equal(new Set(ALL_DESTINATIONS.map(d => d.theme.accent)).size, ALL_DESTINATIONS.length)
+  assert.equal(any('angra-paraty').signup.endpoint, 'https://usebasin.com/f/2566ad740c53')
+  assert.equal(any('serra-negra').signup.endpoint, 'https://usebasin.com/f/ab13af1a0ece')
+  assert.equal(any('serra-negra').signup.couple, true)
+  assert.equal(any('capitolio').signup.endpoint, 'https://usebasin.com/f/c79cfed65ef0')
+  assert.equal(any('sao-sebastiao-ilhabela').signup.endpoint, 'https://usebasin.com/f/553ba505d7ca')
+  assert.equal(any('campos-do-jordao').signup.endpoint, 'https://usebasin.com/f/4c202af3081c')
+  assert.equal(any('monte-verde').signup, undefined)
 })
 
 import { wakeX, tackX, gpsX } from '../src/expeditions/wake.ts'

@@ -21,6 +21,10 @@ type ShopState = ShopAccount & {
   setLine(line: CartLine): Promise<void>
   addLine(productId: string, optionId: string | null): Promise<void>
   toggleFavorite(productId: string): Promise<void>
+  // The side cart lives here so the header, the product page and /finalizar can all open it.
+  cartOpen: boolean
+  openCart(): void
+  closeCart(): void
 }
 
 const emptyAccount: ShopAccount = { enabled: false, user: null, cart: [], favorites: [], addresses: [], orders: [] }
@@ -222,11 +226,14 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     await refresh()
   })
 
+  const [cartOpen, setCartOpen] = useState(false)
+  const openCart = useCallback(() => setCartOpen(true), [])
+  const closeCart = useCallback(() => setCartOpen(false), [])
   const lines = account.user && !syncingCart ? account.cart : guest
   return (
     <ShopContext.Provider value={{
       ...account, ready, syncingCart, accountError, lines, count: lines.reduce((total, line) => total + line.quantity, 0),
-      retryAccount, action, setLine, addLine, toggleFavorite,
+      retryAccount, action, setLine, addLine, toggleFavorite, cartOpen, openCart, closeCart,
     }}>
       {children}
     </ShopContext.Provider>

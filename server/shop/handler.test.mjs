@@ -369,3 +369,20 @@ test('prévia do cupom calcula o desconto com os preços do servidor e guarda o 
   assert.deepEqual(await removed.json(), { code: null })
   assert.deepEqual(writes, [{ method: 'DELETE', body: null }])
 })
+
+test('reenviar o e-mail de confirmação chama o resend do Supabase', async t => {
+  const received = []
+  t.mock.method(globalThis, 'fetch', async (input, options) => {
+    const request = new Request(input, options)
+    received.push({ pathname: new URL(request.url).pathname, body: await request.text() })
+    return Response.json({})
+  })
+  const response = await post({ action: 'resend', email: 'cliente@exemplo.com' })
+  assert.equal(response.status, 200)
+  assert.deepEqual(await response.json(), { ok: true })
+  const call = received.find(entry => entry.pathname === '/auth/v1/resend')
+  assert.ok(call)
+  assert.equal(JSON.parse(call.body).type, 'signup')
+  assert.equal(JSON.parse(call.body).email, 'cliente@exemplo.com')
+  assert.equal((await post({ action: 'resend', email: 'nao-e-email' })).status, 400)
+})

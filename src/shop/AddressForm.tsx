@@ -22,8 +22,9 @@ async function findPostalCode(digits: string, signal: AbortSignal) {
   return data.erro ? null : data
 }
 
-export function AddressForm({ draft, pending, onCancel, onSave }: {
+export function AddressForm({ draft, pending, onCancel, onSave, title }: {
   draft: AddressDraft
+  title?: string
   pending: boolean
   onCancel: () => void
   onSave: (next: AddressDraft) => void
@@ -49,7 +50,8 @@ export function AddressForm({ draft, pending, onCancel, onSave }: {
   }, [])
 
   useEffect(() => {
-    if (digits.length !== 8 || digits === draft.postalCode) return
+    // A draft that arrives with only the CEP (the checkout window) still looks the street up.
+    if (digits.length !== 8 || (digits === postalDigits(draft.postalCode) && draft.street)) return
     const request = new AbortController()
     setLookup('loading')
     findPostalCode(digits, request.signal).then(found => {
@@ -77,7 +79,7 @@ export function AddressForm({ draft, pending, onCancel, onSave }: {
       setOpen(true)
     })
     return () => request.abort()
-  }, [digits, draft.postalCode, reduce])
+  }, [digits, draft.postalCode, draft.street, reduce])
 
   function set<K extends keyof AddressDraft>(key: K, next: AddressDraft[K]) {
     setValue(current => ({ ...current, [key]: next }))
@@ -123,7 +125,7 @@ export function AddressForm({ draft, pending, onCancel, onSave }: {
 
   return (
     <form className="account-address-form" onSubmit={submit} aria-labelledby="account-address-form-title">
-      <h2 ref={headline} id="account-address-form-title" tabIndex={-1}>{draft.id ? 'Editar endereço' : 'Novo endereço'}</h2>
+      <h2 ref={headline} id="account-address-form-title" tabIndex={-1}>{title ?? (draft.id ? 'Editar endereço' : 'Novo endereço')}</h2>
 
       <div className="account-address-fields">
         <label className="account-field">Nome do endereço

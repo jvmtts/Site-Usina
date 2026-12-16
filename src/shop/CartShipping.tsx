@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { MapPin, Truck } from 'lucide-react'
 import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
-import { formatPostalCode, quoteLifetime, reusableShipping, validShippingQuote } from './checkout'
+import { cheapestOption, formatPostalCode, quoteLifetime, reusableShipping, validShippingQuote } from './checkout'
 import type { ShippingDraft, ShippingOption, ShippingQuote } from './checkout'
 import type { CartLine } from './types'
 
@@ -67,7 +67,8 @@ export function useShipping(postalCode: string, lines: CartLine[], enabled: bool
 
   return {
     quote: active?.quote,
-    selected: active?.quote.options.find(option => option.service === preferred),
+    // Nothing chosen yet: the cheapest option comes marked, so the total shows right away.
+    selected: active && (active.quote.options.find(option => option.service === preferred) ?? cheapestOption(active.quote.options)),
     pending,
     error: error?.error,
     retry: error?.retryable ? () => setAttempt(value => value + 1) : undefined,
