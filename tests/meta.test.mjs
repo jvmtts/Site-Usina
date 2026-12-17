@@ -31,14 +31,16 @@ test('evento do navegador: limpa os dados e não aceita Purchase nem outro site'
     { currency: 'BRL', content_ids: ['10'], content_type: 'product', value: 12.35, num_items: 2 })
 
   const { sent, fetcher } = fakeMeta()
-  const post = body => new Request('https://www.usinadojet.com.br/api/meta-evento', {
-    method: 'POST', headers: { Origin: 'https://www.usinadojet.com.br', 'User-Agent': 'teste', Cookie: '_fbp=fb.1.1700000000000.123456' },
+  const post = (body, consent = 'usina_cookies=aceito; ') => new Request('https://www.usinadojet.com.br/api/meta-evento', {
+    method: 'POST', headers: { Origin: 'https://www.usinadojet.com.br', 'User-Agent': 'teste', Cookie: consent + '_fbp=fb.1.1700000000000.123456' },
     body: JSON.stringify(body),
   })
   const page = 'https://www.usinadojet.com.br/catalogo/produto/10'
   assert.equal((await handleBrowserEvent(post({ name: 'Purchase', eventId: 'abcdefgh', url: page }), env, fetcher)).status, 400)
   assert.equal((await handleBrowserEvent(post({ name: 'ViewContent', eventId: 'abcdefgh', url: 'https://outro.site/x' }), env, fetcher)).status, 400)
-  assert.equal(sent.length, 0)
+  assert.equal((await handleBrowserEvent(post({ name: 'ViewContent', eventId: 'abcdefgh', url: page }, ''), env, fetcher)).status, 204)
+  assert.equal((await handleBrowserEvent(post({ name: 'ViewContent', eventId: 'abcdefgh', url: page }, 'usina_cookies=recusado; '), env, fetcher)).status, 204)
+  assert.equal(sent.length, 0, 'sem o Aceitar do aviso de cookies nada vai para a Meta')
 
   const ok = await handleBrowserEvent(post({ name: 'ViewContent', eventId: 'abcdefgh-1', url: page, data: { content_ids: ['10'], value: 199.9 } }),
     { ...env, META_TEST_EVENT_CODE: 'TEST123' }, fetcher)

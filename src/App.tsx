@@ -22,6 +22,7 @@ import { EXPEDITION_PATH, LEGACY_REDIRECTS } from './config/routes'
 import { scrollToSection } from './utils/scrollToSection'
 import { pendingClose } from './expeditions/openTransition'
 import { track } from './meta/pixel'
+import CookieBanner from './meta/CookieBanner'
 
 const pageImports = {
   '/expedicoes': () => import('./pages/Expeditions'),
@@ -301,6 +302,7 @@ function AppShell() {
         {cartOpen && <CartDrawer onClose={closeCart} />}
       </AnimatePresence>
       {displayedLocation.pathname.startsWith('/expedicoes') && <WhatsFloat />}
+      <CookieBanner />
     </div>
   )
 }

@@ -135,12 +135,21 @@ const legalDocs: Doc[] = [
           <li><strong>Correios:</strong> nome e endereço de entrega, para o envio.</li>
           <li><strong>Google:</strong> quando você entra com a conta Google.</li>
           <li><strong>Supabase e Vercel:</strong> serviços que hospedam o site e o banco de dados da loja.</li>
+          <li>
+            <strong>Meta (Facebook e Instagram):</strong> só se você aceitar os cookies, as páginas e produtos vistos e as compras
+            (valor e itens). Na compra vão também e-mail, telefone, nome e cidade em formato embaralhado (hash), para a Meta
+            saber qual anúncio trouxe a venda.
+          </li>
         </ul>
 
         <h2>Cookies e armazenamento</h2>
         <p>
-          Usamos apenas o necessário para a loja funcionar: o cookie que mantém você conectado e o armazenamento do
-          navegador que guarda o carrinho de quem ainda não entrou na conta. Não usamos cookies de publicidade.
+          Sempre usamos o necessário para a loja funcionar: o cookie que mantém você conectado e o armazenamento do
+          navegador que guarda o carrinho de quem ainda não entrou na conta.
+        </p>
+        <p>
+          O pixel da Meta, que mede nossos anúncios no Facebook e no Instagram, só é ligado se você clicar em Aceitar no
+          aviso de cookies. Para mudar a escolha, clique em Cookies no rodapé do site.
         </p>
 
         <h2>Por quanto tempo guardamos</h2>

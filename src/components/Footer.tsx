@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { company } from '../config/company'
+import { setConsent } from '../meta/pixel'
 
 const navLinks = [
   { label: 'Início', path: '/' },
@@ -61,6 +62,7 @@ export default function Footer() {
           {[['Termos de compra', '/termos-de-compra'], ['Trocas e devoluções', '/trocas-e-devolucoes'], ['Privacidade', '/privacidade']].map(([label, path]) => (
             <Link key={path} to={path}>{label}</Link>
           ))}
+          <button type="button" onClick={() => setConsent(null)}>Cookies</button>
         </nav>
         <p className="footer-company">
           © {new Date().getFullYear()} {company.legalName} · CNPJ {company.cnpj} · {company.address}

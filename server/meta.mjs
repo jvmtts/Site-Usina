@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { isIP } from 'node:net'
-import { BROWSER_EVENTS, META_PIXEL_ID } from '../src/config/meta.mjs'
+import { BROWSER_EVENTS, CONSENT_COOKIE, META_PIXEL_ID } from '../src/config/meta.mjs'
 import { catalogPriceCents } from '../src/shop/cart-price.mjs'
 import { storage } from './catalog/settings.mjs'
 
@@ -14,6 +14,9 @@ function cookie(header, name) {
   const part = header.split(/;\s*/).find(item => item.startsWith(name + '='))
   return part?.slice(name.length + 1)
 }
+
+/** A pessoa aceitou os cookies de anúncios no aviso do site (LGPD). */
+export const accepted = request => cookie(request.headers.get('cookie') ?? '', CONSENT_COOKIE) === 'aceito'
 
 /** Dados do navegador que ajudam a Meta a reconhecer a pessoa (IP, navegador e os cookies do próprio pixel). */
 export function visitor(request, env = process.env) {
@@ -74,6 +77,7 @@ export async function handleBrowserEvent(request, env = process.env, fetcher = f
   try { body = JSON.parse(text) } catch { return reply(400) }
   const page = typeof body?.url === 'string' && URL.canParse(body.url) ? new URL(body.url) : null
   if (!BROWSER_EVENTS.includes(body?.name) || !/^[\w-]{8,64}$/.test(body?.eventId ?? '') || page?.origin !== site) return reply(400)
+  if (!accepted(request)) return reply(204)
   await sendEvents([{
     event_name: body.name, event_id: body.eventId, event_time: now(), action_source: 'website',
     event_source_url: page.href.slice(0, 1000), user_data: visitor(request, env), custom_data: cleanData(body.data),
@@ -85,7 +89,8 @@ const checkoutKey = orderId => 'meta-checkout:' + orderId
 
 /** Guarda o navegador de quem abriu o pagamento: a confirmação chega depois, pelo aviso do Mercado Pago, sem navegador. */
 export async function rememberCheckout(orderId, request, env = process.env, store) {
-  if (!env.META_CAPI_TOKEN || !/^[0-9a-f-]{36}$/.test(orderId ?? '')) return
+  // Sem aceite, nada fica guardado e o Purchase desse pedido não vai para a Meta.
+  if (!env.META_CAPI_TOKEN || !/^[0-9a-f-]{36}$/.test(orderId ?? '') || !accepted(request)) return
   const site = new URL(request.url).origin
   const referer = request.headers.get('referer')
   const url = referer && URL.canParse(referer) && new URL(referer).origin === site ? referer.slice(0, 1000) : site + '/finalizar'

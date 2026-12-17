@@ -5,3 +5,6 @@ export const META_PIXEL_ID = '712993237693942'
 // Eventos que o navegador pode repassar ao servidor. Purchase fica de fora: só o servidor manda,
 // quando o Mercado Pago confirma o pagamento.
 export const BROWSER_EVENTS = ['PageView', 'ViewContent', 'AddToCart', 'InitiateCheckout']
+
+// Escolha do aviso de cookies (LGPD). Fica num cookie para o servidor também respeitar.
+export const CONSENT_COOKIE = 'usina_cookies'
