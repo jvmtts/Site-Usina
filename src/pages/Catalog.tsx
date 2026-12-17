@@ -8,6 +8,7 @@ import { colorListings, resolveStockGallery, resolveStockSelection, sameColor, t
 import { catalogPriceCents } from '@/shop/cart'
 import ProductShopActions, { type PurchaseBlock } from '@/shop/ProductShopActions'
 import DispatchNotice from '@/shop/DispatchNotice'
+import { productData, track } from '@/meta/pixel'
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
 import './Catalog.css'
 
@@ -424,6 +425,13 @@ function DetalheProduto() {
   const { products, status } = useCatalog()
   const produto = products.find(product => String(product.id) === id) ??
     (id ? products.find(product => Array.isArray(product.aliases) && product.aliases.includes(id)) : undefined)
+  const viewedId = produto ? String(produto.id) : undefined
+  useEffect(() => {
+    if (!produto) return
+    const cents = catalogPriceCents(produto.preco) ?? catalogPriceCents(produto.opcoesEstoque?.find(option => option.price !== null)?.price ?? null)
+    track('ViewContent', productData([String(produto.id)], cents))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uma vez por produto aberto, não a cada atualização do estoque
+  }, [viewedId])
   const navigationSlot = useRef<HTMLDivElement>(null)
   const [backPinned, setBackPinned] = useState(false)
 

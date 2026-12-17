@@ -3,6 +3,7 @@ import { createServerClient, parseCookieHeader, serializeCookieHeader } from '@s
 import { readAction, ShopError } from './validation.mjs'
 import { canSimulatePayment, previewCoupon, simulatePayment } from './simulation.mjs'
 import { canPay, payApprovedOrder, reconcilePending, startCheckout } from './checkout.mjs'
+import { rememberCheckout } from '../meta.mjs'
 import { validCartSnapshot } from '../../src/shop/cart-availability.mjs'
 
 const emptyAccount = { user: null, cart: [], favorites: [], addresses: [], orders: [] }
@@ -323,6 +324,7 @@ export async function handleShop(request, env = process.env, loadCatalog, quote)
       if (env.MERCADO_PAGO_LIVE === 'true' || !canSimulatePayment(user, env)) throw new ShopError(403, 'A simulação está disponível apenas para a conta de teste.')
       return json(await simulatePayment(client, command, location, env, loadCatalog, quote, user))
     }
+    if (command.action === 'checkout' || command.action === 'payOrder') await rememberCheckout(command.orderId, request, env)
     if (command.action === 'checkout') return json(await startCheckout(client, command, location, env, loadCatalog, quote, user))
     if (command.action === 'payOrder') return json(await payApprovedOrder(client, command, location, env, user))
     if (command.action === 'coupon') {

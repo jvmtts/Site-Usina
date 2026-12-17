@@ -3,7 +3,8 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ArrowRight, Check, Heart, ShoppingBag } from 'lucide-react'
 import { company } from '../config/company'
 import type { Produto } from '../data/produtos'
-import { lineKey } from './cart'
+import { catalogPriceCents, lineKey } from './cart'
+import { productData, track } from '../meta/pixel'
 import { checkoutHref, loginHref } from './CartContents'
 import { useShop } from './ShopProvider'
 
@@ -42,6 +43,11 @@ export default function ProductShopActions({ product, optionId, blocked, onNeedS
     }
   }, [askLogin])
 
+  const trackAdd = () => {
+    const option = product.opcoesEstoque?.find(item => item.id === optionId)
+    track('AddToCart', productData([id], catalogPriceCents(option ? option.price : product.preco)))
+  }
+
   // A blocked button still answers the click: without a size, it points at the size picker.
   function guard() {
     if (blocked === 'size') onNeedSize?.()
@@ -55,6 +61,7 @@ export default function ProductShopActions({ product, optionId, blocked, onNeedS
     setPending('cart')
     try {
       await addLine(id, optionId)
+      trackAdd()
       setAdded(true)
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível adicionar o produto.')
@@ -71,7 +78,10 @@ export default function ProductShopActions({ product, optionId, blocked, onNeedS
     setPending('buy')
     const key = lineKey({ productId: id, optionId })
     try {
-      if (!lines.some(line => lineKey(line) === key)) await addLine(id, optionId)
+      if (!lines.some(line => lineKey(line) === key)) {
+        await addLine(id, optionId)
+        trackAdd()
+      }
       navigate(user ? checkoutHref(key) : loginHref(key))
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Não foi possível iniciar a compra.')

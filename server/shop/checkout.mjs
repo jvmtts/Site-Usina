@@ -4,6 +4,7 @@ import { mercadoPagoItems } from './coupon.mjs'
 import { canSimulatePayment, couponFailure, prepareOrder } from './simulation.mjs'
 import { sendQueuedEmailsLater } from './email.mjs'
 import { store } from './store.mjs'
+import { sendPurchase } from '../meta.mjs'
 import { ShopError } from './validation.mjs'
 
 const api = 'https://api.mercadopago.com'
@@ -181,6 +182,8 @@ export async function registerPaid(orderId, method, env, saleFor = registerSale)
   const claim = await store('shop_claim_erp', { p_order: orderId }, env)
   const order = claim.ok ? await claim.json().catch(() => null) : null
   if (!order) return
+  // The claim returns each paid order once (test orders never): the right moment for the Meta Purchase.
+  await sendPurchase(order, env)
   let sale = null
   let failure = null
   try {

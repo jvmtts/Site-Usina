@@ -21,6 +21,7 @@ import NotFound from './pages/NotFound'
 import { EXPEDITION_PATH, LEGACY_REDIRECTS } from './config/routes'
 import { scrollToSection } from './utils/scrollToSection'
 import { pendingClose } from './expeditions/openTransition'
+import { track } from './meta/pixel'
 
 const pageImports = {
   '/expedicoes': () => import('./pages/Expeditions'),
@@ -190,6 +191,7 @@ function AppShell() {
   const fromDrawer = Boolean((location.state as { fromDrawer?: boolean } | null)?.fromDrawer)
   // Any other page change closes the side cart; /finalizar closes it itself once on screen.
   useEffect(() => { if (!fromDrawer) closeCart() }, [pathname, fromDrawer, closeCart])
+  useEffect(() => { track('PageView') }, [pathname])
   // Remember the last shopping page for the checkout's "Voltar" (login and account pages don't count).
   useEffect(() => {
     if (checkout || pathname.startsWith('/conta')) return

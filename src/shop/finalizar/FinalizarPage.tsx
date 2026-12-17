@@ -12,6 +12,7 @@ import { OrderStage } from './OrderStage'
 import { checkoutProgress } from './progress'
 import { useCheckout } from './useCheckout'
 import { WakeRoute } from './WakeRoute'
+import { productData, track } from '../../meta/pixel'
 import './finalizar.css'
 
 const ease = [0.16, 1, 0.3, 1] as const
@@ -25,6 +26,14 @@ export default function FinalizarPage() {
   const only = params.get('item') ?? undefined
   const fromDrawer = Boolean((location.state as { fromDrawer?: boolean } | null)?.fromDrawer)
   const checkout = useCheckout(only, { mode: 'checkout', coupon: true })
+  // InitiateCheckout ao abrir a finalização com itens compráveis, uma vez por visita à página.
+  const checkoutTracked = useRef(false)
+  useEffect(() => {
+    if (checkoutTracked.current || !checkout.buyable.length) return
+    checkoutTracked.current = true
+    const items = checkout.buyable.reduce((total, line) => total + line.quantity, 0)
+    track('InitiateCheckout', productData([...new Set(checkout.buyable.map(line => line.productId))], checkout.subtotal, items))
+  }, [checkout.buyable, checkout.subtotal])
   const { address, shipping, cpf, phone, coupon } = checkout
   const buoys = useRef<(HTMLElement | null)[]>([])
   // The address window: the CEP it starts with, or null while closed. fresh: the address just saved.
