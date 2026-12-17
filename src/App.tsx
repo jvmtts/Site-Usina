@@ -302,7 +302,7 @@ function AppShell() {
         {cartOpen && <CartDrawer onClose={closeCart} />}
       </AnimatePresence>
       {displayedLocation.pathname.startsWith('/expedicoes') && <WhatsFloat />}
-      <CookieBanner />
+      <CookieBanner introActive={homeIntroActive} />
     </div>
   )
 }
