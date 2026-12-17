@@ -139,7 +139,6 @@ function CardProduto({ listing, priority }: { listing: CatalogListing; priority:
 function Vitrine() {
   const { products, status } = useCatalog()
   const [busca, setBusca] = useState(() => sessionStorage.getItem('catalogBusca') || '')
-  const [categoria, setCategoria] = useState(() => sessionStorage.getItem('catalogCategoria') || 'Todos')
   const [limite, setLimite] = useState(getInitialCatalogLimit)
   const [loadingMore, setLoadingMore] = useState(false)
   const [searchActive, setSearchActive] = useState(() => Boolean(busca))
@@ -149,7 +148,6 @@ function Vitrine() {
   const reduceMotion = useReducedMotion()
 
   useEffect(() => { sessionStorage.setItem('catalogBusca', busca) }, [busca])
-  useEffect(() => { sessionStorage.setItem('catalogCategoria', categoria) }, [categoria])
   useEffect(() => { sessionStorage.setItem('catalogLimite', limite.toString()) }, [limite])
 
   useEffect(() => {
@@ -199,11 +197,6 @@ function Vitrine() {
     }
   }, [])
 
-  const categorias = useMemo(() => {
-    const options = products.filter(product => product.disponivel !== false).flatMap(product => product.categoria)
-    return ['Todos', ...new Set(options)]
-  }, [products])
-  const activeCategory = categorias.includes(categoria) ? categoria : 'Todos'
   const filtrados = useMemo(() => {
     const terms = normalizeSearch(busca).split(/\s+/).filter(Boolean)
     return products.filter(product => product.disponivel !== false).flatMap(colorListings).filter(listing => {
@@ -213,10 +206,9 @@ function Vitrine() {
       const variations = listing.color ? [listing.color]
         : product.opcoesEstoque?.map(option => option.label) ?? []
       const searchable = normalizeSearch([product.nome, product.fichaTecnica?.Marca, ...categories, ...variations].join(' '))
-      return (activeCategory === 'Todos' || categories.includes(activeCategory)) &&
-        terms.every(term => searchable.includes(term))
+      return terms.every(term => searchable.includes(term))
     })
-  }, [activeCategory, busca, products])
+  }, [busca, products])
   const mostrar = filtrados.slice(0, limite)
   const hasMore = limite < filtrados.length
 
@@ -246,7 +238,7 @@ function Vitrine() {
       observer.disconnect()
       window.clearTimeout(loadTimer)
     }
-  }, [activeCategory, busca, filtrados.length, hasMore, limite])
+  }, [busca, filtrados.length, hasMore, limite])
 
   const changeSearch = (value: string) => {
     setBusca(value)
@@ -334,26 +326,10 @@ function Vitrine() {
               )}
             </div>
           </div>
-          <div className="catalog-filters" role="group" aria-label="Filtrar por categoria">
-            {categorias.map(category => (
-              <button type="button" key={category} className="catalog-filter-chip"
-                aria-pressed={activeCategory === category}
-                onClick={() => { setCategoria(category); setLimite(CATALOG_BATCH_SIZE) }}
-              >
-                {activeCategory === category && (
-                  <motion.span className="catalog-filter-indicator"
-                    layoutId={reduceMotion ? undefined : 'catalog-filter-indicator'}
-                    transition={{ duration: reduceMotion ? 0 : 0.24, ease: catalogEase }}
-                    aria-hidden="true" />
-                )}
-                <span>{category}</span>
-              </button>
-            ))}
-          </div>
         </div>
 
         <div className="catalog-results-header">
-          <h2 id="catalog-results-title">{activeCategory === 'Todos' ? 'Todos os produtos' : activeCategory}</h2>
+          <h2 id="catalog-results-title">Todos os produtos</h2>
           {status === 'ready' && <span role="status">{filtrados.length} {filtrados.length === 1 ? 'produto' : 'produtos'}</span>}
         </div>
 
@@ -381,9 +357,9 @@ function Vitrine() {
         ) : (
           <div className="catalog-empty">
             <h3>Nenhum produto encontrado</h3>
-            <p>Experimente outro termo ou veja todas as categorias.</p>
-            <button type="button" onClick={() => { changeSearch(''); setCategoria('Todos'); openSearch() }}>
-              Limpar filtros
+            <p>Experimente buscar por outro nome ou marca.</p>
+            <button type="button" onClick={() => { changeSearch(''); openSearch() }}>
+              Limpar busca
             </button>
           </div>
         )}
