@@ -160,6 +160,10 @@ test('Accuri 2 hides Spray and Vaulter and gets photos for each listed color', a
   assert.deepEqual(Object.keys(accuri.imagensPorCor).sort(),
     ['Blue Reflex Blue Azul', 'Glow', 'Neon Yellow', 'Neon Yellow Fluo Yellow Am Fluor', 'Roy', 'Superdome'])
   assert.equal(accuri.imagensPorCor.Roy.length, 3)
+  const watercraft = withReferenceContent({ ...accuri, nome: 'Óculos 100% Accuri 2 Watercraft',
+    opcoesEstoque: ['Roy', 'Spray', 'Vaulter'].map((color, index) => ({ id: String(index), label: color, color, price: 529 })) })
+  assert.deepEqual(watercraft.opcoesEstoque.map(option => option.color), ['Roy', 'Spray', 'Vaulter'])
+  assert.equal(watercraft.imagensPorCor.Roy.length, 3)
 })
 
 test('Kit Cabo groups the 2, 3 and 5 m items and gives each length its own photos', async () => {
