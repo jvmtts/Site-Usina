@@ -58,6 +58,8 @@ referenceContent['Óculos 100% Accuri 2'] = {
   // The team asked to take these two off the site; they stay in Conta Azul.
   hiddenColors: ['Spray', 'Vaulter'],
 }
+// Same color photos for the Watercraft model, now listed apart.
+referenceContent['Óculos 100% Accuri 2 Watercraft'] = referenceContent['Óculos 100% Accuri 2']
 
 referenceContent['Óculos 100% Strata 2'] = {
   imagesByColor: {

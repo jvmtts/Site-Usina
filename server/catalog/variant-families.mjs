@@ -53,9 +53,12 @@ function variantFamily(product) {
   if (eyewear && (/strata\s+2/i.test(eyewear[1]) || /100%/i.test(source))) {
     const suffix = eyewear[2] ?? ''
     const youth = /\b(?:juvenil|infantil|mini)\b/i.test(suffix)
-    const variant = suffix.replace(/\b(?:juvenil|infantil|mini)\b/i, '').replace(/\s+/g, ' ').trim()
+    // Watercraft is its own model, not a color: it gets a product of its own.
+    const watercraft = /\bwatercraft\b/i.test(source)
+    const variant = suffix.replace(/\b(?:juvenil|infantil|mini)\b/i, '').replace(/\bwatercraft\b/gi, '')
+      .replace(/\s+/g, ' ').trim()
     return {
-      name: 'Óculos 100% ' + titleCase(eyewear[1]) + (youth ? ' Juvenil' : ''),
+      name: 'Óculos 100% ' + titleCase(eyewear[1]) + (watercraft ? ' Watercraft' : '') + (youth ? ' Juvenil' : ''),
       category: 'Óculos', option: dimensions(variant, false),
     }
   }

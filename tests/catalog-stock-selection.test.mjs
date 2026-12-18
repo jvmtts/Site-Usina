@@ -91,7 +91,9 @@ test('groups color and print variants that Conta Azul keeps apart', async () => 
     item('a', 'Cabo de atracação elastico - VERDE e AMARELO'),
     item('b', 'Cabo de atracação elastico PRETO'),
     item('c', 'Óculos 100% Accuri 2', { opcoesEstoque: [{ id: 'c1', label: 'Glow', color: 'Glow', price: 429 }] }),
+    item('c2', 'Óculos 100% Accuri 2 Roy'),
     item('d', 'OCULOS 100% WATERCRAFT ACCURI 2 ROY', { preco: null }),
+    item('d2', 'Óculos 100% Accuri 2 Watercraft Glow'),
     item('e', 'Colete Infantil', { opcoesEstoque: [
       { id: 'e1', label: 'Dino', price: 79 }, { id: 'e2', label: 'Padrão', price: 79 }] }),
     item('f', 'Sunga Neo', { opcoesEstoque: [{ id: 'f1', label: 'GG', price: 329 }, { id: 'f2', label: 'G1', price: 329 }] }),
@@ -99,6 +101,8 @@ test('groups color and print variants that Conta Azul keeps apart', async () => 
   const byName = name => grouped.find(product => product.nome === name)
   assert.deepEqual(byName('Cabo de Atracação Elástico').opcoesEstoque.map(option => option.color), ['Verde e Amarelo', 'Preto'])
   assert.deepEqual(byName('Óculos 100% Accuri 2').opcoesEstoque.map(option => option.color), ['Glow', 'Roy'])
+  // Same color in both models: each model keeps its own, nothing hidden.
+  assert.deepEqual(byName('Óculos 100% Accuri 2 Watercraft').opcoesEstoque.map(option => option.color), ['Roy', 'Glow'])
   assert.deepEqual(byName('Colete Infantil').opcoesEstoque.map(option => option.color), ['Dino', undefined])
   assert.deepEqual(byName('Sunga Neo').opcoesEstoque.map(option => option.color), [undefined, undefined])
 })
