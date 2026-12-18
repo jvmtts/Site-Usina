@@ -415,3 +415,13 @@ test('a variation product whose Conta Azul photos have no link uses the photos c
   ])
   assert.ok(!snapshot.report.withoutPhoto.some(row => row.sku === 'LYCRA1'))
 })
+
+test('orders photos by the number the team writes in the Conta Azul description', async () => {
+  const row = item(900, 'Óculos Teste Fotos')
+  const photos = [{ id: 'caixa' }, { id: 'lado', descricao: ' 2 ' }, { id: 'verso', descricao: 'sem número' }, { id: 'estudio', descricao: '1' }]
+  const snapshot = await buildSnapshot({
+    client: clientFor([row], new Map([[row.id, detail(row, 1, 100, { imagens: photos })]])), manual: [],
+    imageFor: async photo => '/api/catalogo-imagem/' + photo.id,
+  })
+  assert.deepEqual(snapshot.catalog[0].imagens.map(path => path.split('/').pop()), ['estudio', 'lado', 'caixa', 'verso'])
+})

@@ -42,8 +42,10 @@ const preferredCatalogCategory = new Map([
   ['coletes', 'Coletes'], ['coletes salva vidas', 'Coletes'], ['roupas', 'Roupas'],
 ])
 
+// Conta Azul sends no photo order, so the team writes 1, 2, 3… in a photo's "Descrição"; unnumbered photos keep their order, after.
+const photoRank = photo => Number(String(photo?.descricao ?? '').trim().match(/^\d+/)?.[0] ?? Number.MAX_SAFE_INTEGER)
 function imagesFrom(product) {
-  return Array.isArray(product.imagens) ? product.imagens : []
+  return Array.isArray(product.imagens) ? product.imagens.toSorted((a, b) => photoRank(a) - photoRank(b)) : []
 }
 
 const technicalFields = [
