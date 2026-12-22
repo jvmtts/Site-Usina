@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useReducedMotion } from 'framer-motion'
 import { ArrowLeft, ChevronDown, Truck } from 'lucide-react'
+import { installmentText } from '../../catalog/formatCatalogPrice'
 import { CartImage } from '../CartContents'
 import { useShop } from '../ShopProvider'
 import { arrivalLabel } from './dates'
@@ -115,7 +116,7 @@ export function OrderStage({ checkout, loading, back }: { checkout: Checkout; lo
             <span>Total</span>
             <div>
               <b>{formatMoney(total)}</b>
-              {!totals.needsReview && !totals.free && <small>ou 3x de {formatMoney(Math.round(totals.total / 3))} sem juros</small>}
+              {!totals.needsReview && !totals.free && <small>{installmentText(totals.total / 100)}</small>}
             </div>
           </div>
           {selected && (

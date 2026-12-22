@@ -485,6 +485,7 @@
 .shop-coupon-error button { color: inherit; text-decoration: underline; text-underline-offset: 0.2em; }
 .shop-coupon-error button:focus-visible { outline: 2px solid #ff9d53; }
 .shop-cart-summary .shop-cart-discount :is(dt, dd) { color: #8fd694; }
+.shop-cart-installment { margin: -0.5rem 0 1.05rem; color: #d3d7cb; font-size: 0.9rem; text-align: right; }
 .shop-cart-summary .shop-cart-total { border-bottom: 0; font-size: 1.08rem; }
 .shop-cart-total dt { font-weight: 700; color: #fff; }
 

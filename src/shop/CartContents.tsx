@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, ImageOff, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react'
-import { formatCatalogPrice } from '../catalog/formatCatalogPrice'
+import { formatCatalogPrice, installmentText } from '../catalog/formatCatalogPrice'
 import { quantityLimit, stockQuantityLabel } from './cart'
 import { CartShipping } from './CartShipping'
 import DispatchNotice from './DispatchNotice'
@@ -36,6 +36,7 @@ export function CartContents({ onClose, onCheckout, only }: { onClose?: () => vo
   const { ready, user, syncingCart, accountError, retryAccount, setLine } = useShop()
   const cart = useCheckout(only, { mode: 'cart', shipping: !onClose })
   const { rows, skipped, subtotal, eligible, status, shipping, freight } = cart
+  const installment = eligible ? installmentText((subtotal + (freight ?? 0)) / 100) : null
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
 
@@ -132,6 +133,7 @@ export function CartContents({ onClose, onCheckout, only }: { onClose?: () => vo
                 {!onClose && <div><dt>Frete</dt><dd>{freight === undefined ? 'A calcular' : formatCatalogPrice(freight / 100)}</dd></div>}
                 {freight !== undefined && <div className="shop-cart-total"><dt>Total estimado</dt><dd>{formatCatalogPrice((subtotal + freight) / 100)}</dd></div>}
               </dl>
+              {installment && <p className="shop-cart-installment">{installment} no cartão{freight === undefined && ', mais o frete'}</p>}
               {eligible && <DispatchNotice />}
               {eligible ? (
                 <>

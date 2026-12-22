@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { Link, Routes, Route, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowDown, ArrowLeft, ArrowUp, BadgePercent, ChevronLeft, ChevronRight, ExternalLink, ImageOff, Search, X, ZoomIn } from 'lucide-react'
 import { useCatalog } from '@/catalog/catalogContext'
-import { formatCatalogPrice } from '@/catalog/formatCatalogPrice'
+import { formatCatalogPrice, installmentText } from '@/catalog/formatCatalogPrice'
 import { colorListings, resolveStockGallery, resolveStockSelection, sameColor, type CatalogListing, type StockChoice } from '@/catalog/stockSelection'
 import { catalogPriceCents } from '@/shop/cart'
 import ProductShopActions, { type PurchaseBlock } from '@/shop/ProductShopActions'
@@ -81,6 +81,7 @@ function CardProduto({ listing, priority }: { listing: CatalogListing; priority:
   const category = Array.isArray(produto.categoria) ? produto.categoria[0] : produto.categoria
   const [primary, alternative] = listing.images
   const price = formatCatalogPrice(listing.price)
+  const installment = installmentText(listing.price)
   const domId = listing.key.replace(/[^a-zA-Z0-9_-]+/g, '-')
   const href = '/catalogo/produto/' + produto.id + (listing.color ? '?cor=' + encodeURIComponent(listing.color) : '')
 
@@ -128,7 +129,10 @@ function CardProduto({ listing, priority }: { listing: CatalogListing; priority:
           </p>
         )}
         <div className="catalog-product-footer">
-          <p id={'catalog-product-price-' + domId} className="catalog-product-price">{price}</p>
+          <p id={'catalog-product-price-' + domId} className="catalog-product-price">
+            {price}
+            {installment && <small className="catalog-installment"> {installment}</small>}
+          </p>
           <span className="catalog-card-cta" aria-hidden="true">Ver detalhes</span>
         </div>
       </div>
@@ -572,6 +576,7 @@ function DetalheProduto() {
   const waLink = `${waBase}${waBase.includes('?') ? '&' : '?'}text=${encodeURIComponent(`Olá! ${intent} ${produto.nome}${variaveisTexto}`)}`
   const mlLink = consultPrice || stock ? undefined : produto.linkMercadoLivre
   const formattedPrice = formatCatalogPrice(selectedPrice)
+  const installment = installmentText(needsSize ? colorPrice : selectedPrice)
   const namedOptions = (values: string[]) => values.map(value => ({ value, label: value }))
   const variationGroups = stock
     ? [
@@ -736,6 +741,7 @@ function DetalheProduto() {
                 ) : colorPrice !== null && (
                   <span className="catalog-price-value">{formatCatalogPrice(colorPrice)}</span>
                 )}
+                {installment && <span className="catalog-detail-installment">{installment} no cartão</span>}
               </p>
 
               {variationGroups.length > 0 && (
