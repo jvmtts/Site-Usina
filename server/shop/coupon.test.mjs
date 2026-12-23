@@ -70,3 +70,9 @@ test('checkout sem discount (bundle antigo) vale 0; inválido segue recusado', a
   await assert.rejects(read({ ...base, discount: -1 }))
   await assert.rejects(read({ ...base, discount: 1.5 }))
 })
+
+test('cupom de carrinho com frete soma a porcentagem e o frete grátis', () => {
+  const r = applyCoupon({ kind: 'cart', valueType: 'percent', value: 5, productIds: [], includesShipping: true },
+    [{ key: 'a', productId: 'a', name: 'A', quantity: 2, unitCents: 10_000 }], 2_500)
+  assert.deepEqual([r.productsDiscountCents, r.freightDiscountCents, r.discountCents], [1_000, 2_500, 3_500])
+})

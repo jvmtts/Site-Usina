@@ -79,7 +79,7 @@ Tabela `shop_private.coupons`:
 - `kind`: `cart` | `products` | `shipping`,
 - `value_type`: `percent` | `fixed` e `value` (porcentagem 1–100 ou centavos); nulos em `shipping`,
 - `product_ids` (ids do catálogo público; vale para todas as variações do produto) — só em `products`,
-- `includes_shipping` — só em `products`,
+- `includes_shipping` — em `cart` e `products`,
 - `max_uses` (nulo = sem limite), `bound_email` e `bound_cpf` (ganhador; os dois juntos, ou os dois nulos = cupom aberto),
 - `starts_at`, `ends_at` (nulos = sem data), `active`, `created_at`, `created_by` (usuário do Portal).
 
